@@ -463,6 +463,12 @@ function sanitizeConfigPartial(partial: Partial<BusinessConfig>): Partial<Busine
       }
       continue;
     }
+    if (key === 'shortDescription') {
+      if (typeof value === 'string') {
+        cleaned.shortDescription = value.trim().slice(0, 160);
+      }
+      continue;
+    }
     if (key === 'accentColor') {
       if (typeof value === 'string' && isValidHexColor(value)) {
         cleaned.accentColor = normalizeAccentColor(value);

@@ -91,6 +91,35 @@ export default function App() {
   const initialSyncDoneRef = useRef<boolean>(false);
   const seenPopupIdsRef = useRef<Set<string>>(new Set());
 
+  useEffect(() => {
+    const businessName = state.config.name.trim();
+    const businessType = state.config.type === 'Otro tipo de negocio'
+      ? state.config.customBusinessType?.trim() || state.config.type
+      : state.config.type;
+    const shortDescription = state.config.shortDescription?.trim();
+    const isBusinessPage = router.entryMode.kind !== 'landing';
+    const title = isBusinessPage && businessName
+      ? `${businessType} ${businessName}${shortDescription ? ` — ${shortDescription}` : ''}`
+      : 'AuraPuntos — Sistema de Fidelización y Puntos Digitales';
+    const description = isBusinessPage && businessName
+      ? `${businessType} ${businessName}. ${shortDescription || 'Programa de fidelización, puntos, premios y promociones para clientes.'}`
+      : 'Sistema de fidelización y puntos digitales para negocios: tarjeta inteligente, código QR, caja rápida, catálogo de premios y vista cliente móvil.';
+
+    document.title = title;
+    for (const selector of ['meta[name="description"]', 'meta[property="og:description"]']) {
+      document.querySelector<HTMLMetaElement>(selector)?.setAttribute('content', description);
+    }
+    document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute('content', title);
+
+    const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!favicon) return;
+    if (isBusinessPage && state.config.logoUrl?.startsWith('data:image/')) {
+      favicon.href = state.config.logoUrl;
+    } else {
+      favicon.href = '/favicon.svg';
+    }
+  }, [router.entryMode.kind, state.config.name, state.config.type, state.config.customBusinessType, state.config.shortDescription, state.config.logoUrl]);
+
   const loadOwnerStatus = useCallback(
     async (token?: string | null, businessIdOverride?: string) => {
       setOwnerStatusLoading(true);
@@ -1233,7 +1262,7 @@ export default function App() {
               <ThreeUISparkleIcon lit className="h-[18px] w-[18px] sm:h-[20px] sm:w-[20px]" />
             )}
             <span className="max-w-[140px] truncate sm:max-w-[180px]">
-              <ThreeUIAnimatedText text={state.config.logoUrl ? state.config.name : 'AuraPuntos'} />
+              <ThreeUIAnimatedText text={state.config.name.trim() || 'AuraPuntos'} />
             </span>
           </button>
 

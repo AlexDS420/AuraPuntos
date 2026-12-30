@@ -213,6 +213,24 @@ export function SettingsView({
                 </div>
 
                 <div className="sm:col-span-2">
+                  <label htmlFor="cfg-short-description" className="block text-xs font-medium text-[#3a3a3c]">
+                    Descripción corta de la página
+                  </label>
+                  <input
+                    id="cfg-short-description"
+                    type="text"
+                    maxLength={160}
+                    value={state.config.shortDescription ?? ''}
+                    onChange={(e) => onUpdateConfig({ shortDescription: e.target.value })}
+                    placeholder="Ej.: Hamburguesas artesanales y premios para clientes frecuentes"
+                    className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px]"
+                  />
+                  <p className="mt-1 text-[11px] text-[#6e6e73]">
+                    Se muestra en el título y la descripción de esta página para tu negocio.
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2">
                   <div className="surface-inset flex flex-col gap-2.5 rounded-[16px] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="text-[12px] font-semibold text-[#111113]">

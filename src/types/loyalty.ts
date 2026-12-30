@@ -90,6 +90,7 @@ export interface CardThemeSpec {
 export interface BusinessConfig {
   businessId?: string;
   name: string;
+  shortDescription?: string;
   ownerName?: string;
   ownerEmail?: string;
   ownerRole?: string;
