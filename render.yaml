@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: aurapuntos
+    runtime: node
+    plan: free
+    buildCommand: npm install --legacy-peer-deps && npm run build:prod
+    startCommand: npm start
+    healthCheckPath: /api/owner/status
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false

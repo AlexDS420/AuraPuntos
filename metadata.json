@@ -1,0 +1,6 @@
+{
+  "name": "AuraPuntos",
+  "description": "Sistema de fidelización y puntos digitales con diseño Liquid Glass, QR, panel de caja, CRM de clientes y backend PHP listo para hosting básico.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

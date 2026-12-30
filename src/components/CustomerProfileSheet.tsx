@@ -1,0 +1,499 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Camera,
+  Check,
+  Mail,
+  Phone,
+  Store,
+  Trash2,
+  User,
+} from 'lucide-react';
+import {
+  BusinessIconKey,
+  CustomerBusinessMembership,
+  Member,
+} from '../types/loyalty';
+import { compressLogoFileToDataUrl } from '../utils/imageUpload';
+import { getContrastTextHex } from '../utils/paletteLogic';
+import { BottomSheet } from './BottomSheet';
+import { BUSINESS_ICONS } from './LiquidCard';
+import { ThreeUIAnimatedText, ThreeUISparkleIcon } from './ThreeUIButtonContent';
+
+interface CustomerProfileSheetProps {
+  open: boolean;
+  member: Member;
+  businessId: string;
+  businessName: string;
+  businessType: string;
+  businessIcon: BusinessIconKey;
+  businessLogoUrl?: string;
+  accentColor: string;
+  aspectMode: 'dark' | 'color';
+  unlockedRewardsCount: number;
+  memberships?: CustomerBusinessMembership[];
+  membershipsLoading?: boolean;
+  onSwitchBusiness?: (
+    businessId: string,
+    cardCode: string,
+    businessName?: string,
+  ) => void;
+  onClose: () => void;
+  onSave: (updates: {
+    name: string;
+    phone: string;
+    email?: string;
+    avatarUrl?: string | null;
+    whatsappOptIn: boolean;
+  }) => { ok: boolean; error?: string };
+}
+
+export function CustomerProfileSheet({
+  open,
+  member,
+  businessId,
+  businessName,
+  businessType,
+  businessIcon,
+  businessLogoUrl,
+  accentColor,
+  aspectMode,
+  unlockedRewardsCount,
+  memberships,
+  membershipsLoading = false,
+  onSwitchBusiness,
+  onClose,
+  onSave,
+}: CustomerProfileSheetProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [name, setName] = useState(member.name);
+  const [email, setEmail] = useState(member.email ?? '');
+  const [phone, setPhone] = useState(member.phone ?? '');
+  const [avatarUrl, setAvatarUrl] = useState<string>(member.avatarUrl ?? '');
+  const [whatsappOptIn, setWhatsappOptIn] = useState(member.whatsappOptIn);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(member.name);
+    setEmail(member.email ?? '');
+    setPhone(member.phone ?? '');
+    setAvatarUrl(member.avatarUrl ?? '');
+    setWhatsappOptIn(member.whatsappOptIn);
+    setError(null);
+  }, [open, member]);
+
+  const resolvedMemberships = useMemo<CustomerBusinessMembership[]>(() => {
+    if (memberships && memberships.length > 0) {
+      return memberships;
+    }
+    return [
+      {
+        businessId,
+        businessName,
+        businessType,
+        businessIcon,
+        logoUrl: businessLogoUrl,
+        accentColor,
+        aspectMode,
+        memberId: member.id,
+        cardCode: member.code,
+        points: member.points,
+        visits: member.visits,
+        unlockedRewardsCount,
+        isCurrent: true,
+      },
+    ];
+  }, [
+    memberships,
+    businessId,
+    businessName,
+    businessType,
+    businessIcon,
+    businessLogoUrl,
+    accentColor,
+    aspectMode,
+    member.id,
+    member.code,
+    member.points,
+    member.visits,
+    unlockedRewardsCount,
+  ]);
+
+  const otherBusinessesCount = resolvedMemberships.filter((m) => !m.isCurrent).length;
+
+  const isDirty =
+    name.trim() !== member.name ||
+    email.trim() !== (member.email ?? '') ||
+    phone.trim() !== (member.phone ?? '') ||
+    avatarUrl !== (member.avatarUrl ?? '') ||
+    whatsappOptIn !== member.whatsappOptIn;
+
+  const initials = (name.trim() || member.name)
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    setUploadingPhoto(true);
+    try {
+      const dataUrl = await compressLogoFileToDataUrl(file, 256);
+      setAvatarUrl(dataUrl);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo procesar la foto de perfil.',
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setError(null);
+    setSaving(true);
+    const res = onSave({
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim() || undefined,
+      avatarUrl: avatarUrl || null,
+      whatsappOptIn,
+    });
+    setSaving(false);
+    if (!res.ok) {
+      setError(res.error ?? 'Revisa tus datos antes de guardar.');
+      return;
+    }
+    onClose();
+  };
+
+  return (
+    <BottomSheet
+      open={open}
+      title="Mi perfil"
+      subtitle="Tus negocios en AuraPuntos y datos de tu cuenta."
+      dirty={isDirty}
+      onClose={onClose}
+    >
+      <div className="space-y-5">
+        {/* Negocios registrados en AuraPuntos */}
+        <section aria-label="Negocios donde estás registrado" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[13px] font-bold tracking-[-0.01em] text-[#111113]">
+                {otherBusinessesCount > 0
+                  ? `Tus negocios en AuraPuntos (${resolvedMemberships.length})`
+                  : 'Negocio registrado'}
+              </h3>
+              <p className="text-[11.5px] text-[#5c5c61]">
+                {membershipsLoading
+                  ? 'Buscando tus tarjetas en otros locales…'
+                  : otherBusinessesCount > 0
+                  ? 'Elige un negocio para ver sus movimientos, puntos y premios.'
+                  : 'Si usas el mismo correo o WhatsApp en otro local de AuraPuntos, aparecerá aquí.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {resolvedMemberships.map((biz) => {
+              const BizIcon = BUSINESS_ICONS[biz.businessIcon] ?? Store;
+              const statsText = `${biz.points} pts · ${biz.visits} ${
+                biz.visits === 1 ? 'visita' : 'visitas'
+              }`;
+
+              if (biz.isCurrent || !onSwitchBusiness) {
+                return (
+                  <div
+                    key={biz.businessId}
+                    className="surface-inset flex items-center justify-between gap-3 rounded-[16px] border border-black/[0.08] px-3.5 py-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div
+                        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-black/[0.08]"
+                        style={{
+                          backgroundColor: biz.logoUrl ? '#ffffff' : biz.accentColor,
+                          color: biz.logoUrl ? '#111113' : getContrastTextHex(biz.accentColor),
+                        }}
+                      >
+                        {biz.logoUrl ? (
+                          <img
+                            src={biz.logoUrl}
+                            alt={biz.businessName}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <BizIcon className="h-5 w-5" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-[13.5px] font-semibold text-[#111113]">
+                            {biz.businessName}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-black/[0.08] px-2 py-0.5 text-[10.5px] font-semibold text-[#111113]">
+                            <Check className="h-2.5 w-2.5" aria-hidden="true" />
+                            Actual
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11.5px] text-[#5c5c61]">
+                          {biz.businessType} · <span className="font-mono">{biz.cardCode}</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <p className="text-[13px] font-bold text-[#111113] tabular-nums">
+                        {biz.points} pts
+                      </p>
+                      <p className="text-[11px] text-[#5c5c61] tabular-nums">
+                        {biz.visits} {biz.visits === 1 ? 'visita' : 'visitas'}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <button
+                  key={biz.businessId}
+                  type="button"
+                  onClick={() => {
+                    onSwitchBusiness(biz.businessId, biz.cardCode, biz.businessName);
+                    onClose();
+                  }}
+                  aria-label={`Cambiar a ${biz.businessName}, ${statsText}`}
+                  className="btn-secondary flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 rounded-[16px] px-3.5 py-3 text-left transition-all hover:border-black/20"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-black/[0.08]"
+                      style={{
+                        backgroundColor: biz.logoUrl ? '#ffffff' : biz.accentColor,
+                        color: biz.logoUrl ? '#111113' : getContrastTextHex(biz.accentColor),
+                      }}
+                    >
+                      {biz.logoUrl ? (
+                        <img
+                          src={biz.logoUrl}
+                          alt={biz.businessName}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <BizIcon className="h-5 w-5" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-semibold text-[#111113]">
+                        {biz.businessName}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11.5px] text-[#5c5c61]">
+                        {biz.businessType} · <span className="font-mono">{biz.cardCode}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <div className="text-right">
+                      <p className="text-[13px] font-bold text-[#111113] tabular-nums">
+                        {biz.points} pts
+                      </p>
+                      <p className="text-[11px] font-medium text-[#3a3a3c]">
+                        Ver movimientos
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-[#3a3a3c]" aria-hidden="true" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <form onSubmit={handleSubmit} className="space-y-4 border-t border-black/[0.08] pt-4" noValidate>
+          {/* Foto de perfil */}
+          <div className="surface-inset flex items-center gap-4 rounded-[18px] p-4">
+            <div className="relative h-16 w-16 shrink-0">
+              <div className="brand-fill flex h-16 w-16 items-center justify-center overflow-hidden rounded-full text-lg font-bold ring-2 ring-[var(--accent-primary)]">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={name || member.name}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span>{initials || 'CL'}</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingPhoto}
+                aria-label="Cambiar foto de perfil"
+                className="accent-solid absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full shadow-md ring-2 ring-white transition-transform hover:scale-105"
+              >
+                <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handlePhotoChange}
+                className="sr-only"
+                aria-label="Subir foto de perfil"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-semibold text-[#111113]"
+                >
+                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                  {uploadingPhoto ? 'Subiendo…' : avatarUrl ? 'Cambiar foto' : 'Subir foto'}
+                </button>
+                {avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setAvatarUrl('')}
+                    aria-label="Quitar foto de perfil"
+                    className="btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-[11px] px-2.5 text-[12px] font-semibold text-[#5c5c61] hover:text-red-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Quitar
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-[#6e6e73]">JPG, PNG o WebP · Código {member.code}</p>
+            </div>
+          </div>
+
+          {/* Nombre */}
+          <div>
+            <label htmlFor="profile-name" className="block text-xs font-semibold text-[#3a3a3c]">
+              Nombre completo *
+            </label>
+            <div className="relative mt-1.5">
+              <User
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                aria-hidden="true"
+              />
+              <input
+                id="profile-name"
+                type="text"
+                autoComplete="name"
+                maxLength={60}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="Tu nombre"
+                className="ios-input min-h-[48px] w-full rounded-[14px] pl-10 pr-4 text-[15px]"
+                required
+              />
+            </div>
+          </div>
+
+          {/* Correo */}
+          <div>
+            <label htmlFor="profile-email" className="block text-xs font-semibold text-[#3a3a3c]">
+              Correo electrónico
+            </label>
+            <div className="relative mt-1.5">
+              <Mail
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                aria-hidden="true"
+              />
+              <input
+                id="profile-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="tu@correo.com"
+                className="ios-input min-h-[48px] w-full rounded-[14px] pl-10 pr-4 text-[15px]"
+              />
+            </div>
+          </div>
+
+          {/* WhatsApp */}
+          <div>
+            <label htmlFor="profile-phone" className="block text-xs font-semibold text-[#3a3a3c]">
+              WhatsApp {member.googleAuth ? '(opcional)' : '*'}
+            </label>
+            <div className="relative mt-1.5">
+              <Phone
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                aria-hidden="true"
+              />
+              <input
+                id="profile-phone"
+                type="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="999 123 456"
+                className="ios-input min-h-[48px] w-full rounded-[14px] pl-10 pr-4 text-[15px] tabular-nums"
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-[#6e6e73]">
+              Si no es de Perú, escríbelo con + y el código del país.
+            </p>
+          </div>
+
+          <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-[14px] bg-black/[0.04] px-3.5 py-2.5 text-[12.5px] leading-snug text-[#1d1d1f]">
+            <input
+              type="checkbox"
+              checked={whatsappOptIn}
+              onChange={(e) => setWhatsappOptIn(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#111113]"
+            />
+            <span>
+              Recibir avisos por WhatsApp de <strong>{businessName}</strong> sobre mis puntos y
+              premios disponibles.
+            </span>
+          </label>
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-[13px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800"
+            >
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={saving || uploadingPhoto}
+            className="glass-tinted inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[16px] px-5 text-[15px] font-semibold disabled:opacity-60"
+          >
+            <ThreeUISparkleIcon className="h-4 w-4" />
+            <ThreeUIAnimatedText text={saving ? 'Guardando…' : 'Guardar cambios'} />
+          </button>
+        </form>
+      </div>
+    </BottomSheet>
+  );
+}
+

@@ -1,0 +1,1025 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+}
+
+:root {
+  /* Concentric Corner Radii (r_inner = r_outer - padding) */
+  --r-sheet: 30px;
+  --r-card: 24px;
+  --r-inset: 18px;
+  --r-control: 14px;
+  --r-pill: 9999px;
+
+  /* Apple iOS Duotone & Studio Neutral Tokens */
+  --tint-base: #1b1b1d;
+  --tint-strong: #242426;
+  --tint-rgb: 27, 27, 29;
+
+  /* Dynamic Business Accent Palette Tokens (Default: Rojo Intenso #e6192e) */
+  --accent-primary: #e6192e;
+  --accent-bright: #ff3b4f;
+  --accent-soft: #ff99a4;
+  --accent-tint: rgba(230, 25, 46, 0.13);
+  --accent-tint-soft: rgba(230, 25, 46, 0.08);
+  --accent-ring: rgba(230, 25, 46, 0.85);
+  --accent-glow-58: rgba(230, 25, 46, 0.58);
+  --accent-glow-52: rgba(230, 25, 46, 0.52);
+  --accent-glow-50: rgba(230, 25, 46, 0.50);
+  --accent-glow-48: rgba(230, 25, 46, 0.48);
+  --accent-glow-36: rgba(230, 25, 46, 0.36);
+  --accent-glow-30: rgba(230, 25, 46, 0.30);
+  --accent-glow-28: rgba(230, 25, 46, 0.28);
+  --accent-glow-75: rgba(230, 25, 46, 0.75);
+  --accent-glow-85: rgba(230, 25, 46, 0.85);
+  --accent-glow-90: rgba(230, 25, 46, 0.90);
+  --accent-contrast-text: #ffffff;
+
+  /* Dual Aspect Semantic Brand Fill Tokens (Default: Dark mode) */
+  --brand-fill-base: #1b1b1d;
+  --brand-fill-top: #242426;
+  --brand-fill-bottom: #1b1b1d;
+  --brand-fill-gradient: linear-gradient(180deg, #242426 0%, #1b1b1d 100%);
+  --brand-fill-ink: #ffffff;
+  --brand-fill-ink-muted: rgba(255, 255, 255, 0.72);
+  --brand-fill-ink-soft: rgba(255, 255, 255, 0.8);
+  --brand-fill-border: rgba(255, 255, 255, 0.16);
+  --brand-fill-edge: #e6192e;
+  --brand-fill-icon: #ff3b4f;
+  --brand-fill-tile: rgba(255, 255, 255, 0.08);
+  --brand-fill-tile-border: rgba(255, 255, 255, 0.12);
+  --brand-fill-ctrl-bg: rgba(255, 255, 255, 0.1);
+  --brand-fill-ctrl-border: rgba(255, 255, 255, 0.18);
+  --brand-glow-after-soft: #ff99a4;
+  --brand-glow-after-main: #e6192e;
+  --brand-glow-after-fade: rgba(230, 25, 46, 0.50);
+  --brand-frame-bg: linear-gradient(0deg, #0004, #000a);
+  --brand-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.42);
+  --brand-header-shadow: 0 14px 32px -14px rgba(0, 0, 0, 0.48);
+  --brand-card-drawer-bg: #e6192e;
+  --brand-card-drawer-text: #ffffff;
+  --brand-sparkle-lit: #ff3b4f;
+  --brand-sparkle-shadow: rgba(230, 25, 46, 0.85);
+
+  /* iOS System Grouped Light Canvas */
+  --canvas-bg: #f2f2f7;
+  --canvas-ink: #111113;
+  --canvas-muted: #5c5c61;
+
+  /* Content Layer: Solid Pure White Surfaces */
+  --content-bg: #ffffff;
+  --content-bg-grouped: #ffffff;
+  --content-bg-muted: rgba(0, 0, 0, 0.042);
+  --content-hairline: rgba(0, 0, 0, 0.075);
+  --content-shadow: 0 1px 2px rgba(0, 0, 0, 0.035), 0 8px 24px -18px rgba(0, 0, 0, 0.14);
+
+  /* Functional / Chrome Layer: Liquid Glass v2 Monochrome */
+  --lg-regular-bg: rgba(255, 255, 255, 0.72);
+  --lg-regular-border: rgba(255, 255, 255, 0.92);
+  --lg-regular-shadow:
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.06),
+    0 12px 32px -12px rgba(0, 0, 0, 0.16),
+    0 2px 8px -2px rgba(0, 0, 0, 0.07);
+
+  --lg-clear-bg: rgba(17, 17, 19, 0.56);
+  --lg-clear-border: rgba(255, 255, 255, 0.36);
+  --lg-clear-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 8px 20px -10px rgba(0, 0, 0, 0.45);
+
+  --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-bounce: cubic-bezier(0.32, 1.28, 0.42, 1);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--canvas-ink);
+    background-color: var(--canvas-bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    background-color: var(--canvas-bg);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #111113;
+    outline-offset: 2px;
+  }
+}
+
+/* ============================================================
+   MONOCHROME AMBIENT BACKDROP (Architectural silver light for Liquid Glass)
+   ============================================================ */
+.ambient-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 14% 8%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 46%),
+    radial-gradient(circle at 86% 16%, rgba(212, 212, 218, 0.42) 0%, rgba(212, 212, 218, 0) 50%),
+    radial-gradient(circle at 50% 94%, rgba(224, 224, 230, 0.48) 0%, rgba(224, 224, 230, 0) 54%),
+    var(--canvas-bg);
+}
+
+.ambient-canvas-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.22;
+  filter: grayscale(100%) contrast(1.08) brightness(1.04);
+  transform: scale(1.04);
+}
+
+/* Soft scroll edge gradients so content glides cleanly underneath floating chrome */
+.scroll-edge-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 76px;
+  z-index: 30;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(242, 242, 247, 0.9) 0%,
+    rgba(242, 242, 247, 0.45) 56%,
+    rgba(242, 242, 247, 0) 100%
+  );
+}
+
+.scroll-edge-bottom {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 98px;
+  z-index: 30;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(242, 242, 247, 0.92) 0%,
+    rgba(242, 242, 247, 0.48) 52%,
+    rgba(242, 242, 247, 0) 100%
+  );
+}
+
+/* ============================================================
+   CONTENT LAYER — SOLID PURE WHITE SURFACES
+   ============================================================ */
+.surface-content {
+  background: var(--content-bg);
+  border: 1px solid var(--content-hairline);
+  box-shadow: var(--content-shadow);
+}
+
+.surface-grouped {
+  background: var(--content-bg-grouped);
+  border: 1px solid var(--content-hairline);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.surface-inset {
+  background: var(--content-bg-muted);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.surface-row {
+  transition: background-color 140ms ease;
+}
+
+.surface-row:active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+/* ============================================================
+   FUNCTIONAL / CHROME LAYER — APPLE MONOCHROME LIQUID GLASS v2
+   ============================================================ */
+.glass-regular {
+  position: relative;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(249, 249, 251, 0.62) 100%
+    );
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  border: 1px solid var(--lg-regular-border);
+  box-shadow: var(--lg-regular-shadow);
+  animation: glassMaterialize 260ms var(--spring-ease) both;
+}
+
+.glass-regular::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(0, 0, 0, 0.025) 100%
+  );
+  mix-blend-mode: overlay;
+}
+
+@supports (backdrop-filter: url(#lg-refract)) {
+  .glass-refract {
+    backdrop-filter: url(#lg-refract) blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+  }
+}
+
+.glass-clear {
+  background: var(--lg-clear-bg);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  border: 1px solid var(--lg-clear-border);
+  box-shadow: var(--lg-clear-shadow);
+  color: #ffffff;
+}
+
+/* ============================================================
+   THREEUI GENERATE BUTTON & PERMANENT HOVER HEADER BAR
+   Dark Gradient + Dynamic Business Accent Palette
+   ============================================================ */
+.threeui-btn,
+.glass-tinted,
+.btn-ink {
+  --threeui-radius: 16px;
+  --padding: 4px;
+  --transition: 0.4s;
+  --button-color: var(--brand-fill-base);
+  --button-gradient: var(--brand-fill-gradient);
+  --accent-red: var(--accent-primary, #e6192e);
+  position: relative;
+  z-index: 0;
+  user-select: none;
+  background-color: var(--button-color);
+  background-image: var(--button-gradient);
+  color: var(--brand-fill-ink);
+  border: solid 1px var(--brand-fill-border);
+  box-shadow:
+    inset 0px 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0px 2px 2px rgba(255, 255, 255, 0.12),
+    inset 0px 4px 4px rgba(255, 255, 255, 0.08),
+    inset 0px 8px 8px rgba(255, 255, 255, 0.04),
+    0px -1px 1px rgba(0, 0, 0, 0.02),
+    0px -2px 2px rgba(0, 0, 0, 0.03),
+    0px -4px 4px rgba(0, 0, 0, 0.05),
+    0px -8px 8px rgba(0, 0, 0, 0.06),
+    0px -16px 16px rgba(0, 0, 0, 0.08),
+    var(--brand-shadow);
+  transition:
+    box-shadow var(--transition),
+    border var(--transition),
+    background-color var(--transition),
+    color 200ms ease,
+    transform 160ms var(--spring-ease);
+}
+
+.threeui-btn[class*="rounded-full"],
+.glass-tinted[class*="rounded-full"],
+.btn-ink[class*="rounded-full"] {
+  --threeui-radius: 9999px;
+}
+
+.threeui-btn[class*="rounded-[14px]"],
+.glass-tinted[class*="rounded-[14px]"],
+.btn-ink[class*="rounded-[14px]"] {
+  --threeui-radius: 14px;
+}
+
+.threeui-btn[class*="rounded-[12px]"],
+.glass-tinted[class*="rounded-[12px]"],
+.btn-ink[class*="rounded-[12px]"] {
+  --threeui-radius: 12px;
+}
+
+.threeui-btn[class*="rounded-[11px]"],
+.glass-tinted[class*="rounded-[11px]"],
+.btn-ink[class*="rounded-[11px]"] {
+  --threeui-radius: 11px;
+}
+
+.threeui-btn[class*="rounded-[10px]"],
+.glass-tinted[class*="rounded-[10px]"],
+.btn-ink[class*="rounded-[10px]"] {
+  --threeui-radius: 10px;
+}
+
+.threeui-btn::before,
+.glass-tinted::before,
+.btn-ink::before {
+  content: "";
+  position: absolute;
+  top: calc(0px - var(--padding));
+  left: calc(0px - var(--padding));
+  width: calc(100% + var(--padding) * 2);
+  height: calc(100% + var(--padding) * 2);
+  border-radius: calc(var(--threeui-radius) + var(--padding));
+  pointer-events: none;
+  background-image: var(--brand-frame-bg);
+  z-index: -1;
+  transition:
+    box-shadow var(--transition),
+    filter var(--transition),
+    opacity var(--transition);
+  box-shadow:
+    0 -8px 8px -6px #0000 inset,
+    0 -16px 16px -8px #00000000 inset,
+    1px 1px 1px #fff2,
+    2px 2px 2px #fff1,
+    -1px -1px 1px #0002,
+    -2px -2px 2px #0001;
+}
+
+.threeui-btn::after,
+.glass-tinted::after,
+.btn-ink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(
+    0deg,
+    var(--brand-glow-after-soft),
+    var(--brand-glow-after-main),
+    var(--brand-glow-after-fade),
+    10%,
+    transparent
+  );
+  background-position: 0 0;
+  opacity: 0;
+  z-index: 1;
+  transition: opacity var(--transition), filter var(--transition);
+}
+
+.threeui-btn > *,
+.glass-tinted > *,
+.btn-ink > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Hover & Active state for filled buttons */
+.threeui-btn:hover:not(:disabled),
+.glass-tinted:hover:not(:disabled),
+.btn-ink:hover:not(:disabled),
+.threeui-btn--active:not(:disabled) {
+  border: solid 1px var(--brand-fill-edge);
+  background-image: var(--brand-fill-gradient);
+}
+
+.threeui-btn:hover:not(:disabled)::before,
+.glass-tinted:hover:not(:disabled)::before,
+.btn-ink:hover:not(:disabled)::before,
+.threeui-btn--active:not(:disabled)::before {
+  box-shadow:
+    0 -8px 10px -6px var(--accent-glow-58) inset,
+    0 -16px 18px -8px var(--accent-glow-36) inset,
+    1px 1px 1px #fff2,
+    2px 2px 2px #fff1,
+    -1px -1px 1px #0002,
+    -2px -2px 2px #0001;
+}
+
+.threeui-btn:hover:not(:disabled)::after,
+.glass-tinted:hover:not(:disabled)::after,
+.btn-ink:hover:not(:disabled)::after,
+.threeui-btn--active:not(:disabled)::after {
+  opacity: 0.92;
+  -webkit-mask-image: linear-gradient(0deg, #fff, transparent);
+  mask-image: linear-gradient(0deg, #fff, transparent);
+}
+
+.threeui-btn--active:not(:disabled)::after {
+  opacity: 0.78;
+}
+
+/* Focus-visible state */
+.threeui-btn:focus-visible:not(:disabled)::before,
+.glass-tinted:focus-visible:not(:disabled)::before,
+.btn-ink:focus-visible:not(:disabled)::before {
+  box-shadow:
+    0 -8px 12px -6px var(--accent-glow-48) inset,
+    0 -16px 16px -8px var(--accent-glow-28) inset,
+    1px 1px 1px #fff3,
+    2px 2px 2px #fff1,
+    -1px -1px 1px #0002,
+    -2px -2px 2px #0001;
+}
+
+.threeui-btn:focus-visible:not(:disabled)::after,
+.glass-tinted:focus-visible:not(:disabled)::after,
+.btn-ink:focus-visible:not(:disabled)::after {
+  opacity: 0.65;
+  -webkit-mask-image: linear-gradient(0deg, #fff, transparent);
+  mask-image: linear-gradient(0deg, #fff, transparent);
+}
+
+/* Active (pressed) state */
+.threeui-btn:active:not(:disabled),
+.glass-tinted:active:not(:disabled),
+.btn-ink:active:not(:disabled) {
+  transform: scale(0.985);
+  border: solid 1px var(--brand-fill-edge);
+  background-color: var(--brand-fill-base);
+  background-image: var(--brand-fill-gradient);
+}
+
+.threeui-btn:active:not(:disabled)::before,
+.glass-tinted:active:not(:disabled)::before,
+.btn-ink:active:not(:disabled)::before {
+  box-shadow:
+    0 -8px 12px -6px var(--accent-glow-75) inset,
+    0 -16px 16px -8px var(--accent-glow-50) inset,
+    1px 1px 1px #fff4,
+    2px 2px 2px #fff2,
+    -1px -1px 1px #0002,
+    -2px -2px 2px #0001;
+}
+
+.threeui-btn:active:not(:disabled)::after,
+.glass-tinted:active:not(:disabled)::after,
+.btn-ink:active:not(:disabled)::after {
+  opacity: 1;
+  -webkit-mask-image: linear-gradient(0deg, #fff, transparent);
+  mask-image: linear-gradient(0deg, #fff, transparent);
+  filter: brightness(125%);
+}
+
+.threeui-btn:active:not(:disabled) .threeui-letter,
+.glass-tinted:active:not(:disabled) .threeui-letter,
+.btn-ink:active:not(:disabled) .threeui-letter {
+  color: var(--brand-fill-ink);
+  text-shadow: 0 0 2px var(--brand-sparkle-shadow);
+  animation: none;
+}
+
+/* Disabled state */
+.threeui-btn:disabled,
+.glass-tinted:disabled,
+.btn-ink:disabled {
+  background: rgba(0, 0, 0, 0.08);
+  background-image: none;
+  color: rgba(0, 0, 0, 0.36);
+  border-color: transparent;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.threeui-btn:disabled::before,
+.threeui-btn:disabled::after,
+.glass-tinted:disabled::before,
+.glass-tinted:disabled::after,
+.btn-ink:disabled::before,
+.btn-ink:disabled::after {
+  display: none;
+}
+
+/* Sliding Active Pill (GlassSegmentedControl, FloatingTabBar & Customer Footer) */
+.threeui-active-pill {
+  --threeui-radius: 10px;
+  --padding: 2px;
+  background-color: var(--brand-fill-base);
+  background-image: var(--brand-fill-gradient);
+  border: solid 1px var(--brand-fill-edge);
+  box-shadow:
+    inset 0px 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0px 2px 2px rgba(255, 255, 255, 0.12),
+    inset 0px 4px 4px rgba(255, 255, 255, 0.06),
+    inset 0 -8px 10px -6px var(--accent-glow-50),
+    0 2px 10px -2px rgba(0, 0, 0, 0.28);
+}
+
+.threeui-active-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(
+    0deg,
+    var(--brand-glow-after-soft),
+    var(--brand-glow-after-main),
+    var(--brand-glow-after-fade),
+    12%,
+    transparent
+  );
+  opacity: 0.85;
+  -webkit-mask-image: linear-gradient(0deg, #fff, transparent);
+  mask-image: linear-gradient(0deg, #fff, transparent);
+}
+
+/* Header Bar — Permanent Hover State with Dark or Color Brand Gradient */
+.threeui-header-bar {
+  --border-radius: 9999px;
+  --padding: 4px;
+  --transition: 0.4s;
+  position: relative;
+  z-index: 0;
+  background-color: var(--brand-fill-base);
+  background-image: var(--brand-fill-gradient);
+  color: var(--brand-fill-ink);
+  border: solid 1px var(--brand-fill-edge);
+  box-shadow:
+    inset 0px 1px 1px rgba(255, 255, 255, 0.24),
+    inset 0px 2px 2px rgba(255, 255, 255, 0.14),
+    inset 0px 4px 4px rgba(255, 255, 255, 0.08),
+    inset 0px 8px 8px rgba(255, 255, 255, 0.04),
+    0px -1px 1px rgba(0, 0, 0, 0.02),
+    0px -2px 2px rgba(0, 0, 0, 0.03),
+    0px -4px 4px rgba(0, 0, 0, 0.05),
+    0px -8px 8px rgba(0, 0, 0, 0.06),
+    0px -16px 16px rgba(0, 0, 0, 0.08),
+    var(--brand-header-shadow);
+  transition:
+    background-color 280ms var(--spring-ease),
+    border-color 280ms var(--spring-ease),
+    box-shadow 280ms var(--spring-ease);
+}
+
+.threeui-header-bar::before {
+  content: "";
+  position: absolute;
+  top: calc(0px - var(--padding));
+  left: calc(0px - var(--padding));
+  width: calc(100% + var(--padding) * 2);
+  height: calc(100% + var(--padding) * 2);
+  border-radius: calc(var(--border-radius) + var(--padding));
+  pointer-events: none;
+  background-image: var(--brand-frame-bg);
+  z-index: -1;
+  box-shadow:
+    0 -8px 10px -6px var(--accent-glow-52) inset,
+    0 -16px 18px -8px var(--accent-glow-30) inset,
+    1px 1px 1px #fff2,
+    2px 2px 2px #fff1,
+    -1px -1px 1px #0002,
+    -2px -2px 2px #0001;
+}
+
+.threeui-header-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(
+    0deg,
+    var(--brand-glow-after-soft),
+    var(--brand-glow-after-main),
+    var(--brand-glow-after-fade),
+    8%,
+    transparent
+  );
+  opacity: 0.92;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(0deg, #fff, transparent);
+  mask-image: linear-gradient(0deg, #fff, transparent);
+}
+
+.threeui-header-bar > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ThreeUI Animated Lettering & Illuminated Sparkle Icon */
+.threeui-letter {
+  position: relative;
+  display: inline-block;
+  color: var(--brand-fill-ink-soft);
+  animation: threeui-letter-anim 2s ease-in-out infinite;
+  transition: color 0.4s, text-shadow 0.4s, opacity 0.4s;
+}
+
+@keyframes threeui-letter-anim {
+  50% {
+    text-shadow: 0 0 4px var(--brand-sparkle-shadow);
+    color: var(--brand-fill-ink);
+  }
+}
+
+.threeui-svg {
+  fill: var(--brand-fill-ink-soft);
+  animation: threeui-flicker 2s linear infinite;
+  animation-delay: 0.5s;
+  filter: drop-shadow(0 0 2px var(--brand-fill-ink-muted));
+  transition: fill 0.4s, filter 0.4s, opacity 0.4s;
+}
+
+@keyframes threeui-flicker {
+  50% {
+    opacity: 0.42;
+  }
+}
+
+.threeui-btn:hover:not(:disabled) .threeui-svg,
+.glass-tinted:hover:not(:disabled) .threeui-svg,
+.btn-ink:hover:not(:disabled) .threeui-svg,
+.threeui-btn--active:not(:disabled) .threeui-svg,
+.threeui-header-bar .threeui-svg,
+.threeui-svg--lit {
+  fill: var(--brand-sparkle-lit);
+  filter:
+    drop-shadow(0 0 4px var(--brand-sparkle-shadow))
+    drop-shadow(0 -3px 6px rgba(0, 0, 0, 0.35));
+  animation: none;
+}
+
+/* Reusable semantic brand-fill utilities (Dark charcoal vs Owner Color) */
+.brand-fill {
+  background-color: var(--brand-fill-base);
+  background-image: var(--brand-fill-gradient);
+  color: var(--brand-fill-ink);
+}
+
+.brand-icon-box {
+  background-color: var(--brand-fill-base);
+  color: var(--brand-fill-icon);
+}
+
+.brand-bar {
+  background-color: var(--brand-fill-base);
+}
+
+.brand-header-ctrl {
+  background-color: var(--brand-fill-ctrl-bg);
+  border: 1px solid var(--brand-fill-ctrl-border);
+  color: var(--brand-fill-ink);
+}
+
+.brand-header-ctrl:hover:not(:disabled) {
+  background-color: var(--brand-fill-tile);
+  border-color: var(--brand-fill-edge);
+}
+
+[data-aspect="color"] .threeui-header-bar .btn-inactive-hover-dark {
+  color: var(--brand-fill-ink-muted);
+}
+
+[data-aspect="color"] .threeui-header-bar .btn-inactive-hover-dark:hover:not(:disabled) {
+  background-color: var(--brand-fill-ctrl-bg);
+  border-color: var(--brand-fill-ctrl-border);
+  color: var(--brand-fill-ink);
+}
+
+[data-aspect="color"] .threeui-active-pill ~ button[aria-selected="true"],
+[data-aspect="color"] .threeui-active-pill ~ button[aria-current="page"],
+[data-aspect="color"] .threeui-active-pill ~ button[aria-current="location"] {
+  color: var(--brand-fill-ink);
+}
+
+/* Secondary & Inactive Buttons: Dynamic Accent border + tint fill on hover */
+.btn-secondary {
+  background: rgba(0, 0, 0, 0.055);
+  color: #111113;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  transition:
+    transform 140ms var(--spring-ease),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.btn-secondary:hover:not(:disabled),
+.btn-inactive-hover:hover:not(:disabled) {
+  background-color: var(--accent-tint);
+  border-color: var(--accent-primary);
+  color: #111113;
+}
+
+.btn-inactive-hover {
+  border: 1px solid transparent;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.btn-inactive-hover-dark {
+  border: 1px solid transparent;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.btn-inactive-hover-dark:hover:not(:disabled) {
+  background-color: var(--accent-tint);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.threeui-header-bar button:focus-visible,
+.threeui-btn:focus-visible,
+.glass-tinted:focus-visible,
+.btn-ink:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.accent-solid {
+  background-color: var(--accent-primary);
+  color: var(--accent-contrast-text);
+}
+
+.accent-tint-pill {
+  background-color: var(--accent-tint);
+  color: #111113;
+}
+
+/* Crisp iOS Inputs */
+.ios-input {
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.11);
+  color: #111113;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ios-input:focus {
+  background: #ffffff;
+  border-color: #111113;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.09);
+  outline: none;
+}
+
+select.ios-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.35rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 15px 15px;
+}
+
+/* Wallet Card Sheen */
+.wallet-card-sheen {
+  position: relative;
+  overflow: hidden;
+  transition: transform 280ms var(--spring-ease), box-shadow 280ms var(--spring-ease);
+}
+
+.wallet-card-sheen::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(
+    circle at var(--sheen-x, 30%) var(--sheen-y, 20%),
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.05) 28%,
+    rgba(255, 255, 255, 0) 60%
+  );
+  pointer-events: none;
+}
+
+/* Navigation Transitions */
+.view-enter {
+  animation: viewEnter 240ms var(--spring-ease) both;
+}
+
+.push-enter {
+  animation: pushEnter 260ms var(--spring-ease) both;
+}
+
+.sheet-enter {
+  animation: sheetEnter 300ms var(--spring-ease) both;
+}
+
+.toast-enter {
+  animation: toastSlideIn 250ms var(--spring-bounce) both;
+}
+
+.popup-enter {
+  animation: popupEnter 320ms var(--spring-bounce) both;
+}
+
+.scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition:
+    opacity 320ms var(--spring-ease),
+    transform 340ms var(--spring-ease);
+  will-change: opacity, transform;
+}
+
+.scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes glassMaterialize {
+  from {
+    transform: translate3d(0, 5px, 0) scale(0.965);
+    backdrop-filter: blur(8px) saturate(120%);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+    backdrop-filter: blur(28px) saturate(140%);
+  }
+}
+
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pushEnter {
+  from {
+    opacity: 0.4;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetEnter {
+  from {
+    transform: translate3d(0, 38px, 0) scale(0.985);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    transform: translate3d(-50%, 16px, 0) scale(0.94);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+@keyframes popupEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ============================================================
+   ACCESSIBILITY MEDIA QUERIES
+   ============================================================ */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-regular,
+  .glass-refract {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-color: rgba(0, 0, 0, 0.16) !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
+  }
+
+  .glass-regular::after {
+    display: none;
+  }
+
+  .glass-clear {
+    background: #111113 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .ambient-canvas-img {
+    opacity: 0.08;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --content-hairline: rgba(0, 0, 0, 0.28);
+  }
+
+  .glass-regular,
+  .glass-refract {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1.5px solid #000000 !important;
+  }
+
+  .glass-tinted,
+  .threeui-btn,
+  .btn-ink,
+  .threeui-header-bar {
+    background: #000000 !important;
+    border: 1.5px solid #000000 !important;
+  }
+
+  .ios-input {
+    border-color: rgba(0, 0, 0, 0.45);
+    background: #ffffff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-regular,
+  .view-enter,
+  .push-enter,
+  .sheet-enter,
+  .toast-enter,
+  .popup-enter,
+  .threeui-letter,
+  .threeui-svg {
+    animation: none !important;
+  }
+
+  .threeui-letter {
+    color: #ffffff !important;
+  }
+
+  .glass-tinted,
+  .threeui-btn,
+  .btn-secondary,
+  .btn-ink,
+  .wallet-card-sheen,
+  .minimal-second-layer,
+  .minimal-first-layer,
+  .scroll-reveal {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .no-print,
+  .scroll-edge-top,
+  .scroll-edge-bottom {
+    display: none !important;
+  }
+
+  body,
+  html {
+    background: #ffffff !important;
+  }
+
+  .print-card {
+    box-shadow: none !important;
+    border: 1.5px solid #d4d4d8 !important;
+    background: #ffffff !important;
+    margin: 0 auto !important;
+    max-width: 420px !important;
+    break-inside: avoid;
+  }
+}

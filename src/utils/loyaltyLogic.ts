@@ -1,0 +1,1762 @@
+import type {
+  AppEntryMode,
+  Branch,
+  BusinessConfig,
+  BusinessType,
+  CustomerBusinessMembership,
+  LimitedPromotion,
+  LoyaltyState,
+  Member,
+  PromoReservation,
+  RedemptionRequest,
+  RegisterStation,
+  Reward,
+  StaffMember,
+  Transaction,
+} from '../types/loyalty.ts';
+import {
+  BUSINESS_TYPE_PRESETS,
+  getBusinessTypePreset,
+  getStarterRewardsForBusinessType,
+} from '../data/seed.ts';
+import {
+  DEFAULT_BUSINESS_ID,
+  sanitizeBusinessId,
+  validateAvatarUrl,
+} from './ownerAuthLogic.ts';
+import { normalizeAccentColor } from './paletteLogic.ts';
+
+export interface NextRewardInfo {
+  targetReward: Reward | null;
+  progressPercent: number;
+  pointsMissing: number;
+  isUnlocked: boolean;
+  unlockedCount: number;
+}
+
+export interface DashboardMetrics {
+  totalMembers: number;
+  repeatRatePercent: number;
+  averageTicket: number;
+  approvedRedemptions: number;
+  pendingRedemptions: number;
+  pointsInCirculation: number;
+  checkedInCount: number;
+  todaySales: number;
+  todayPointsIssued: number;
+  todayTransactions: number;
+}
+
+export function parseBusinessIdFromSearch(search: string): string {
+  const params = new URLSearchParams(search);
+  const raw = params.get('business') ?? params.get('negocio');
+  if (!raw || !raw.trim()) return DEFAULT_BUSINESS_ID;
+  return sanitizeBusinessId(raw);
+}
+
+export function parseAppEntryMode(search: string): AppEntryMode {
+  const params = new URLSearchParams(search);
+  const card = params.get('card')?.trim();
+  if (card && card.length >= 3) {
+    return { kind: 'customer', cardCode: card.toUpperCase() };
+  }
+  const view = params.get('vista')?.trim().toLowerCase();
+  if (view === 'landing' || view === 'inicio') {
+    return { kind: 'landing' };
+  }
+  if (view === 'registro' || view === 'register') {
+    return { kind: 'register' };
+  }
+  if (view === 'cliente' || view === 'guest' || params.get('promo')) {
+    return { kind: 'guest' };
+  }
+  if (
+    view === 'panel' ||
+    view === 'login' ||
+    view === 'staff' ||
+    Boolean(params.get('business')?.trim() || params.get('negocio')?.trim())
+  ) {
+    return { kind: 'staff' };
+  }
+  return { kind: 'landing' };
+}
+
+export function findMemberByCardCode(
+  members: Member[],
+  cardCode: string | undefined,
+): Member | undefined {
+  const normalized = (cardCode ?? '').trim().toUpperCase();
+  if (!normalized) return undefined;
+  return members.find((m) => m.code.trim().toUpperCase() === normalized);
+}
+
+export function calculatePointsForPurchase(
+  amountSpent: number,
+  spendPerPoint: number,
+  doublePointsActive: boolean,
+): number {
+  if (!Number.isFinite(amountSpent) || amountSpent <= 0) {
+    return 0;
+  }
+  const safeSpendPerPoint = spendPerPoint > 0 ? spendPerPoint : 5;
+  const basePoints = Math.floor(amountSpent / safeSpendPerPoint);
+  return doublePointsActive ? basePoints * 2 : basePoints;
+}
+
+export function calculateRewardBudget(
+  pointsCost: number,
+  spendPerPoint: number,
+  reservePercent: number,
+): { customerSpend: number; reservedBudget: number } {
+  const safePoints = Math.max(0, pointsCost);
+  const safeRate = Math.max(1, spendPerPoint);
+  const safeReserve = Math.min(100, Math.max(0, reservePercent));
+  const customerSpend = safePoints * safeRate;
+  const reservedBudget = Math.round((customerSpend * safeReserve) / 100);
+  return { customerSpend, reservedBudget };
+}
+
+export function getNextRewardProgress(
+  memberPoints: number,
+  rewards: Reward[],
+): NextRewardInfo {
+  const activeRewards = [...rewards]
+    .filter((reward) => reward.active)
+    .sort((a, b) => a.pointsCost - b.pointsCost);
+
+  if (activeRewards.length === 0) {
+    return {
+      targetReward: null,
+      progressPercent: 0,
+      pointsMissing: 0,
+      isUnlocked: false,
+      unlockedCount: 0,
+    };
+  }
+
+  const unlockedCount = activeRewards.filter(
+    (reward) => memberPoints >= reward.pointsCost,
+  ).length;
+  const nextLocked = activeRewards.find(
+    (reward) => memberPoints < reward.pointsCost,
+  );
+  const targetReward = nextLocked ?? activeRewards[activeRewards.length - 1];
+  const pointsMissing = Math.max(0, targetReward.pointsCost - memberPoints);
+  const progressPercent = Math.min(
+    100,
+    Math.round((Math.max(0, memberPoints) / targetReward.pointsCost) * 100),
+  );
+
+  return {
+    targetReward,
+    progressPercent,
+    pointsMissing,
+    isUnlocked: memberPoints >= targetReward.pointsCost,
+    unlockedCount,
+  };
+}
+
+export function canRedeemReward(
+  memberPoints: number,
+  reward: Reward,
+  pendingRequests: RedemptionRequest[],
+  memberId: string,
+): { allowed: boolean; reason?: string } {
+  if (!reward.active) {
+    return { allowed: false, reason: 'Este premio no está disponible.' };
+  }
+  const reservedPoints = pendingRequests
+    .filter((req) => req.memberId === memberId && req.status === 'pending')
+    .reduce((sum, req) => sum + req.pointsCost, 0);
+
+  if (memberPoints < reward.pointsCost) {
+    const missing = reward.pointsCost - memberPoints;
+    return {
+      allowed: false,
+      reason: `Te faltan ${missing} punto${missing === 1 ? '' : 's'}.`,
+    };
+  }
+  if (memberPoints - reservedPoints < reward.pointsCost) {
+    return {
+      allowed: false,
+      reason: 'Tienes un canje pendiente que reserva estos puntos.',
+    };
+  }
+  return { allowed: true };
+}
+
+export function computeDashboardMetrics(
+  state: LoyaltyState,
+  referenceDayIso = new Date().toISOString().slice(0, 10),
+): DashboardMetrics {
+  const totalMembers = state.members.length;
+  const returningMembers = state.members.filter((m) => m.visits >= 2).length;
+  const repeatRatePercent =
+    totalMembers > 0 ? Math.round((returningMembers / totalMembers) * 100) : 0;
+
+  const purchaseTransactions = state.transactions.filter(
+    (tx) => tx.type === 'earn' && tx.amountSpent > 0 && !tx.reversedById,
+  );
+  const totalRevenue = purchaseTransactions.reduce(
+    (sum, tx) => sum + tx.amountSpent,
+    0,
+  );
+  const averageTicket =
+    purchaseTransactions.length > 0
+      ? Math.round(totalRevenue / purchaseTransactions.length)
+      : 0;
+
+  const todayTx = state.transactions.filter(
+    (tx) => tx.createdAt.slice(0, 10) === referenceDayIso && !tx.reversedById,
+  );
+  const todaySales = todayTx
+    .filter((tx) => tx.type === 'earn')
+    .reduce((sum, tx) => sum + tx.amountSpent, 0);
+  const todayPointsIssued = todayTx
+    .filter((tx) => tx.pointsDelta > 0)
+    .reduce((sum, tx) => sum + tx.pointsDelta, 0);
+
+  const approvedRedemptions = state.redemptions.filter(
+    (r) => r.status === 'approved',
+  ).length;
+  const pendingRedemptions = state.redemptions.filter(
+    (r) => r.status === 'pending',
+  ).length;
+  const pointsInCirculation = state.members.reduce(
+    (sum, m) => sum + Math.max(0, m.points),
+    0,
+  );
+  const checkedInCount = state.members.filter((m) => m.checkedIn).length;
+
+  return {
+    totalMembers,
+    repeatRatePercent,
+    averageTicket,
+    approvedRedemptions,
+    pendingRedemptions,
+    pointsInCirculation,
+    checkedInCount,
+    todaySales,
+    todayPointsIssued,
+    todayTransactions: todayTx.length,
+  };
+}
+
+export function formatCurrency(amount: number, symbol = 'S/'): string {
+  const rounded = Math.round(amount);
+  const absFormatted = Math.abs(rounded)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const sign = rounded < 0 ? '-' : '';
+  const prefix = symbol === 'S/' ? 'S/ ' : symbol;
+  return `${sign}${prefix}${absFormatted}`;
+}
+
+export function formatRelativeDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return 'Reciente';
+  }
+  return date.toLocaleDateString('es-PE', {
+    day: '2-digit',
+    month: 'short',
+  });
+}
+
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return 'Reciente';
+  }
+  return date.toLocaleString('es-PE', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function sanitizePhoneForWhatsApp(phone: string): string {
+  return phone.replace(/[^\d]/g, '');
+}
+
+function appendBusinessQuery(url: string, businessId?: string): string {
+  if (!businessId || businessId === DEFAULT_BUSINESS_ID) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}business=${encodeURIComponent(businessId)}`;
+}
+
+export function buildCardUrl(
+  baseUrl: string,
+  cardCode: string,
+  businessId?: string,
+): string {
+  const clean = baseUrl.trim().replace(/\/+$/, '');
+  const base = !clean
+    ? `?card=${encodeURIComponent(cardCode)}`
+    : `${clean}/?card=${encodeURIComponent(cardCode)}`;
+  return appendBusinessQuery(base, businessId);
+}
+
+export function buildRegisterUrl(baseUrl: string, businessId?: string): string {
+  const clean = baseUrl.trim().replace(/\/+$/, '');
+  const base = !clean ? '?vista=registro' : `${clean}/?vista=registro`;
+  return appendBusinessQuery(base, businessId);
+}
+
+export function renderWhatsAppTemplate(
+  templateBody: string,
+  member: Member,
+  config: BusinessConfig,
+  rewards: Reward[],
+): string {
+  const firstName = member.name.trim().split(/\s+/)[0] || member.name;
+  const progress = getNextRewardProgress(member.points, rewards);
+  const targetName = progress.targetReward?.name ?? 'tu premio';
+  const targetPoints = progress.targetReward?.pointsCost ?? 30;
+
+  return templateBody
+    .replaceAll('[nombre]', firstName)
+    .replaceAll('[negocio]', config.name)
+    .replaceAll('[puntos]', String(member.points))
+    .replaceAll('[faltan]', String(progress.pointsMissing))
+    .replaceAll('[premio]', targetName)
+    .replaceAll('[meta_puntos]', String(targetPoints))
+    .replaceAll('[codigo]', member.code);
+}
+
+export function validateMemberInput(
+  input: {
+    name: string;
+    phone: string;
+    email?: string;
+  },
+  options?: { allowEmptyPhone?: boolean },
+): { valid: boolean; error?: string } {
+  const cleanName = input.name.trim();
+  const digits = sanitizePhoneForWhatsApp(input.phone);
+
+  if (cleanName.length < 2) {
+    return { valid: false, error: 'Escribe el nombre del cliente (mínimo 2 letras).' };
+  }
+  if (digits.length < 7) {
+    if (!options?.allowEmptyPhone || digits.length > 0) {
+      return { valid: false, error: 'Ingresa un número de WhatsApp válido.' };
+    }
+  }
+  if (input.email && input.email.trim().length > 0) {
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim());
+    if (!emailOk) {
+      return { valid: false, error: 'El correo electrónico no tiene un formato válido.' };
+    }
+  }
+  return { valid: true };
+}
+
+export function validateRewardInput(input: {
+  name: string;
+  pointsCost: number;
+}): { valid: boolean; error?: string } {
+  if (input.name.trim().length < 2) {
+    return { valid: false, error: 'Escribe un nombre para el premio.' };
+  }
+  if (!Number.isFinite(input.pointsCost) || input.pointsCost < 1) {
+    return { valid: false, error: 'Los puntos requeridos deben ser mayores a 0.' };
+  }
+  return { valid: true };
+}
+
+export function generateMemberCode(existingMembers: Member[]): string {
+  const used = new Set(existingMembers.map((m) => m.cardLastFour));
+  let number = 800 + existingMembers.length * 17;
+  while (used.has(String(number).slice(-4).padStart(4, '0'))) {
+    number += 13;
+  }
+  const suffix = String(number).slice(-4).padStart(4, '0');
+  return `AP-${suffix}`;
+}
+
+export function findMemberByPhone(
+  members: Member[],
+  phone: string,
+): Member | undefined {
+  const digits = sanitizePhoneForWhatsApp(phone);
+  if (digits.length < 7) return undefined;
+  return members.find((m) => sanitizePhoneForWhatsApp(m.phone) === digits);
+}
+
+export function registerMemberInState(
+  state: LoyaltyState,
+  input: {
+    name: string;
+    phone: string;
+    passwordHash?: string;
+    referredByCode?: string;
+    email?: string;
+    birthday?: string;
+    avatarUrl?: string;
+    googleAuth?: boolean;
+    whatsappOptIn: boolean;
+  },
+  nowIso = new Date().toISOString(),
+): { nextState: LoyaltyState; member?: Member; error?: string } {
+  const check = validateMemberInput(input, { allowEmptyPhone: input.googleAuth });
+  if (!check.valid) {
+    return { nextState: state, error: check.error };
+  }
+
+  const avatarCheck = validateAvatarUrl(input.avatarUrl);
+  if (!avatarCheck.ok) {
+    return { nextState: state, error: avatarCheck.error };
+  }
+
+  const normalizedDigits = sanitizePhoneForWhatsApp(input.phone);
+  if (normalizedDigits.length >= 7) {
+    const duplicate = state.members.find(
+      (m) => sanitizePhoneForWhatsApp(m.phone) === normalizedDigits,
+    );
+    if (duplicate) {
+      return {
+        nextState: state,
+        error: `Ya existe un cliente con ese WhatsApp (${duplicate.name} · ${duplicate.code}).`,
+      };
+    }
+  }
+
+  const normalizedEmail = input.email?.trim().toLowerCase() || '';
+  if (normalizedEmail) {
+    const dupEmail = state.members.find(
+      (m) => (m.email ?? '').trim().toLowerCase() === normalizedEmail,
+    );
+    if (dupEmail) {
+      return {
+        nextState: state,
+        error: `Ya existe un cliente con ese correo (${dupEmail.name} · ${dupEmail.code}).`,
+      };
+    }
+  }
+
+  const code = generateMemberCode(state.members);
+  const lastFour = code.split('-')[1] ?? '0001';
+  const referrerCode = input.referredByCode?.trim().toUpperCase() || undefined;
+  const referrer = referrerCode
+    ? state.members.find((m) => m.code.trim().toUpperCase() === referrerCode)
+    : undefined;
+  const friendBonus = referrer ? Math.max(0, state.config.referralFriendPoints ?? 5) : 0;
+  const inviterBonus = referrer ? Math.max(0, state.config.referralInviterPoints ?? 10) : 0;
+  const welcome = Math.max(0, Math.round(state.config.welcomePoints)) + friendBonus;
+  const id = `mem-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+  const member: Member = {
+    id,
+    code,
+    cardLastFour: lastFour,
+    name: input.name.trim(),
+    phone: input.phone.trim(),
+    passwordHash: input.passwordHash,
+    referredByCode: referrer?.code,
+    email: input.email?.trim() || undefined,
+    birthday: input.birthday?.trim() || undefined,
+    avatarUrl: avatarCheck.value,
+    googleAuth: input.googleAuth || undefined,
+    points: welcome,
+    totalEarned: welcome,
+    totalSpent: 0,
+    visits: 1,
+    checkedIn: true,
+    checkedInAt: nowIso,
+    whatsappOptIn: input.whatsappOptIn,
+    joinedAt: nowIso,
+    lastVisitAt: nowIso,
+  };
+
+  const newTransactions: Transaction[] = [];
+  if (welcome > 0) {
+    newTransactions.push({
+      id: `tx-${Date.now()}-w`,
+      memberId: member.id,
+      memberName: member.name,
+      type: 'welcome',
+      amountSpent: 0,
+      pointsDelta: welcome,
+      note: referrer ? `Regalo de bienvenida + referido (${referrer.code})` : 'Regalo de bienvenida',
+      createdAt: nowIso,
+    });
+  }
+  if (referrer && inviterBonus > 0) {
+    newTransactions.push({
+      id: `tx-${Date.now()}-ref`,
+      memberId: referrer.id,
+      memberName: referrer.name,
+      type: 'adjust',
+      amountSpent: 0,
+      pointsDelta: inviterBonus,
+      note: `Referido: invitaste a ${member.name}`,
+      createdAt: nowIso,
+    });
+  }
+
+  const nextMembers = state.members.map((m) =>
+    referrer && m.id === referrer.id && inviterBonus > 0
+      ? { ...m, points: m.points + inviterBonus, totalEarned: m.totalEarned + inviterBonus }
+      : m,
+  );
+
+  return {
+    member,
+    nextState: {
+      ...state,
+      activeMemberId: member.id,
+      members: [member, ...nextMembers],
+      transactions:
+        newTransactions.length > 0
+          ? [...newTransactions, ...state.transactions]
+          : state.transactions,
+    },
+  };
+}
+
+export function updateMemberProfile(
+  state: LoyaltyState,
+  memberId: string,
+  updates: {
+    name: string;
+    phone: string;
+    email?: string;
+    birthday?: string;
+    avatarUrl?: string | null;
+    whatsappOptIn: boolean;
+  },
+): { nextState: LoyaltyState; error?: string } {
+  const existing = state.members.find((m) => m.id === memberId);
+  if (!existing) {
+    return { nextState: state, error: 'Cliente no encontrado.' };
+  }
+  const allowEmptyPhone = Boolean(existing.googleAuth);
+  const check = validateMemberInput(updates, { allowEmptyPhone });
+  if (!check.valid) {
+    return { nextState: state, error: check.error };
+  }
+
+  if (updates.avatarUrl !== undefined) {
+    const avatarCheck = validateAvatarUrl(updates.avatarUrl);
+    if (!avatarCheck.ok) {
+      return { nextState: state, error: avatarCheck.error };
+    }
+  }
+
+  const normalizedDigits = sanitizePhoneForWhatsApp(updates.phone);
+  if (normalizedDigits.length >= 7) {
+    const duplicate = state.members.find(
+      (m) =>
+        m.id !== memberId && sanitizePhoneForWhatsApp(m.phone) === normalizedDigits,
+    );
+    if (duplicate) {
+      return {
+        nextState: state,
+        error: `Ese número ya pertenece a ${duplicate.name}.`,
+      };
+    }
+  }
+
+  const normalizedEmail = updates.email?.trim().toLowerCase() || '';
+  if (normalizedEmail) {
+    const dupEmail = state.members.find(
+      (m) => m.id !== memberId && (m.email ?? '').trim().toLowerCase() === normalizedEmail,
+    );
+    if (dupEmail) {
+      return {
+        nextState: state,
+        error: `Ese correo ya pertenece a ${dupEmail.name}.`,
+      };
+    }
+  }
+
+  const resolvedAvatar =
+    updates.avatarUrl === undefined
+      ? existing.avatarUrl
+      : updates.avatarUrl === null || updates.avatarUrl.trim() === ''
+      ? undefined
+      : updates.avatarUrl.trim();
+
+  const cleanName = updates.name.trim();
+  return {
+    nextState: {
+      ...state,
+      members: state.members.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              name: cleanName,
+              phone: updates.phone.trim(),
+              email: updates.email?.trim() || undefined,
+              birthday: updates.birthday?.trim() || undefined,
+              avatarUrl: resolvedAvatar,
+              whatsappOptIn: updates.whatsappOptIn,
+            }
+          : m,
+      ),
+      transactions: state.transactions.map((tx) =>
+        tx.memberId === memberId ? { ...tx, memberName: cleanName } : tx,
+      ),
+      redemptions: state.redemptions.map((r) =>
+        r.memberId === memberId ? { ...r, memberName: cleanName } : r,
+      ),
+    },
+  };
+}
+
+export function deleteMemberFromState(
+  state: LoyaltyState,
+  memberId: string,
+): LoyaltyState {
+  const remaining = state.members.filter((m) => m.id !== memberId);
+  return {
+    ...state,
+    members: remaining,
+    redemptions: state.redemptions.filter((r) => r.memberId !== memberId || r.status !== 'pending'),
+    activeMemberId:
+      state.activeMemberId === memberId ? remaining[0]?.id ?? '' : state.activeMemberId,
+  };
+}
+
+export function toggleMemberCheckIn(
+  state: LoyaltyState,
+  memberId: string,
+  checkedIn: boolean,
+  nowIso = new Date().toISOString(),
+): LoyaltyState {
+  return {
+    ...state,
+    members: state.members.map((member) =>
+      member.id === memberId
+        ? {
+            ...member,
+            checkedIn,
+            checkedInAt: checkedIn ? nowIso : undefined,
+          }
+        : member,
+    ),
+  };
+}
+
+export function awardPurchasePoints(
+  state: LoyaltyState,
+  memberId: string,
+  amountSpent: number,
+  note = 'Compra en mostrador',
+  nowIso = new Date().toISOString(),
+): { nextState: LoyaltyState; pointsEarned: number; error?: string } {
+  const member = state.members.find((m) => m.id === memberId);
+  if (!member) {
+    return { nextState: state, pointsEarned: 0, error: 'Cliente no encontrado.' };
+  }
+  const pointsEarned = calculatePointsForPurchase(
+    amountSpent,
+    state.config.spendPerPoint,
+    state.config.doublePointsActive,
+  );
+  if (pointsEarned <= 0) {
+    return {
+      nextState: state,
+      pointsEarned: 0,
+      error: `El monto debe ser al menos ${formatCurrency(state.config.spendPerPoint, state.config.currencySymbol)} para sumar 1 punto.`,
+    };
+  }
+
+  const transaction: Transaction = {
+    id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    memberId: member.id,
+    memberName: member.name,
+    type: 'earn',
+    amountSpent: Math.round(amountSpent),
+    pointsDelta: pointsEarned,
+    note: state.config.doublePointsActive ? `${note} (Puntos dobles)` : note,
+    createdAt: nowIso,
+  };
+
+  return {
+    pointsEarned,
+    nextState: {
+      ...state,
+      members: state.members.map((item) =>
+        item.id === memberId
+          ? {
+              ...item,
+              points: item.points + pointsEarned,
+              totalEarned: item.totalEarned + pointsEarned,
+              totalSpent: item.totalSpent + Math.round(amountSpent),
+              visits: item.visits + 1,
+              checkedIn: false,
+              checkedInAt: undefined,
+              lastVisitAt: nowIso,
+            }
+          : item,
+      ),
+      transactions: [transaction, ...state.transactions],
+    },
+  };
+}
+
+export function adjustMemberPoints(
+  state: LoyaltyState,
+  memberId: string,
+  delta: number,
+  reason: string,
+  nowIso = new Date().toISOString(),
+): { nextState: LoyaltyState; appliedDelta: number; error?: string } {
+  const member = state.members.find((m) => m.id === memberId);
+  if (!member) {
+    return { nextState: state, appliedDelta: 0, error: 'Cliente no encontrado.' };
+  }
+  const rounded = Math.round(delta);
+  if (!Number.isFinite(rounded) || rounded === 0) {
+    return { nextState: state, appliedDelta: 0, error: 'Ingresa un número de puntos distinto de 0.' };
+  }
+  const cleanReason = reason.trim();
+  if (cleanReason.length < 3) {
+    return { nextState: state, appliedDelta: 0, error: 'Escribe el motivo del ajuste para el registro.' };
+  }
+  const nextPoints = Math.max(0, member.points + rounded);
+  const appliedDelta = nextPoints - member.points;
+  if (appliedDelta === 0) {
+    return { nextState: state, appliedDelta: 0, error: 'El saldo ya está en 0 puntos.' };
+  }
+
+  const tx: Transaction = {
+    id: `tx-${Date.now()}-adj`,
+    memberId: member.id,
+    memberName: member.name,
+    type: 'adjust',
+    amountSpent: 0,
+    pointsDelta: appliedDelta,
+    note: `Ajuste: ${cleanReason}`,
+    createdAt: nowIso,
+  };
+
+  return {
+    appliedDelta,
+    nextState: {
+      ...state,
+      members: state.members.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              points: nextPoints,
+              totalEarned: appliedDelta > 0 ? m.totalEarned + appliedDelta : m.totalEarned,
+            }
+          : m,
+      ),
+      transactions: [tx, ...state.transactions],
+    },
+  };
+}
+
+export function reverseTransaction(
+  state: LoyaltyState,
+  transactionId: string,
+  nowIso = new Date().toISOString(),
+): { nextState: LoyaltyState; error?: string } {
+  const target = state.transactions.find((t) => t.id === transactionId);
+  if (!target) {
+    return { nextState: state, error: 'Movimiento no encontrado.' };
+  }
+  if (target.type === 'reversal') {
+    return { nextState: state, error: 'No se puede anular una reversión.' };
+  }
+  if (target.reversedById) {
+    return { nextState: state, error: 'Este movimiento ya fue anulado.' };
+  }
+  const member = state.members.find((m) => m.id === target.memberId);
+  if (!member) {
+    return { nextState: state, error: 'El cliente asociado ya no existe.' };
+  }
+
+  const reverseDelta = -target.pointsDelta;
+  const nextPoints = Math.max(0, member.points + reverseDelta);
+  const reversalId = `tx-${Date.now()}-rev`;
+  const reversalTx: Transaction = {
+    id: reversalId,
+    memberId: member.id,
+    memberName: member.name,
+    type: 'reversal',
+    amountSpent: target.amountSpent > 0 ? -target.amountSpent : 0,
+    pointsDelta: nextPoints - member.points,
+    note: `Anulación: ${target.note}`,
+    createdAt: nowIso,
+    reversesId: target.id,
+  };
+
+  return {
+    nextState: {
+      ...state,
+      members: state.members.map((m) =>
+        m.id === member.id
+          ? {
+              ...m,
+              points: nextPoints,
+              totalSpent: Math.max(0, m.totalSpent - Math.max(0, target.amountSpent)),
+              visits: target.type === 'earn' ? Math.max(0, m.visits - 1) : m.visits,
+            }
+          : m,
+      ),
+      transactions: [
+        reversalTx,
+        ...state.transactions.map((t) =>
+          t.id === target.id ? { ...t, reversedById: reversalId } : t,
+        ),
+      ],
+    },
+  };
+}
+
+export function createRedemptionRequest(
+  state: LoyaltyState,
+  memberId: string,
+  rewardId: string,
+  nowIso = new Date().toISOString(),
+): { nextState: LoyaltyState; request?: RedemptionRequest; error?: string } {
+  const member = state.members.find((m) => m.id === memberId);
+  const reward = state.rewards.find((r) => r.id === rewardId);
+  if (!member || !reward) {
+    return { nextState: state, error: 'Cliente o premio no válido.' };
+  }
+  const eligibility = canRedeemReward(
+    member.points,
+    reward,
+    state.redemptions,
+    memberId,
+  );
+  if (!eligibility.allowed) {
+    return { nextState: state, error: eligibility.reason };
+  }
+
+  const request: RedemptionRequest = {
+    id: `red-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    memberId: member.id,
+    memberName: member.name,
+    rewardId: reward.id,
+    rewardName: reward.name,
+    pointsCost: reward.pointsCost,
+    status: 'pending',
+    createdAt: nowIso,
+  };
+
+  return {
+    request,
+    nextState: {
+      ...state,
+      redemptions: [request, ...state.redemptions],
+    },
+  };
+}
+
+export function resolveRedemptionRequest(
+  state: LoyaltyState,
+  requestId: string,
+  decision: 'approved' | 'rejected',
+  nowIso = new Date().toISOString(),
+): { nextState: LoyaltyState; error?: string } {
+  const target = state.redemptions.find((r) => r.id === requestId);
+  if (!target || target.status !== 'pending') {
+    return { nextState: state, error: 'La solicitud ya fue procesada.' };
+  }
+
+  if (decision === 'rejected') {
+    return {
+      nextState: {
+        ...state,
+        redemptions: state.redemptions.map((r) =>
+          r.id === requestId ? { ...r, status: 'rejected', resolvedAt: nowIso } : r,
+        ),
+      },
+    };
+  }
+
+  const member = state.members.find((m) => m.id === target.memberId);
+  if (!member || member.points < target.pointsCost) {
+    return {
+      nextState: state,
+      error: 'El cliente ya no cuenta con saldo suficiente para este premio.',
+    };
+  }
+
+  const redeemTx: Transaction = {
+    id: `tx-${Date.now()}-r`,
+    memberId: member.id,
+    memberName: member.name,
+    type: 'redeem',
+    amountSpent: 0,
+    pointsDelta: -target.pointsCost,
+    note: `Canje: ${target.rewardName}`,
+    createdAt: nowIso,
+  };
+
+  return {
+    nextState: {
+      ...state,
+      members: state.members.map((m) =>
+        m.id === member.id
+          ? {
+              ...m,
+              points: m.points - target.pointsCost,
+              lastVisitAt: nowIso,
+            }
+          : m,
+      ),
+      redemptions: state.redemptions.map((r) =>
+        r.id === requestId ? { ...r, status: 'approved', resolvedAt: nowIso } : r,
+      ),
+      transactions: [redeemTx, ...state.transactions],
+    },
+  };
+}
+
+export function generateCsvContent(members: Member[]): string {
+  const headers = [
+    'Codigo',
+    'Nombre',
+    'WhatsApp',
+    'Correo',
+    'Puntos',
+    'Total Ganado',
+    'Total Gastado',
+    'Visitas',
+    'Opt-In WhatsApp',
+    'Ultima Visita',
+  ];
+  const escape = (val: string | number | boolean | undefined): string => {
+    const str = String(val ?? '');
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replaceAll('"', '""')}"`;
+    }
+    return str;
+  };
+  const rows = members.map((m) =>
+    [
+      m.code,
+      m.name,
+      m.phone,
+      m.email ?? '',
+      m.points,
+      m.totalEarned,
+      m.totalSpent,
+      m.visits,
+      m.whatsappOptIn ? 'Si' : 'No',
+      m.lastVisitAt.slice(0, 10),
+    ]
+      .map(escape)
+      .join(','),
+  );
+  return [headers.join(','), ...rows].join('\n');
+}
+
+const INITIAL_STARTER_REWARD_IDS = new Set([
+  'rew-cappuccino',
+  'rew-coldbrew',
+  'rew-cake',
+  'rew-brunch',
+]);
+
+export function isPresetRewardId(rewardId: string): boolean {
+  return INITIAL_STARTER_REWARD_IDS.has(rewardId) || rewardId.startsWith('rew-preset-');
+}
+
+export function switchBusinessTypeInState(
+  state: LoyaltyState,
+  nextType: BusinessType,
+): LoyaltyState {
+  const nextPreset = getBusinessTypePreset(nextType);
+  const currentName = state.config.name.trim();
+  const isDefaultPresetName =
+    currentName.length === 0 ||
+    Object.values(BUSINESS_TYPE_PRESETS).some(
+      (preset) => preset.defaultBusinessName.toLowerCase() === currentName.toLowerCase(),
+    );
+
+  const customRewards = state.rewards.filter((reward) => !isPresetRewardId(reward.id));
+  const starterRewards = getStarterRewardsForBusinessType(
+    nextType,
+    nextPreset.spendPerPoint,
+    state.config.rewardReservePercent,
+  );
+
+  return {
+    ...state,
+    config: {
+      ...state.config,
+      type: nextType,
+      name: isDefaultPresetName ? nextPreset.defaultBusinessName : state.config.name,
+      spendPerPoint: nextPreset.spendPerPoint,
+    },
+    rewards: [...starterRewards, ...customRewards],
+  };
+}
+
+export function updateRewardInState(
+  state: LoyaltyState,
+  rewardId: string,
+  updates: Partial<Omit<Reward, 'id'>>,
+): { nextState: LoyaltyState; error?: string } {
+  const target = state.rewards.find((r) => r.id === rewardId);
+  if (!target) {
+    return { nextState: state, error: 'Premio no encontrado.' };
+  }
+
+  const nextName = (updates.name ?? target.name).trim();
+  const nextPointsCost = Math.round(updates.pointsCost ?? target.pointsCost);
+  const check = validateRewardInput({ name: nextName, pointsCost: nextPointsCost });
+  if (!check.valid) {
+    return { nextState: state, error: check.error };
+  }
+
+  const budget = calculateRewardBudget(
+    nextPointsCost,
+    state.config.spendPerPoint,
+    state.config.rewardReservePercent,
+  );
+
+  const hasImageKey = Object.prototype.hasOwnProperty.call(updates, 'imageUrl');
+  const nextImageUrl = hasImageKey
+    ? updates.imageUrl?.trim() || undefined
+    : target.imageUrl;
+
+  const updatedReward: Reward = {
+    ...target,
+    ...updates,
+    name: nextName,
+    description:
+      (updates.description ?? target.description).trim() ||
+      'Premio disponible para canje desde la tarjeta digital.',
+    pointsCost: nextPointsCost,
+    levelLabel: (updates.levelLabel ?? target.levelLabel).trim() || 'Premio',
+    estimatedCost: updates.estimatedCost ?? budget.reservedBudget,
+    imageUrl: nextImageUrl,
+  };
+
+  return {
+    nextState: {
+      ...state,
+      rewards: state.rewards.map((r) => (r.id === rewardId ? updatedReward : r)),
+      redemptions: state.redemptions.map((req) =>
+        req.rewardId === rewardId && req.status === 'pending'
+          ? {
+              ...req,
+              rewardName: updatedReward.name,
+              pointsCost: updatedReward.pointsCost,
+            }
+          : req,
+      ),
+    },
+  };
+}
+
+// ============================================================
+// INICIO DASHBOARD: MEMBER SEGMENTS & DAILY SALES
+// ============================================================
+
+export interface MemberSegments {
+  regulars: Member[];
+  newcomers: Member[];
+  atRisk: Member[];
+}
+
+export function computeMemberSegments(
+  members: Member[],
+  referenceDate = new Date(),
+): MemberSegments {
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const regulars: Member[] = [];
+  const newcomers: Member[] = [];
+  const atRisk: Member[] = [];
+
+  for (const member of members) {
+    const lastVisit = new Date(member.lastVisitAt);
+    const daysSince = Number.isNaN(lastVisit.getTime())
+      ? 0
+      : Math.floor((referenceDate.getTime() - lastVisit.getTime()) / msPerDay);
+
+    if (daysSince >= 14) {
+      atRisk.push(member);
+    } else if (member.visits >= 3) {
+      regulars.push(member);
+    } else {
+      newcomers.push(member);
+    }
+  }
+  return { regulars, newcomers, atRisk };
+}
+
+export interface DailySalesBar {
+  day: number;
+  total: number;
+  isBest: boolean;
+}
+
+export function computeDailySalesSeries(
+  transactions: Transaction[],
+  referenceDate = new Date(),
+): DailySalesBar[] {
+  const year = referenceDate.getUTCFullYear();
+  const month = referenceDate.getUTCMonth();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const totals = new Array<number>(daysInMonth).fill(0);
+
+  for (const tx of transactions) {
+    if (tx.type !== 'earn' || tx.reversedById || tx.amountSpent <= 0) continue;
+    const d = new Date(tx.createdAt);
+    if (Number.isNaN(d.getTime())) continue;
+    if (d.getUTCFullYear() === year && d.getUTCMonth() === month) {
+      totals[d.getUTCDate() - 1] += tx.amountSpent;
+    }
+  }
+
+  const maxTotal = Math.max(...totals, 0);
+  const bestDayIdx = maxTotal > 0 ? totals.indexOf(maxTotal) : -1;
+
+  return totals.map((total, idx) => ({
+    day: idx + 1,
+    total,
+    isBest: idx === bestDayIdx,
+  }));
+}
+
+export function buildCustomerPortalUrl(baseUrl: string, businessId?: string): string {
+  const clean = baseUrl.trim().replace(/\/+$/, '');
+  const base = !clean ? '?vista=cliente' : `${clean}/?vista=cliente`;
+  return appendBusinessQuery(base, businessId);
+}
+
+export function buildPromoUrl(
+  baseUrl: string,
+  promoId: string,
+  businessId?: string,
+): string {
+  const clean = baseUrl.trim().replace(/\/+$/, '');
+  const base = !clean
+    ? `?promo=${encodeURIComponent(promoId)}`
+    : `${clean}/?promo=${encodeURIComponent(promoId)}`;
+  return appendBusinessQuery(base, businessId);
+}
+
+export function buildRegisterStationUrl(
+  baseUrl: string,
+  registerCode: string,
+  businessId?: string,
+): string {
+  const clean = baseUrl.trim().replace(/\/+$/, '');
+  const base = !clean
+    ? `?caja=${encodeURIComponent(registerCode)}`
+    : `${clean}/?caja=${encodeURIComponent(registerCode)}`;
+  return appendBusinessQuery(base, businessId);
+}
+
+export function createIndependentBusinessState(
+  input: {
+    businessId: string;
+    businessName: string;
+    ownerName: string;
+    ownerEmail: string;
+    ownerRole?: string;
+    logoUrl?: string;
+    accentColor?: string;
+    businessType: BusinessType;
+    customBusinessType?: string;
+    qrBaseUrl?: string;
+  },
+  referenceDate = new Date(),
+): LoyaltyState {
+  const preset = getBusinessTypePreset(input.businessType);
+  const reservePercent = 5;
+  const spendPerPoint = preset.spendPerPoint;
+  const monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const currentMonth = referenceDate.getUTCMonth();
+  const monthlyHistory = [3, 2, 1, 0].map((offset) => {
+    const idx = (currentMonth - offset + 12) % 12;
+    return {
+      month: monthNames[idx],
+      repeatRate: 0,
+      avgTicket: 0,
+      redemptions: 0,
+    };
+  });
+
+  const cleanBusinessId = sanitizeBusinessId(input.businessId);
+  const branchId = `branch-${cleanBusinessId}-main`;
+  const registerId = `reg-${cleanBusinessId}-main`;
+
+  return {
+    config: {
+      businessId: cleanBusinessId,
+      name: input.businessName.trim() || preset.defaultBusinessName,
+      ownerName: input.ownerName.trim() || 'Dueño',
+      ownerEmail: input.ownerEmail.trim().toLowerCase(),
+      ownerRole: input.ownerRole?.trim() || 'Dueño',
+      logoUrl: input.logoUrl?.trim() || undefined,
+      accentColor: normalizeAccentColor(input.accentColor),
+      aspectMode: 'dark',
+      type: input.businessType,
+      customBusinessType:
+        input.businessType === 'Otro tipo de negocio'
+          ? input.customBusinessType?.trim() || undefined
+          : undefined,
+      currencySymbol: 'S/',
+      currencyCode: 'PEN',
+      spendPerPoint,
+      welcomePoints: 5,
+      doublePointsActive: false,
+      theme: 'grafito',
+      rewardReservePercent: reservePercent,
+      cashierPin: '1234',
+      requirePinInCashier: false,
+      qrBaseUrl: input.qrBaseUrl?.trim() || 'https://tu-dominio.com/puntos/',
+      referralInviterPoints: 10,
+      referralFriendPoints: 5,
+      storageMode: 'local',
+      phpApiUrl: './api.php',
+    },
+    activeMemberId: '',
+    activeRegisterId: registerId,
+    rewards: getStarterRewardsForBusinessType(
+      input.businessType,
+      spendPerPoint,
+      reservePercent,
+    ),
+    members: [],
+    redemptions: [],
+    transactions: [],
+    monthlyHistory,
+    branches: [
+      {
+        id: branchId,
+        name: 'Local principal',
+        isOpen: false,
+      },
+    ],
+    registers: [
+      {
+        id: registerId,
+        branchId,
+        name: 'Caja principal',
+        code: 'CAJA-1',
+        isOpen: false,
+        mode: 'live',
+      },
+    ],
+    staffMembers: [
+      {
+        id: `staff-${cleanBusinessId}-owner`,
+        name: input.ownerName.trim() || 'Dueño',
+        role: 'Dueño',
+        pin: '1234',
+        active: true,
+      },
+    ],
+    promotions: [],
+    promoReservations: [],
+    notifications: [],
+  };
+}
+
+// ============================================================
+// PROMOTIONS ("REGALO CON CUPO")
+// ============================================================
+
+export function getPromotionRemaining(promo: LimitedPromotion): number {
+  return Math.max(0, promo.totalQuota - promo.reservedCount - promo.redeemedCount);
+}
+
+export function createLimitedPromotion(
+  state: LoyaltyState,
+  input: {
+    title: string;
+    rewardName: string;
+    description?: string;
+    imageUrl?: string;
+    totalQuota: number;
+  },
+  nowIso = new Date().toISOString(),
+): { nextState: LoyaltyState; promo?: LimitedPromotion; error?: string } {
+  const title = input.title.trim();
+  const rewardName = input.rewardName.trim();
+  const totalQuota = Math.round(input.totalQuota);
+
+  if (title.length < 3) {
+    return { nextState: state, error: 'Escribe un título claro para la promoción.' };
+  }
+  if (rewardName.length < 2) {
+    return { nextState: state, error: 'Indica qué regalo incluye el cupo.' };
+  }
+  if (!Number.isFinite(totalQuota) || totalQuota < 1) {
+    return { nextState: state, error: 'El cupo total debe ser al menos 1.' };
+  }
+
+  const promo: LimitedPromotion = {
+    id: `promo-${Date.now()}`,
+    title,
+    rewardName,
+    description: input.description?.trim() || undefined,
+    imageUrl: input.imageUrl?.trim() || undefined,
+    totalQuota,
+    reservedCount: 0,
+    redeemedCount: 0,
+    active: true,
+    createdAt: nowIso,
+  };
+
+  return {
+    promo,
+    nextState: {
+      ...state,
+      promotions: [promo, ...state.promotions],
+    },
+  };
+}
+
+export function togglePromotionActive(
+  state: LoyaltyState,
+  promoId: string,
+  active: boolean,
+): LoyaltyState {
+  return {
+    ...state,
+    promotions: state.promotions.map((p) => (p.id === promoId ? { ...p, active } : p)),
+  };
+}
+
+export function reservePromotionQuota(
+  state: LoyaltyState,
+  promoId: string,
+  input: { memberId?: string; memberName: string; phone: string },
+  nowIso = new Date().toISOString(),
+): { nextState: LoyaltyState; reservation?: PromoReservation; error?: string } {
+  const promo = state.promotions.find((p) => p.id === promoId);
+  if (!promo || !promo.active) {
+    return { nextState: state, error: 'Esta promoción ya no está activa.' };
+  }
+  if (getPromotionRemaining(promo) <= 0) {
+    return { nextState: state, error: 'Ya se agotaron todos los cupos.' };
+  }
+  const normalizedPhone = sanitizePhoneForWhatsApp(input.phone);
+  if (normalizedPhone.length < 7) {
+    return { nextState: state, error: 'Ingresa un celular válido para reservar tu cupo.' };
+  }
+  const alreadyReserved = state.promoReservations.some(
+    (r) =>
+      r.promoId === promoId &&
+      sanitizePhoneForWhatsApp(r.phone) === normalizedPhone,
+  );
+  if (alreadyReserved) {
+    return { nextState: state, error: 'Ya reservaste un cupo en esta promoción.' };
+  }
+
+  const reservation: PromoReservation = {
+    id: `pres-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    promoId,
+    memberId: input.memberId,
+    memberName: input.memberName.trim() || 'Cliente invitado',
+    phone: input.phone.trim(),
+    code: `CP-${String(100 + state.promoReservations.length + 1)}`,
+    status: 'reserved',
+    createdAt: nowIso,
+  };
+
+  return {
+    reservation,
+    nextState: {
+      ...state,
+      promotions: state.promotions.map((p) =>
+        p.id === promoId ? { ...p, reservedCount: p.reservedCount + 1 } : p,
+      ),
+      promoReservations: [reservation, ...state.promoReservations],
+    },
+  };
+}
+
+export function redeemPromotionReservation(
+  state: LoyaltyState,
+  reservationId: string,
+): { nextState: LoyaltyState; error?: string } {
+  const target = state.promoReservations.find((r) => r.id === reservationId);
+  if (!target || target.status !== 'reserved') {
+    return { nextState: state, error: 'La reserva ya fue entregada.' };
+  }
+  return {
+    nextState: {
+      ...state,
+      promoReservations: state.promoReservations.map((r) =>
+        r.id === reservationId ? { ...r, status: 'redeemed' } : r,
+      ),
+      promotions: state.promotions.map((p) =>
+        p.id === target.promoId
+          ? {
+              ...p,
+              reservedCount: Math.max(0, p.reservedCount - 1),
+              redeemedCount: p.redeemedCount + 1,
+            }
+          : p,
+      ),
+    },
+  };
+}
+
+// ============================================================
+// BRANCHES, REGISTERS & STAFF ("CAJAS Y EQUIPO")
+// ============================================================
+
+export function validateRegisterPasswordInput(
+  password: string,
+  confirmPassword: string,
+): { ok: boolean; error?: string } {
+  if (!password || password.length < 4) {
+    return {
+      ok: false,
+      error: 'La contraseña de la caja debe tener al menos 4 caracteres.',
+    };
+  }
+  if (password.length > 64) {
+    return {
+      ok: false,
+      error: 'La contraseña de la caja no puede superar 64 caracteres.',
+    };
+  }
+  if (password !== confirmPassword) {
+    return { ok: false, error: 'Las contraseñas no coinciden.' };
+  }
+  return { ok: true };
+}
+
+export function addBranchInState(
+  state: LoyaltyState,
+  input: {
+    name: string;
+    address?: string;
+    initialRegisterPasswordHash?: string;
+  },
+): { nextState: LoyaltyState; branch?: Branch; error?: string } {
+  const name = input.name.trim();
+  if (name.length < 2) {
+    return { nextState: state, error: 'Escribe el nombre de la sucursal.' };
+  }
+  const passwordHash = input.initialRegisterPasswordHash?.trim() || '';
+  if (!passwordHash || !passwordHash.includes('$')) {
+    return {
+      nextState: state,
+      error: 'Debes crear una contraseña para la caja principal de esta sucursal.',
+    };
+  }
+  const branch: Branch = {
+    id: `branch-${Date.now()}`,
+    name,
+    address: input.address?.trim() || undefined,
+    isOpen: false,
+  };
+  const register: RegisterStation = {
+    id: `reg-${Date.now()}`,
+    branchId: branch.id,
+    name: 'Caja principal',
+    code: `CAJA-${state.registers.length + 1}`,
+    isOpen: false,
+    mode: 'test',
+    passwordHash,
+  };
+  return {
+    branch,
+    nextState: {
+      ...state,
+      branches: [...state.branches, branch],
+      registers: [...state.registers, register],
+    },
+  };
+}
+
+export function addRegisterInState(
+  state: LoyaltyState,
+  branchId: string,
+  name: string,
+  passwordHash?: string,
+): { nextState: LoyaltyState; register?: RegisterStation; error?: string } {
+  const branchExists = state.branches.some((b) => b.id === branchId);
+  if (!branchExists) {
+    return { nextState: state, error: 'Sucursal no encontrada.' };
+  }
+  const cleanName = name.trim();
+  if (cleanName.length < 2) {
+    return { nextState: state, error: 'Escribe el nombre de la caja.' };
+  }
+  const cleanHash = passwordHash?.trim() || '';
+  if (!cleanHash || !cleanHash.includes('$')) {
+    return {
+      nextState: state,
+      error: 'Debes crear una contraseña para esta caja.',
+    };
+  }
+  const register: RegisterStation = {
+    id: `reg-${Date.now()}`,
+    branchId,
+    name: cleanName,
+    code: `CAJA-${state.registers.length + 1}`,
+    isOpen: false,
+    mode: 'test',
+    passwordHash: cleanHash,
+  };
+  return {
+    register,
+    nextState: {
+      ...state,
+      registers: [...state.registers, register],
+    },
+  };
+}
+
+export function setRegisterPasswordInState(
+  state: LoyaltyState,
+  registerId: string,
+  passwordHash: string,
+): { nextState: LoyaltyState; error?: string } {
+  const cleanHash = passwordHash.trim();
+  if (!cleanHash || !cleanHash.includes('$')) {
+    return {
+      nextState: state,
+      error: 'Debes crear una contraseña válida para esta caja.',
+    };
+  }
+  const exists = state.registers.some((r) => r.id === registerId);
+  if (!exists) {
+    return { nextState: state, error: 'Caja no encontrada.' };
+  }
+  return {
+    nextState: {
+      ...state,
+      registers: state.registers.map((r) =>
+        r.id === registerId ? { ...r, passwordHash: cleanHash } : r,
+      ),
+    },
+  };
+}
+
+export function toggleBranchOpenInState(
+  state: LoyaltyState,
+  branchId: string,
+  isOpen: boolean,
+): { nextState: LoyaltyState; error?: string } {
+  const exists = state.branches.some((b) => b.id === branchId);
+  if (!exists) {
+    return { nextState: state, error: 'Sucursal no encontrada.' };
+  }
+  return {
+    nextState: {
+      ...state,
+      branches: state.branches.map((b) =>
+        b.id === branchId ? { ...b, isOpen } : b,
+      ),
+      registers: isOpen
+        ? state.registers
+        : state.registers.map((r) =>
+            r.branchId === branchId ? { ...r, isOpen: false } : r,
+          ),
+      activeRegisterId:
+        !isOpen &&
+        state.registers.some(
+          (r) => r.id === state.activeRegisterId && r.branchId === branchId,
+        )
+          ? undefined
+          : state.activeRegisterId,
+    },
+  };
+}
+
+export function toggleRegisterModeInState(
+  state: LoyaltyState,
+  registerId: string,
+): LoyaltyState {
+  return {
+    ...state,
+    registers: state.registers.map((r) =>
+      r.id === registerId ? { ...r, mode: r.mode === 'live' ? 'test' : 'live' } : r,
+    ),
+  };
+}
+
+export function toggleRegisterOpenInState(
+  state: LoyaltyState,
+  registerId: string,
+  isOpen: boolean,
+): { nextState: LoyaltyState; error?: string } {
+  const target = state.registers.find((r) => r.id === registerId);
+  if (!target) {
+    return { nextState: state, error: 'Caja no encontrada.' };
+  }
+  if (isOpen && !target.passwordHash) {
+    return {
+      nextState: state,
+      error:
+        'Esta caja no tiene contraseña configurada. Crea una contraseña antes de abrirla.',
+    };
+  }
+  return {
+    nextState: {
+      ...state,
+      activeRegisterId: isOpen
+        ? registerId
+        : state.activeRegisterId === registerId
+        ? undefined
+        : state.activeRegisterId,
+      branches: isOpen
+        ? state.branches.map((b) =>
+            b.id === target.branchId ? { ...b, isOpen: true } : b,
+          )
+        : state.branches,
+      registers: state.registers.map((r) =>
+        r.id === registerId ? { ...r, isOpen } : r,
+      ),
+    },
+  };
+}
+
+export function addStaffMemberInState(
+  state: LoyaltyState,
+  input: { name: string; role: 'Dueño' | 'Cajero'; pin: string },
+): { nextState: LoyaltyState; staff?: StaffMember; error?: string } {
+  const name = input.name.trim();
+  const pin = input.pin.trim();
+  if (name.length < 2) {
+    return { nextState: state, error: 'Escribe el nombre de la persona.' };
+  }
+  if (!/^\d{4,8}$/.test(pin)) {
+    return { nextState: state, error: 'El PIN debe tener entre 4 y 8 números.' };
+  }
+  const staff: StaffMember = {
+    id: `staff-${Date.now()}`,
+    name,
+    role: input.role,
+    pin,
+    active: true,
+  };
+  return {
+    staff,
+    nextState: {
+      ...state,
+      staffMembers: [...state.staffMembers, staff],
+    },
+  };
+}
+
+export function updateStaffPinInState(
+  state: LoyaltyState,
+  staffId: string,
+  newPin: string,
+): { nextState: LoyaltyState; error?: string } {
+  const pin = newPin.trim();
+  if (!/^\d{4,8}$/.test(pin)) {
+    return { nextState: state, error: 'El PIN debe tener entre 4 y 8 números.' };
+  }
+  const target = state.staffMembers.find((s) => s.id === staffId);
+  if (!target) {
+    return { nextState: state, error: 'Integrante no encontrado.' };
+  }
+  return {
+    nextState: {
+      ...state,
+      config:
+        target.role === 'Dueño' ? { ...state.config, cashierPin: pin } : state.config,
+      staffMembers: state.staffMembers.map((s) =>
+        s.id === staffId ? { ...s, pin } : s,
+      ),
+    },
+  };
+}
+
+export function removeStaffMemberInState(
+  state: LoyaltyState,
+  staffId: string,
+): LoyaltyState {
+  return {
+    ...state,
+    staffMembers: state.staffMembers.filter(
+      (s) => s.id !== staffId || s.role === 'Dueño',
+    ),
+  };
+}
+
+function normalizePhoneMatchKey(phone: string): string {
+  const digits = sanitizePhoneForWhatsApp(phone);
+  if (digits.length === 9 && digits.startsWith('9')) {
+    return `51${digits}`;
+  }
+  return digits;
+}
+
+export function findCustomerMembershipsAcrossTenants(params: {
+  sourceBusinessId: string;
+  sourceMember: Pick<Member, 'id' | 'phone' | 'email' | 'code'>;
+  tenants: Array<{ businessId: string; state: LoyaltyState }>;
+}): CustomerBusinessMembership[] {
+  const { sourceBusinessId, sourceMember, tenants } = params;
+  const sourceEmail = (sourceMember.email ?? '').trim().toLowerCase();
+  const sourcePhoneKey = normalizePhoneMatchKey(sourceMember.phone ?? '');
+  const sourceHasPhone = sourcePhoneKey.length >= 7;
+
+  const memberships: CustomerBusinessMembership[] = [];
+  const seenBusinessIds = new Set<string>();
+
+  for (const tenant of tenants) {
+    if (!tenant?.state?.config || !Array.isArray(tenant.state.members)) continue;
+    if (seenBusinessIds.has(tenant.businessId)) continue;
+
+    const isCurrent = tenant.businessId === sourceBusinessId;
+    const matched = isCurrent
+      ? tenant.state.members.find(
+          (m) =>
+            m.id === sourceMember.id ||
+            m.code.trim().toUpperCase() === sourceMember.code.trim().toUpperCase(),
+        )
+      : tenant.state.members.find((m) => {
+          const email = (m.email ?? '').trim().toLowerCase();
+          if (sourceEmail && email && email === sourceEmail) {
+            return true;
+          }
+          if (sourceHasPhone) {
+            const phoneKey = normalizePhoneMatchKey(m.phone ?? '');
+            if (phoneKey.length >= 7 && phoneKey === sourcePhoneKey) {
+              return true;
+            }
+          }
+          return false;
+        });
+
+    if (!matched) continue;
+    seenBusinessIds.add(tenant.businessId);
+
+    const preset = getBusinessTypePreset(tenant.state.config.type);
+    const businessType =
+      tenant.state.config.type === 'Otro tipo de negocio' &&
+      tenant.state.config.customBusinessType?.trim()
+        ? tenant.state.config.customBusinessType.trim()
+        : tenant.state.config.type;
+    const progress = getNextRewardProgress(matched.points, tenant.state.rewards);
+
+    memberships.push({
+      businessId: tenant.businessId,
+      businessName: tenant.state.config.name,
+      businessType,
+      businessIcon: preset.icon,
+      logoUrl: tenant.state.config.logoUrl,
+      accentColor: normalizeAccentColor(tenant.state.config.accentColor),
+      aspectMode: tenant.state.config.aspectMode === 'color' ? 'color' : 'dark',
+      memberId: matched.id,
+      cardCode: matched.code,
+      points: matched.points,
+      visits: matched.visits,
+      unlockedRewardsCount: progress.unlockedCount,
+      isCurrent,
+    });
+  }
+
+  return memberships.sort((a, b) => {
+    if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+    if (b.points !== a.points) return b.points - a.points;
+    return a.businessName.localeCompare(b.businessName, 'es');
+  });
+}
+

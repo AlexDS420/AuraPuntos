@@ -1,0 +1,61 @@
+# Guía rápida: Conectar AuraPuntos a Supabase (Cuenta Free)
+
+AuraPuntos ya está listo para producción con **Supabase PostgreSQL**. Cuando configuras las variables de entorno `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, el servidor usa Supabase automáticamente para guardar:
+
+- Negocios y estado en tiempo real (`aurapuntos_tenants`)
+- Cuentas de dueños (`aurapuntos_owners`)
+- Índice rápido de clientes entre negocios (`aurapuntos_memberships_index`)
+- Solicitudes comerciales de la landing (`aurapuntos_landing_inquiries`)
+
+## 1. Crear tu proyecto gratuito en Supabase
+
+1. Ingresa a [supabase.com](https://supabase.com) y crea una cuenta u organización nueva si ya alcanzaste el límite de 2 proyectos activos en el plan Free.
+2. Haz clic en **New Project**.
+3. Elige un nombre (por ejemplo, `aurapuntos-prod`), define una contraseña fuerte y selecciona la región más cercana a tus usuarios.
+
+## 2. Ejecutar el esquema SQL
+
+1. En tu proyecto de Supabase, ve a **SQL Editor** → **New query**.
+2. Copia y pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql).
+3. Haz clic en **Run**.
+
+> El esquema habilita **Row Level Security (RLS)** en todas las tablas sin políticas públicas para `anon` ni `authenticated`. Solo el servidor Node/Express (con la `service_role` key) puede acceder a los datos.
+
+## 3. Configurar las variables de entorno
+
+1. En Supabase:
+   - **`SUPABASE_URL`**: haz clic en el botón verde **Connect** arriba (o en **Integrations** → **Data API**).
+   - **`SUPABASE_SECRET_KEY`**: ve a **Settings** → **API Keys** → **Secret keys** y copia la clave `default` (`sb_secret_...`). Esta reemplaza a la antigua `service_role` key (el servidor también acepta `SUPABASE_SERVICE_ROLE_KEY` si usas una clave legacy).
+2. Copia `.env.example` a `.env` (o agrégalas en tu proveedor de hosting como Railway, Render, Fly.io o VPS):
+
+```env
+NODE_ENV=production
+PORT=3000
+APP_URL="https://tu-dominio.com"
+SUPABASE_URL="https://tu-proyecto.supabase.co"
+SUPABASE_SECRET_KEY="sb_secret_..."
+```
+
+> **Importante:** nunca subas tu `.env` a Git ni expongas `SUPABASE_SECRET_KEY` en variables `VITE_*`.
+
+## 4. Compilar e iniciar en producción
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+Al iniciar, verás en consola:
+
+```text
+[AuraPuntos] Persistencia activa: Supabase PostgreSQL
+[AuraPuntos] Servidor en tiempo real escuchando en http://localhost:3000
+```
+
+## 5. URLs en producción (sin vistas de prueba)
+
+- **Portada / Registro / Panel del negocio:** `https://tu-dominio.com/`
+- **Portal del cliente (desde QR o enlace):** `https://tu-dominio.com/?business=<ID>&vista=cliente`
+- **Registro rápido de cliente (cartel QR):** `https://tu-dominio.com/?business=<ID>&vista=registro`
+- **Tarjeta individual de cliente:** `https://tu-dominio.com/?business=<ID>&card=<CODIGO>`
