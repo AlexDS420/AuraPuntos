@@ -52,10 +52,9 @@ export function useRealtimeSync({
   const clientIdRef = useRef<string>(getOrCreateClientId());
   const wsRef = useRef<WebSocket | null>(null);
   const versionRef = useRef<number>(0);
-  const activeBusinessRef = useRef<string>(businessId);
+  const activeScopeRef = useRef({ businessId, role, authToken });
   const reconnectTimerRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef<number>(0);
-  const mountedRef = useRef<boolean>(true);
   const businessIdRef = useRef(businessId);
   const roleRef = useRef(role);
   const memberIdRef = useRef(memberId);
@@ -64,8 +63,12 @@ export function useRealtimeSync({
   const onSyncStateRef = useRef(onSyncState);
   const onIncomingNotifRef = useRef(onIncomingNotifications);
 
-  if (activeBusinessRef.current !== businessId) {
-    activeBusinessRef.current = businessId;
+  if (
+    activeScopeRef.current.businessId !== businessId ||
+    activeScopeRef.current.role !== role ||
+    activeScopeRef.current.authToken !== authToken
+  ) {
+    activeScopeRef.current = { businessId, role, authToken };
     versionRef.current = 0;
   }
 
@@ -94,21 +97,26 @@ export function useRealtimeSync({
   }, []);
 
   useEffect(() => {
-    mountedRef.current = true;
-    versionRef.current = 0;
+    let active = true;
+    const scope = activeScopeRef.current;
+    const controller = new AbortController();
+    const currentScope = () => active && scope === activeScopeRef.current;
+    reconnectAttemptRef.current = 0;
 
     const connect = () => {
-      if (!mountedRef.current) return;
+      if (!currentScope()) return;
       try {
         const ws = new WebSocket(buildWebSocketUrl(businessIdRef.current));
         wsRef.current = ws;
 
         ws.addEventListener('open', () => {
+          if (!currentScope() || wsRef.current !== ws) return;
           reconnectAttemptRef.current = 0;
           sendPresence();
         });
 
         ws.addEventListener('message', (event) => {
+          if (!currentScope() || wsRef.current !== ws) return;
           try {
             const msg = JSON.parse(String(event.data)) as {
               type?: string;
@@ -146,9 +154,13 @@ export function useRealtimeSync({
           }
         });
 
-        ws.addEventListener('close', () => {
+        ws.addEventListener('close', (event) => {
+          if (!currentScope() || wsRef.current !== ws) return;
           wsRef.current = null;
-          if (!mountedRef.current) return;
+          if (event.code === 1008 && authToken) {
+            onUnauthorizedRef.current?.();
+            return;
+          }
           const attempt = reconnectAttemptRef.current;
           reconnectAttemptRef.current = Math.min(attempt + 1, 5);
           const delayMs = Math.min(1000 * 2 ** attempt, 10000);
@@ -171,10 +183,15 @@ export function useRealtimeSync({
       headers.Authorization = `Bearer ${authTokenRef.current}`;
     }
 
-    fetch(`/api/state?businessId=${encodeURIComponent(businessId)}`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
+    fetch(`/api/state?businessId=${encodeURIComponent(businessId)}`, { headers, signal: controller.signal })
+      .then((res) => {
+        if ((res.status === 401 || res.status === 403) && authToken && currentScope()) {
+          onUnauthorizedRef.current?.();
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((data: { businessId?: string; version?: number; state?: LoyaltyState } | null) => {
-        if (!mountedRef.current || !data?.state || typeof data.version !== 'number') return;
+        if (!currentScope() || !data?.state || typeof data.version !== 'number') return;
         const respBusinessId = data.businessId ?? businessId;
         if (respBusinessId !== businessIdRef.current) return;
         if (data.version >= versionRef.current) {
@@ -187,13 +204,16 @@ export function useRealtimeSync({
       });
 
     return () => {
-      mountedRef.current = false;
+      active = false;
+      controller.abort();
       if (reconnectTimerRef.current !== null) {
         window.clearTimeout(reconnectTimerRef.current);
       }
-      wsRef.current?.close();
+      const ws = wsRef.current;
+      wsRef.current = null;
+      ws?.close();
     };
-  }, [businessId, sendPresence]);
+  }, [businessId, role, authToken, sendPresence]);
 
   useEffect(() => {
     sendPresence();
@@ -201,8 +221,9 @@ export function useRealtimeSync({
 
   const dispatchAction = useCallback(
     async (action: RealtimeAction): Promise<RealtimeDispatchResult> => {
-      const eventId = `evt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const scope = activeScopeRef.current;
       try {
+        const eventId = crypto.randomUUID();
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
         };
@@ -219,10 +240,14 @@ export function useRealtimeSync({
             originClientId: clientIdRef.current,
           }),
         });
-        if (res.status === 401) {
+        if (scope !== activeScopeRef.current) {
+          return { ok: false, error: 'Cambió la sesión. Vuelve a abrir la pantalla antes de continuar.' };
+        }
+        if (res.status === 401 && scope.authToken) {
           onUnauthorizedRef.current?.();
         }
         const data = (await res.json()) as RealtimeDispatchResult;
+        if (scope !== activeScopeRef.current) return { ok: false };
         if (
           data.state &&
           typeof data.version === 'number' &&

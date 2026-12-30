@@ -45,7 +45,7 @@ interface CustomerProfileSheetProps {
     email?: string;
     avatarUrl?: string | null;
     whatsappOptIn: boolean;
-  }) => { ok: boolean; error?: string };
+  }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function CustomerProfileSheet({
@@ -156,12 +156,12 @@ export function CustomerProfileSheet({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
     setError(null);
     setSaving(true);
-    const res = onSave({
+    const res = await onSave({
       name: name.trim(),
       phone: phone.trim(),
       email: email.trim() || undefined,
@@ -180,7 +180,7 @@ export function CustomerProfileSheet({
     <BottomSheet
       open={open}
       title="Mi perfil"
-      subtitle="Tus negocios en AuraPuntos y datos de tu cuenta."
+      subtitle="Consulta tu tarjeta y actualiza los datos de tu cuenta."
       dirty={isDirty}
       onClose={onClose}
     >
@@ -196,10 +196,10 @@ export function CustomerProfileSheet({
               </h3>
               <p className="text-[11.5px] text-[#5c5c61]">
                 {membershipsLoading
-                  ? 'Buscando tus tarjetas en otros locales…'
+                  ? 'Consultando tu tarjeta…'
                   : otherBusinessesCount > 0
                   ? 'Elige un negocio para ver sus movimientos, puntos y premios.'
-                  : 'Si usas el mismo correo o WhatsApp en otro local de AuraPuntos, aparecerá aquí.'}
+                  : 'Tus puntos y visitas en este negocio.'}
               </p>
             </div>
           </div>

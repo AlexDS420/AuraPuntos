@@ -32,6 +32,21 @@ export interface SupabaseInquiryInput {
   message?: string | null;
 }
 
+interface TenantWriteOptions {
+  expectedVersion: number | null;
+  owner?: SupabaseOwnerRow;
+  eventId?: string;
+  eventPayload?: Record<string, unknown>;
+}
+
+type TenantWriteResult =
+  | { status: 'saved' }
+  | { status: 'conflict' }
+  | { status: 'duplicate'; payload?: Record<string, unknown> };
+
+const TENANT_COLUMNS = 'business_id, business_name, business_type, owner_email, version, state, updated_at';
+const OWNER_COLUMNS = 'owner_id, email, password_hash, auth_provider, google_sub, business_id, owner_name, owner_role, created_at';
+
 function getSupabaseServerKey(): string | null {
   const key =
     process.env.SUPABASE_SECRET_KEY?.trim() ||
@@ -60,120 +75,98 @@ export function getSupabaseAdmin(): SupabaseClient | null {
   return cachedClient;
 }
 
-export async function fetchAllTenantsFromSupabase(): Promise<SupabaseTenantRow[]> {
+function requireSupabaseAdmin(): SupabaseClient {
   const client = getSupabaseAdmin();
-  if (!client) return [];
+  if (!client) {
+    throw new Error('Falta configurar la conexión de AuraPuntos a Supabase.');
+  }
+  return client;
+}
 
-  const { data, error } = await client
+async function fetchAllRowsFromSupabase<Row>(
+  table: string,
+  columns: string,
+  key: string,
+): Promise<Row[]> {
+  const client = requireSupabaseAdmin();
+  const rows: Row[] = [];
+  const pageSize = 100;
+  let lastKey: string | undefined;
+
+  while (true) {
+    const query = client.from(table).select(columns).order(key).limit(pageSize);
+    if (lastKey !== undefined) query.gt(key, lastKey);
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data.length) return rows;
+    rows.push(...(data as unknown as Row[]));
+    lastKey = (data[data.length - 1] as unknown as Record<string, string>)[key];
+  }
+}
+
+export function fetchAllTenantsFromSupabase(): Promise<SupabaseTenantRow[]> {
+  return fetchAllRowsFromSupabase('aurapuntos_tenants', TENANT_COLUMNS, 'business_id');
+}
+
+export function fetchAllOwnersFromSupabase(): Promise<SupabaseOwnerRow[]> {
+  return fetchAllRowsFromSupabase('aurapuntos_owners', OWNER_COLUMNS, 'owner_id');
+}
+
+export async function fetchTenantFromSupabase(businessId: string): Promise<SupabaseTenantRow | null> {
+  const { data, error } = await requireSupabaseAdmin()
     .from('aurapuntos_tenants')
-    .select('business_id, business_name, business_type, owner_email, version, state, updated_at');
-
-  if (error) {
-    console.error('[AuraPuntos/Supabase] Error cargando negocios:', error.message);
-    throw error;
-  }
-  return (data ?? []) as SupabaseTenantRow[];
+    .select(TENANT_COLUMNS)
+    .eq('business_id', businessId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as SupabaseTenantRow | null;
 }
 
-export async function fetchAllOwnersFromSupabase(): Promise<SupabaseOwnerRow[]> {
-  const client = getSupabaseAdmin();
-  if (!client) return [];
-
-  const { data, error } = await client
-    .from('aurapuntos_owners')
-    .select(
-      'owner_id, email, password_hash, auth_provider, google_sub, business_id, owner_name, owner_role, created_at',
-    );
-
-  if (error) {
-    console.error('[AuraPuntos/Supabase] Error cargando dueños:', error.message);
-    throw error;
-  }
-  return (data ?? []) as SupabaseOwnerRow[];
-}
-
-export async function upsertTenantInSupabase(
+export async function saveTenantInSupabase(
   businessId: string,
   version: number,
   state: LoyaltyState,
-): Promise<void> {
-  const client = getSupabaseAdmin();
-  if (!client) return;
+  options: TenantWriteOptions,
+): Promise<TenantWriteResult> {
+  const { data, error } = await requireSupabaseAdmin().rpc('aurapuntos_save_tenant', {
+    p_business_id: businessId,
+    p_version: version,
+    p_state: state,
+    p_expected_version: options.expectedVersion,
+    p_owner: options.owner ?? null,
+    p_event_id: options.eventId ?? null,
+    p_event_payload: options.eventPayload ?? null,
+  });
+  if (error) throw error;
 
-  const { error } = await client.from('aurapuntos_tenants').upsert(
-    {
-      business_id: businessId,
-      business_name: state.config.name,
-      business_type: state.config.type,
-      owner_email: state.config.ownerEmail || null,
-      version,
-      state,
-    },
-    { onConflict: 'business_id' },
-  );
-
-  if (error) {
-    console.error(`[AuraPuntos/Supabase] Error guardando negocio ${businessId}:`, error.message);
-    return;
+  if (data?.status === 'saved') return { status: 'saved' };
+  if (data?.status === 'conflict') return { status: 'conflict' };
+  if (data?.status === 'duplicate') {
+    return { status: 'duplicate', payload: data.payload ?? undefined };
   }
-
-  // Sync compact customer membership index for fast cross-business lookup
-  if (Array.isArray(state.members) && state.members.length > 0) {
-    const rows = state.members.map((m) => ({
-      business_id: businessId,
-      member_id: m.id,
-      card_code: m.code,
-      phone: m.phone?.trim() || null,
-      email: m.email?.trim().toLowerCase() || null,
-      updated_at: new Date().toISOString(),
-    }));
-    const { error: idxErr } = await client
-      .from('aurapuntos_memberships_index')
-      .upsert(rows, { onConflict: 'business_id,member_id' });
-    if (idxErr) {
-      console.error(
-        `[AuraPuntos/Supabase] Error actualizando índice de clientes (${businessId}):`,
-        idxErr.message,
-      );
-    }
-  }
+  throw new Error('Supabase no confirmó la escritura de AuraPuntos.');
 }
 
-export async function upsertOwnerInSupabase(owner: SupabaseOwnerRow): Promise<void> {
-  const client = getSupabaseAdmin();
-  if (!client) return;
-
-  const { error } = await client.from('aurapuntos_owners').upsert(
-    {
-      owner_id: owner.owner_id,
-      email: owner.email.toLowerCase(),
-      password_hash: owner.password_hash ?? null,
-      auth_provider: owner.auth_provider,
-      google_sub: owner.google_sub ?? null,
-      business_id: owner.business_id,
-      owner_name: owner.owner_name,
-      owner_role: owner.owner_role ?? 'Dueño',
-      created_at: owner.created_at,
-    },
-    { onConflict: 'owner_id' },
-  );
-
-  if (error) {
-    console.error(`[AuraPuntos/Supabase] Error guardando dueño ${owner.email}:`, error.message);
-  }
+export async function fetchSavedTenantEventFromSupabase(
+  businessId: string,
+  eventId: string,
+): Promise<{ payload?: Record<string, unknown> } | null> {
+  const { data, error } = await requireSupabaseAdmin()
+    .from('aurapuntos_tenant_events')
+    .select('payload')
+    .eq('business_id', businessId)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { payload: data.payload ?? undefined } : null;
 }
 
 export async function insertLandingInquiryInSupabase(
   inquiry: SupabaseInquiryInput,
 ): Promise<void> {
-  const client = getSupabaseAdmin();
-  if (!client) return;
-
-  const { error } = await client
+  const { error } = await requireSupabaseAdmin()
     .from('aurapuntos_landing_inquiries')
     .insert(inquiry);
 
-  if (error) {
-    console.error('[AuraPuntos/Supabase] Error guardando solicitud comercial:', error.message);
-  }
+  if (error) throw error;
 }

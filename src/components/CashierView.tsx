@@ -39,7 +39,7 @@ interface CashierViewProps {
     memberId: string,
     amount: number,
     note?: string,
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   onResolveRedemption: (requestId: string, decision: 'approved' | 'rejected') => void;
   onToggleDoublePoints: (active: boolean) => void;
   onOpenLedger: () => void;
@@ -79,6 +79,7 @@ export function CashierView({
     String(businessPreset.quickAmounts[2] ?? businessPreset.quickAmounts[0] ?? 15000),
   );
   const [noteInput, setNoteInput] = useState(() => businessPreset.defaultPurchaseNote);
+  const [awarding, setAwarding] = useState(false);
   const [awardError, setAwardError] = useState<string | null>(null);
   const prevBusinessTypeRef = useRef(state.config.type);
 
@@ -109,12 +110,12 @@ export function CashierView({
     ? state.branches.find((b) => b.id === activeRegister.branchId)
     : undefined;
   const locked =
-    !activeRegister || !activeRegister.passwordHash || !activeRegister.isOpen;
+    !activeRegister || !(activeRegister.hasPassword ?? activeRegister.passwordHash) || !activeRegister.isOpen;
 
   if (locked) {
     const targetReg =
       state.registers.find((r) => r.id === selectedRegisterId) ?? state.registers[0];
-    const hasPassword = Boolean(targetReg?.passwordHash);
+    const hasPassword = Boolean(targetReg?.hasPassword ?? targetReg?.passwordHash);
 
     return (
       <div className="mx-auto max-w-md py-8">
@@ -180,7 +181,7 @@ export function CashierView({
                       <option key={r.id} value={r.id}>
                         {br ? `${br.name} · ` : ''}
                         {r.name}
-                        {r.passwordHash ? '' : ' (sin contraseña)'}
+                        {(r.hasPassword ?? r.passwordHash) ? '' : ' (sin contraseña)'}
                       </option>
                     );
                   })}
@@ -285,14 +286,16 @@ export function CashierView({
     state.config.doublePointsActive,
   );
 
-  const handleAwardSubmit = (e: React.FormEvent) => {
+  const handleAwardSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMember) return;
-    const res = onAwardPoints(
+    if (!selectedMember || awarding) return;
+    setAwarding(true);
+    const res = await onAwardPoints(
       selectedMember.id,
       numericAmount,
       noteInput.trim() || businessPreset.defaultPurchaseNote,
     );
+    setAwarding(false);
     if (!res.ok) {
       setAwardError(res.error ?? 'No se pudo sumar puntos.');
       return;
@@ -543,7 +546,7 @@ export function CashierView({
               {/* SINGLE ThreeUI glossy primary CTA in this view */}
               <button
                 type="submit"
-                disabled={calculatedPoints <= 0}
+                disabled={awarding || calculatedPoints <= 0}
                 className="glass-tinted inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[16px] px-6 text-[15px] font-semibold"
               >
                 {calculatedPoints > 0 && <ThreeUISparkleIcon className="h-4 w-4" />}

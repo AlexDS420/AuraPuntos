@@ -11,7 +11,7 @@ import {
   Store,
   Users,
 } from 'lucide-react';
-import { GLASS_BACKDROP_IMAGE } from './data/seed';
+import { GLASS_BACKDROP_IMAGE, INITIAL_STATE } from './data/seed';
 import {
   AppNotification,
   BusinessConfig,
@@ -21,15 +21,13 @@ import {
   MemberSegmentFilter,
   Reward,
 } from './types/loyalty';
-import { hashPassword, verifyPassword } from './utils/auth';
+import { hashPassword } from './utils/auth';
 import {
   findMemberByCardCode,
-  findMemberByPhone,
   validateRegisterPasswordInput,
 } from './utils/loyaltyLogic';
 import {
   RealtimeAction,
-  executeRealtimeAction,
   getNotificationsForView,
   getUnreadNotificationCount,
   shouldDisplayPopup,
@@ -38,10 +36,10 @@ import { useRealtimeSync } from './services/realtimeClient';
 import {
   OwnerAuthStatus,
   fetchOwnerStatus,
+  loginCustomer,
   logoutOwner,
 } from './services/ownerAuth';
 import { signOutGoogleAccount } from './services/googleAuth';
-import { loadLocalState, saveLocalState } from './services/storage';
 import { useAppRouter } from './hooks/useAppRouter';
 import { InicioView } from './components/InicioView';
 import { CashierView } from './components/CashierView';
@@ -65,11 +63,28 @@ import {
   ThreeUISparkleIcon,
 } from './components/ThreeUIButtonContent';
 
+const EMPTY_STATE: LoyaltyState = {
+  ...INITIAL_STATE,
+  config: { ...INITIAL_STATE.config, businessId: undefined, name: 'AuraPuntos' },
+  members: [],
+  rewards: [],
+  transactions: [],
+  redemptions: [],
+  monthlyHistory: [],
+  branches: [],
+  registers: [],
+  staffMembers: [],
+  promotions: [],
+  promoReservations: [],
+  notifications: [],
+  activeMemberId: '',
+  activeRegisterId: undefined,
+};
+
 export default function App() {
   const router = useAppRouter();
-  const [state, setState] = useState<LoyaltyState>(() =>
-    loadLocalState(router.businessId),
-  );
+  const [snapshot, setState] = useState<LoyaltyState>(EMPTY_STATE);
+  const state = snapshot.config.businessId === router.businessId ? snapshot : EMPTY_STATE;
   const [memberSegmentFilter, setMemberSegmentFilter] =
     useState<MemberSegmentFilter>('all');
   const [unlockedRegisterId, setUnlockedRegisterId] = useState<string | null>(null);
@@ -78,6 +93,7 @@ export default function App() {
   const [notificationsSheetOpen, setNotificationsSheetOpen] = useState(false);
 
   // Owner session token stays strictly in React memory (never persisted in localStorage/sessionStorage)
+  const [customerAuthToken, setCustomerAuthToken] = useState<string | null>(null);
   const [ownerAuthToken, setOwnerAuthToken] = useState<string | null>(null);
   const [ownerLoginInitialTab, setOwnerLoginInitialTab] = useState<'login' | 'register'>('login');
   const [ownerStatus, setOwnerStatus] = useState<OwnerAuthStatus | null>(null);
@@ -88,21 +104,32 @@ export default function App() {
   const [customerMembershipsLoading, setCustomerMembershipsLoading] = useState<boolean>(false);
   const [membershipsRefreshNonce, setMembershipsRefreshNonce] = useState<number>(0);
 
+  const ownerStatusRequestRef = useRef(0);
   const initialSyncDoneRef = useRef<boolean>(false);
   const seenPopupIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const businessName = state.config.name.trim();
     const businessType = state.config.type === 'Otro tipo de negocio'
-      ? state.config.customBusinessType?.trim() || state.config.type
+      ? state.config.customBusinessType?.trim() || ''
       : state.config.type;
+    const comparableName = businessName.toLocaleLowerCase('es');
+    const comparableType = businessType.toLocaleLowerCase('es');
+    const hasBusinessType = comparableName === comparableType ||
+      comparableName.startsWith(`${comparableType} `) || comparableName.endsWith(` ${comparableType}`);
+    const businessLabel = businessType && !hasBusinessType
+      ? `${businessName} ${businessType}`
+      : businessName;
     const shortDescription = state.config.shortDescription?.trim();
-    const isBusinessPage = router.entryMode.kind !== 'landing';
-    const title = isBusinessPage && businessName
-      ? `${businessType} ${businessName}${shortDescription ? ` — ${shortDescription}` : ''}`
+    const isCustomerPage = router.entryMode.kind === 'customer' || router.entryMode.kind === 'guest' || router.entryMode.kind === 'register';
+    const isBusinessPage = (Boolean(ownerAuthToken) || isCustomerPage)
+      && state.config.businessId === router.businessId
+      && Boolean(businessName);
+    const title = isBusinessPage
+      ? `${businessLabel}${shortDescription ? ` - ${shortDescription}` : ''}`
       : 'AuraPuntos — Sistema de Fidelización y Puntos Digitales';
-    const description = isBusinessPage && businessName
-      ? `${businessType} ${businessName}. ${shortDescription || 'Programa de fidelización, puntos, premios y promociones para clientes.'}`
+    const description = isBusinessPage
+      ? shortDescription || `Programa de puntos y premios de ${businessLabel}.`
       : 'Sistema de fidelización y puntos digitales para negocios: tarjeta inteligente, código QR, caja rápida, catálogo de premios y vista cliente móvil.';
 
     document.title = title;
@@ -118,10 +145,11 @@ export default function App() {
     } else {
       favicon.href = '/favicon.svg';
     }
-  }, [router.entryMode.kind, state.config.name, state.config.type, state.config.customBusinessType, state.config.shortDescription, state.config.logoUrl]);
+  }, [ownerAuthToken, router.businessId, router.entryMode.kind, state.config.businessId, state.config.name, state.config.type, state.config.customBusinessType, state.config.shortDescription, state.config.logoUrl]);
 
   const loadOwnerStatus = useCallback(
     async (token?: string | null, businessIdOverride?: string) => {
+      const requestId = ++ownerStatusRequestRef.current;
       setOwnerStatusLoading(true);
       setOwnerStatusError(null);
       try {
@@ -129,22 +157,26 @@ export default function App() {
           token,
           businessIdOverride ?? router.businessId,
         );
+        if (requestId !== ownerStatusRequestRef.current) return;
         setOwnerStatus(next);
         if (!next.authenticated && token) {
           setOwnerAuthToken(null);
         }
       } catch {
-        setOwnerStatusError('No se pudo conectar con el servidor de acceso.');
+        if (requestId === ownerStatusRequestRef.current) {
+          setOwnerStatusError('No se pudo conectar con el servidor de acceso.');
+        }
       } finally {
-        setOwnerStatusLoading(false);
+        if (requestId === ownerStatusRequestRef.current) setOwnerStatusLoading(false);
       }
     },
     [router.businessId],
   );
 
   useEffect(() => {
-    void loadOwnerStatus(null, router.businessId);
-  }, [loadOwnerStatus, router.businessId]);
+    void loadOwnerStatus(ownerAuthToken, router.businessId);
+    return () => { ownerStatusRequestRef.current++; };
+  }, [loadOwnerStatus, ownerAuthToken, router.businessId]);
 
   const isCustomerMode =
     router.entryMode.kind === 'customer' ||
@@ -153,14 +185,14 @@ export default function App() {
   const activeCardCode =
     router.entryMode.kind === 'customer' ? router.entryMode.cardCode : undefined;
   const activeCustomerMember = useMemo(
-    () => (activeCardCode ? findMemberByCardCode(state.members, activeCardCode) : undefined),
-    [state.members, activeCardCode],
+    () => (customerAuthToken && activeCardCode ? findMemberByCardCode(state.members, activeCardCode) : undefined),
+    [customerAuthToken, state.members, activeCardCode],
   );
   const realtimeRole: 'staff' | 'customer' = isCustomerMode ? 'customer' : 'staff';
   const realtimeMemberId = isCustomerMode ? activeCustomerMember?.id : undefined;
 
   useEffect(() => {
-    if (!isCustomerMode || !activeCustomerMember) {
+    if (!isCustomerMode || !customerAuthToken || !activeCustomerMember) {
       setCustomerMemberships([]);
       setCustomerMembershipsLoading(false);
       return;
@@ -171,7 +203,10 @@ export default function App() {
 
     fetch('/api/customer/memberships', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + customerAuthToken,
+      },
       body: JSON.stringify({
         businessId: router.businessId,
         memberId: activeCustomerMember.id,
@@ -206,6 +241,7 @@ export default function App() {
     return () => controller.abort();
   }, [
     isCustomerMode,
+    customerAuthToken,
     router.businessId,
     activeCustomerMember?.id,
     activeCustomerMember?.code,
@@ -238,10 +274,6 @@ export default function App() {
       root.style.setProperty(key, value);
     }
   }, [accentCssVars, aspectMode]);
-
-  useEffect(() => {
-    saveLocalState(state, router.businessId);
-  }, [state, router.businessId]);
 
   const showToast = useCallback((tone: ToastMessage['tone'], text: string) => {
     setToast({ id: `${Date.now()}`, tone, text });
@@ -288,6 +320,7 @@ export default function App() {
 
   const handleOwnerUnauthorized = useCallback(() => {
     setOwnerAuthToken(null);
+    setState(EMPTY_STATE);
     setOwnerStatus((prev) => (prev ? { ...prev, authenticated: false } : prev));
     setUnlockedRegisterId(null);
     setPopups([]);
@@ -322,13 +355,8 @@ export default function App() {
       router.setEntryMode({ kind: 'staff' });
       router.selectTab('inicio');
 
-      if (serverState) {
-        setState(serverState);
-        saveLocalState(serverState, resolvedBusinessId);
-      } else if (resolvedBusinessId !== router.businessId) {
-        setState(loadLocalState(resolvedBusinessId));
-      }
-
+      setState(serverState?.config.businessId === resolvedBusinessId ? serverState : EMPTY_STATE);
+      setCustomerAuthToken(null);
       setOwnerAuthToken(token);
       setOwnerStatus((prev) => ({
         configured: true,
@@ -351,6 +379,7 @@ export default function App() {
   const handleOwnerLogout = useCallback(() => {
     const token = ownerAuthToken;
     setOwnerAuthToken(null);
+    setState(EMPTY_STATE);
     setOwnerStatus((prev) => (prev ? { ...prev, authenticated: false } : prev));
     setUnlockedRegisterId(null);
     setNotificationsSheetOpen(false);
@@ -364,8 +393,17 @@ export default function App() {
     businessId: router.businessId,
     role: realtimeRole,
     memberId: realtimeMemberId,
-    authToken: ownerAuthToken,
-    onUnauthorized: handleOwnerUnauthorized,
+    authToken: isCustomerMode ? customerAuthToken : ownerAuthToken,
+    onUnauthorized: () => {
+      if (!isCustomerMode) {
+        handleOwnerUnauthorized();
+        return;
+      }
+      setCustomerAuthToken(null);
+      setState(EMPTY_STATE);
+      setPopups([]);
+      setNotificationsSheetOpen(false);
+    },
     onSyncState: handleSyncState,
     onIncomingNotifications: handleIncomingNotifications,
   });
@@ -384,23 +422,14 @@ export default function App() {
   }, [realtimeRole, realtimeMemberId, ownerAuthToken, state.notifications, enqueuePopupsForCurrentView]);
 
   const commitAction = useCallback(
-    (action: RealtimeAction) => {
-      const localRes = executeRealtimeAction(state, action);
-      if (!localRes.ok) {
-        return localRes;
+    async (action: RealtimeAction) => {
+      const result = await dispatchAction(action);
+      if (!result.ok) {
+        showToast('error', result.error ?? 'No se pudo guardar el cambio. Intenta nuevamente.');
       }
-      setState(localRes.nextState);
-      if (localRes.notifications.length > 0) {
-        enqueuePopupsForCurrentView(localRes.notifications);
-      }
-      void dispatchAction(action).then((serverRes) => {
-        if (!serverRes.ok && serverRes.error) {
-          showToast('error', serverRes.error);
-        }
-      });
-      return localRes;
+      return result;
     },
-    [state, dispatchAction, enqueuePopupsForCurrentView, showToast],
+    [dispatchAction, showToast],
   );
 
   useEffect(() => {
@@ -422,15 +451,19 @@ export default function App() {
   );
 
   const handleUpdateConfig = useCallback(
-    (partial: Partial<BusinessConfig>) => {
-      commitAction({ type: 'updateConfig', partial });
+    async (partial: Partial<BusinessConfig>) => {
+      const result = await commitAction({ type: 'updateConfig', partial });
+      if (result.ok && (partial.name !== undefined || partial.shortDescription !== undefined || partial.logoUrl !== undefined)) {
+        showToast('success', 'Identidad del negocio actualizada.');
+      }
+      return result;
     },
-    [commitAction],
+    [commitAction, showToast],
   );
 
   const handleToggleCheckIn = useCallback(
-    (memberId: string, checkedIn: boolean) => {
-      const res = commitAction({ type: 'toggleCheckIn', memberId, checkedIn });
+    async (memberId: string, checkedIn: boolean) => {
+      const res = await commitAction({ type: 'toggleCheckIn', memberId, checkedIn });
       if (!res.ok) return;
       const target = state.members.find((m) => m.id === memberId);
       showToast(
@@ -444,16 +477,17 @@ export default function App() {
   );
 
   const handleRegisterMember = useCallback(
-    (input: {
+    async ({ password, ...input }: {
       name: string;
       phone: string;
-      passwordHash?: string;
+      password?: string;
       referredByCode?: string;
       email?: string;
       birthday?: string;
       whatsappOptIn: boolean;
     }) => {
-      const res = commitAction({ type: 'registerMember', input });
+      const passwordHash = password ? await hashPassword(password) : undefined;
+      const res = await commitAction({ type: 'registerMember', input: { ...input, passwordHash } });
       if (!res.ok) {
         return { ok: false, error: res.error };
       }
@@ -474,78 +508,35 @@ export default function App() {
       birthday?: string;
       whatsappOptIn: boolean;
     }) => {
-      const existing = findMemberByPhone(state.members, input.phone);
-      if (existing) {
-        return {
-          ok: false,
-          error: 'Ya existe una cuenta con ese celular. Ingresa en «Ya tengo cuenta».',
-        };
+      const { password, ...profile } = input;
+      const passwordHash = password ? await hashPassword(password) : undefined;
+      const result = await commitAction({ type: 'registerMember', input: { ...profile, passwordHash } });
+      const token = result.payload?.token;
+      const cardCode = result.payload?.cardCode;
+      if (!result.ok || typeof token !== 'string' || typeof cardCode !== 'string') {
+        return { ok: false, error: result.error ?? 'Inicia sesión para abrir tu tarjeta.' };
       }
-      const passwordHash = input.password
-        ? await hashPassword(input.password)
-        : undefined;
-      const action: RealtimeAction = {
-        type: 'registerMember',
-        input: {
-          name: input.name,
-          phone: input.phone,
-          passwordHash,
-          email: input.email,
-          birthday: input.birthday,
-          whatsappOptIn: input.whatsappOptIn,
-        },
-      };
-      const localRes = executeRealtimeAction(state, action);
-      if (!localRes.ok) {
-        return { ok: false, error: localRes.error };
-      }
-      setState(localRes.nextState);
-      const serverRes = await dispatchAction(action);
-      if (!serverRes.ok && serverRes.error) {
-        return { ok: false, error: serverRes.error };
-      }
-      const code = String(serverRes.payload?.cardCode ?? localRes.payload?.cardCode ?? '');
-      const name = String(serverRes.payload?.memberName ?? localRes.payload?.memberName ?? input.name);
-      showToast('success', `Tarjeta ${code} creada para ${name}.`);
-      return { ok: true, cardCode: code };
+      setCustomerAuthToken(token);
+      showToast('success', 'Tarjeta ' + cardCode + ' creada.');
+      return { ok: true, cardCode };
     },
-    [state, dispatchAction, showToast],
+    [commitAction, showToast],
   );
 
   const handleLoginCustomer = useCallback(
     async (phone: string, password: string) => {
-      const found = findMemberByPhone(state.members, phone);
-      if (!found) {
-        return {
-          ok: false,
-          notFound: true,
-          error: 'Aún no encontramos una cuenta con ese celular.',
-        };
-      }
-      if (!found.passwordHash) {
-        return {
-          ok: false,
-          needsPassword: true,
-          error:
-            'Tu cuenta aún no tiene contraseña guardada. Pide ayuda en caja o registra una cuenta nueva.',
-        };
-      }
-      const valid = await verifyPassword(password, found.passwordHash);
-      if (!valid) {
-        return {
-          ok: false,
-          error: 'La contraseña no coincide. Intenta nuevamente.',
-        };
-      }
-      commitAction({ type: 'setActiveMember', memberId: found.id });
-      showToast('success', `Hola de nuevo, ${found.name.split(' ')[0]}.`);
-      return { ok: true, cardCode: found.code };
+      const result = await loginCustomer(router.businessId, phone, password);
+      if (!result.ok || !result.token || !result.cardCode) return result;
+      setCustomerAuthToken(result.token);
+      if (result.state) setState(result.state);
+      showToast('success', 'Sesión iniciada.');
+      return result;
     },
-    [state.members, commitAction, showToast],
+    [router.businessId, showToast],
   );
 
   const handleUpdateMember = useCallback(
-    (
+    async (
       memberId: string,
       updates: {
         name: string;
@@ -555,7 +546,7 @@ export default function App() {
         whatsappOptIn: boolean;
       },
     ) => {
-      const res = commitAction({ type: 'updateMember', memberId, updates });
+      const res = await commitAction({ type: 'updateMember', memberId, updates });
       if (!res.ok) return { ok: false, error: res.error };
       showToast('success', 'Datos del cliente actualizados.');
       return { ok: true };
@@ -564,7 +555,7 @@ export default function App() {
   );
 
   const handleUpdateOwnProfile = useCallback(
-    (
+    async (
       memberId: string,
       updates: {
         name: string;
@@ -574,7 +565,7 @@ export default function App() {
         whatsappOptIn: boolean;
       },
     ) => {
-      const res = commitAction({
+      const res = await commitAction({
         type: 'updateMember',
         memberId,
         source: 'customer',
@@ -598,11 +589,12 @@ export default function App() {
       router.setBusinessId(nextBusinessId);
       router.syncBusinessUrl(nextBusinessId, { cardCode: nextCardCode });
       router.setEntryMode({ kind: 'customer', cardCode: nextCardCode });
-      setState(loadLocalState(nextBusinessId));
+      setCustomerAuthToken(null);
+      setState(EMPTY_STATE);
       window.scrollTo({ top: 0, behavior: 'auto' });
 
       if (nextBusinessName) {
-        showToast('success', `Viendo tu tarjeta en ${nextBusinessName}.`);
+        showToast('info', `Inicia sesión para abrir tu tarjeta en ${nextBusinessName}.`);
       }
     },
     [router, showToast],
@@ -611,14 +603,14 @@ export default function App() {
   const handleGoogleCustomerAuthenticated = useCallback(
     (payload: {
       cardCode: string;
+      token: string;
       isNew?: boolean;
       memberName?: string;
       state?: LoyaltyState;
     }) => {
-      if (payload.state) {
-        setState(payload.state);
-        saveLocalState(payload.state, router.businessId);
-      }
+      setCustomerAuthToken(payload.token);
+      if (payload.state) setState(payload.state);
+      router.syncBusinessUrl(router.businessId, { cardCode: payload.cardCode });
       router.setEntryMode({ kind: 'customer', cardCode: payload.cardCode });
       const firstName = payload.memberName?.trim().split(/\s+/)[0];
       showToast(
@@ -632,8 +624,8 @@ export default function App() {
   );
 
   const handleAdjustPoints = useCallback(
-    (memberId: string, delta: number, reason: string) => {
-      const res = commitAction({ type: 'adjustPoints', memberId, delta, reason });
+    async (memberId: string, delta: number, reason: string) => {
+      const res = await commitAction({ type: 'adjustPoints', memberId, delta, reason });
       if (!res.ok) return { ok: false, error: res.error };
       const applied = Number(res.payload?.appliedDelta ?? delta);
       showToast(
@@ -646,16 +638,16 @@ export default function App() {
   );
 
   const handleDeleteMember = useCallback(
-    (memberId: string) => {
-      commitAction({ type: 'deleteMember', memberId });
+    async (memberId: string) => {
+      if (!(await commitAction({ type: 'deleteMember', memberId })).ok) return;
       showToast('info', 'Cliente eliminado del directorio.');
     },
     [commitAction, showToast],
   );
 
   const handleAwardPoints = useCallback(
-    (memberId: string, amount: number, note?: string) => {
-      const res = commitAction({ type: 'awardPoints', memberId, amount, note });
+    async (memberId: string, amount: number, note?: string) => {
+      const res = await commitAction({ type: 'awardPoints', memberId, amount, note });
       if (!res.ok) return { ok: false, error: res.error };
       const pointsEarned = Number(res.payload?.pointsEarned ?? 0);
       const memberName = String(res.payload?.memberName ?? 'el cliente');
@@ -666,20 +658,17 @@ export default function App() {
   );
 
   const handleReverseTransaction = useCallback(
-    (transactionId: string) => {
-      const res = commitAction({ type: 'reverseTransaction', transactionId });
-      if (!res.ok) {
-        showToast('error', res.error ?? 'No se pudo anular.');
-        return;
-      }
-      showToast('info', 'Movimiento anulado y saldo compensado.');
+    async (transactionId: string) => {
+      const res = await commitAction({ type: 'reverseTransaction', transactionId });
+      if (res.ok) showToast('info', 'Movimiento anulado y saldo compensado.');
+      return res;
     },
     [commitAction, showToast],
   );
 
   const handleRequestReward = useCallback(
-    (memberId: string, rewardId: string) => {
-      const res = commitAction({ type: 'requestReward', memberId, rewardId });
+    async (memberId: string, rewardId: string) => {
+      const res = await commitAction({ type: 'requestReward', memberId, rewardId });
       if (!res.ok) {
         showToast('error', res.error ?? 'No se pudo solicitar el canje.');
         return;
@@ -693,8 +682,8 @@ export default function App() {
   );
 
   const handleResolveRedemption = useCallback(
-    (requestId: string, decision: 'approved' | 'rejected') => {
-      const res = commitAction({ type: 'resolveRedemption', requestId, decision });
+    async (requestId: string, decision: 'approved' | 'rejected') => {
+      const res = await commitAction({ type: 'resolveRedemption', requestId, decision });
       if (!res.ok) {
         showToast('error', res.error ?? 'No se pudo procesar la solicitud.');
         return;
@@ -710,16 +699,18 @@ export default function App() {
   );
 
   const handleAddReward = useCallback(
-    (reward: Omit<Reward, 'id'>) => {
-      commitAction({ type: 'addReward', reward });
+    async (reward: Omit<Reward, 'id'>) => {
+      const result = await commitAction({ type: 'addReward', reward });
+      if (!result.ok) return result;
       showToast('success', `Premio "${reward.name}" creado.`);
+      return result;
     },
     [commitAction, showToast],
   );
 
   const handleUpdateReward = useCallback(
-    (rewardId: string, updates: Partial<Omit<Reward, 'id'>>) => {
-      const res = commitAction({ type: 'updateReward', rewardId, updates });
+    async (rewardId: string, updates: Partial<Omit<Reward, 'id'>>) => {
+      const res = await commitAction({ type: 'updateReward', rewardId, updates });
       if (!res.ok) return { ok: false, error: res.error };
       showToast('success', 'Premio actualizado.');
       return { ok: true };
@@ -728,30 +719,30 @@ export default function App() {
   );
 
   const handleToggleRewardActive = useCallback(
-    (rewardId: string, active: boolean) => {
-      commitAction({ type: 'toggleRewardActive', rewardId, active });
+    async (rewardId: string, active: boolean) => {
+      if (!(await commitAction({ type: 'toggleRewardActive', rewardId, active })).ok) return;
       showToast('info', active ? 'Premio activado.' : 'Premio pausado.');
     },
     [commitAction, showToast],
   );
 
   const handleDeleteReward = useCallback(
-    (rewardId: string) => {
-      commitAction({ type: 'deleteReward', rewardId });
+    async (rewardId: string) => {
+      if (!(await commitAction({ type: 'deleteReward', rewardId })).ok) return;
       showToast('info', 'Premio eliminado.');
     },
     [commitAction, showToast],
   );
 
   const handleCreatePromo = useCallback(
-    (input: {
+    async (input: {
       title: string;
       rewardName: string;
       description?: string;
       imageUrl?: string;
       totalQuota: number;
     }) => {
-      const res = commitAction({ type: 'createPromo', input });
+      const res = await commitAction({ type: 'createPromo', input });
       if (!res.ok) return { ok: false, error: res.error };
       showToast('success', `Promoción "${String(res.payload?.promoTitle ?? input.title)}" publicada.`);
       return { ok: true };
@@ -760,19 +751,19 @@ export default function App() {
   );
 
   const handleTogglePromoActive = useCallback(
-    (promoId: string, active: boolean) => {
-      commitAction({ type: 'togglePromoActive', promoId, active });
+    async (promoId: string, active: boolean) => {
+      if (!(await commitAction({ type: 'togglePromoActive', promoId, active })).ok) return;
       showToast('info', active ? 'Promoción reactivada.' : 'Promoción terminada.');
     },
     [commitAction, showToast],
   );
 
   const handleReservePromotion = useCallback(
-    (
+    async (
       promoId: string,
       input: { memberId?: string; memberName: string; phone: string },
     ) => {
-      const res = commitAction({ type: 'reservePromotion', promoId, input });
+      const res = await commitAction({ type: 'reservePromotion', promoId, input });
       if (!res.ok) {
         showToast('error', res.error ?? 'No se pudo reservar.');
         return { ok: false, error: res.error };
@@ -784,8 +775,8 @@ export default function App() {
   );
 
   const handleRedeemReservation = useCallback(
-    (reservationId: string) => {
-      const res = commitAction({ type: 'redeemReservation', reservationId });
+    async (reservationId: string) => {
+      const res = await commitAction({ type: 'redeemReservation', reservationId });
       if (!res.ok) {
         showToast('error', res.error ?? 'No se pudo entregar el regalo.');
         return;
@@ -810,23 +801,20 @@ export default function App() {
           initialRegisterPasswordHash,
         },
       };
-      const localRes = executeRealtimeAction(state, action);
-      if (!localRes.ok) return { ok: false, error: localRes.error };
-      const serverRes = await dispatchAction(action);
+      const serverRes = await commitAction(action);
       if (!serverRes.ok) {
         return {
           ok: false,
           error: serverRes.error ?? 'No se pudo crear la sucursal.',
         };
       }
-      setState(localRes.nextState);
       showToast(
         'success',
-        `Sucursal "${String(serverRes.payload?.branchName ?? localRes.payload?.branchName ?? input.name)}" agregada.`,
+        `Sucursal "${String(serverRes.payload?.branchName ?? input.name)}" agregada.`,
       );
       return { ok: true };
     },
-    [state, dispatchAction, showToast],
+    [commitAction, showToast],
   );
 
   const handleAddRegister = useCallback(
@@ -842,28 +830,25 @@ export default function App() {
         name,
         passwordHash,
       };
-      const localRes = executeRealtimeAction(state, action);
-      if (!localRes.ok) return { ok: false, error: localRes.error };
-      const serverRes = await dispatchAction(action);
+      const serverRes = await commitAction(action);
       if (!serverRes.ok) {
         return {
           ok: false,
           error: serverRes.error ?? 'No se pudo crear la caja.',
         };
       }
-      setState(localRes.nextState);
       showToast(
         'success',
-        `${String(serverRes.payload?.registerName ?? localRes.payload?.registerName ?? name)} agregada.`,
+        `${String(serverRes.payload?.registerName ?? name)} agregada.`,
       );
       return { ok: true };
     },
-    [state, dispatchAction, showToast],
+    [commitAction, showToast],
   );
 
   const handleToggleBranchOpen = useCallback(
-    (branchId: string, isOpen: boolean) => {
-      const res = commitAction({ type: 'toggleBranchOpen', branchId, isOpen });
+    async (branchId: string, isOpen: boolean) => {
+      const res = await commitAction({ type: 'toggleBranchOpen', branchId, isOpen });
       if (!res.ok) {
         if (res.error) showToast('error', res.error);
         return;
@@ -897,16 +882,13 @@ export default function App() {
         registerId,
         passwordHash,
       };
-      const localRes = executeRealtimeAction(state, action);
-      if (!localRes.ok) return { ok: false, error: localRes.error };
-      const serverRes = await dispatchAction(action);
+      const serverRes = await commitAction(action);
       if (!serverRes.ok) {
         return {
           ok: false,
           error: serverRes.error ?? 'No se pudo guardar la contraseña.',
         };
       }
-      setState(localRes.nextState);
       const target = state.registers.find((r) => r.id === registerId);
       showToast(
         'success',
@@ -914,7 +896,7 @@ export default function App() {
       );
       return { ok: true };
     },
-    [state, dispatchAction, showToast],
+    [state.registers, commitAction, showToast],
   );
 
   const handleUnlockRegister = useCallback(
@@ -927,17 +909,13 @@ export default function App() {
       if (!reg) {
         return { ok: false, error: 'Caja no encontrada.' };
       }
-      if (!reg.passwordHash) {
+      if (!(reg.hasPassword ?? Boolean(reg.passwordHash))) {
         return {
           ok: false,
           needsPasswordSetup: true,
           error:
             'Esta caja no tiene contraseña configurada. Crea una contraseña antes de abrirla.',
         };
-      }
-      const valid = await verifyPassword(password, reg.passwordHash);
-      if (!valid) {
-        return { ok: false, error: 'Contraseña de caja incorrecta.' };
       }
       const serverRes = await dispatchAction({
         type: 'openRegister',
@@ -950,13 +928,6 @@ export default function App() {
           error: serverRes.error ?? 'No se pudo abrir la caja.',
         };
       }
-      const localRes = executeRealtimeAction(state, {
-        type: 'openRegister',
-        registerId,
-      });
-      if (localRes.ok) {
-        setState(localRes.nextState);
-      }
       setUnlockedRegisterId(registerId);
       if (options?.navigateToCashier) {
         router.selectTab('cashier');
@@ -968,8 +939,8 @@ export default function App() {
   );
 
   const handleCloseRegister = useCallback(
-    (registerId: string) => {
-      const res = commitAction({ type: 'closeRegister', registerId });
+    async (registerId: string) => {
+      const res = await commitAction({ type: 'closeRegister', registerId });
       if (!res.ok) {
         if (res.error) showToast('error', res.error);
         return;
@@ -984,8 +955,8 @@ export default function App() {
   );
 
   const handleAddStaff = useCallback(
-    (input: { name: string; role: 'Dueño' | 'Cajero'; pin: string }) => {
-      const res = commitAction({ type: 'addStaff', input });
+    async (input: { name: string; role: 'Dueño' | 'Cajero'; pin: string }) => {
+      const res = await commitAction({ type: 'addStaff', input });
       if (!res.ok) return { ok: false, error: res.error };
       showToast('success', `${String(res.payload?.staffName ?? input.name)} agregado al equipo.`);
       return { ok: true };
@@ -994,8 +965,8 @@ export default function App() {
   );
 
   const handleUpdateStaffPin = useCallback(
-    (staffId: string, newPin: string) => {
-      const res = commitAction({ type: 'updateStaffPin', staffId, newPin });
+    async (staffId: string, newPin: string) => {
+      const res = await commitAction({ type: 'updateStaffPin', staffId, newPin });
       if (!res.ok) return { ok: false, error: res.error };
       showToast('success', 'PIN actualizado.');
       return { ok: true };
@@ -1004,16 +975,16 @@ export default function App() {
   );
 
   const handleRemoveStaff = useCallback(
-    (staffId: string) => {
-      commitAction({ type: 'removeStaff', staffId });
+    async (staffId: string) => {
+      if (!(await commitAction({ type: 'removeStaff', staffId })).ok) return;
       showToast('info', 'Integrante retirado del equipo.');
     },
     [commitAction, showToast],
   );
 
   const handleApplySuggestedRewards = useCallback(
-    (businessType: BusinessType) => {
-      commitAction({ type: 'applySuggestedRewards', businessType });
+    async (businessType: BusinessType) => {
+      if (!(await commitAction({ type: 'applySuggestedRewards', businessType })).ok) return;
       showToast('success', `Premios sugeridos cargados para ${businessType}.`);
     },
     [commitAction, showToast],
@@ -1045,8 +1016,9 @@ export default function App() {
   );
 
   const handleMarkNotificationsRead = useCallback(
-    (role: 'owner' | 'customer', memberId?: string) => {
-      commitAction({ type: 'markNotificationsRead', role, memberId });
+    async (role: 'owner' | 'customer', memberId?: string) => {
+      if (role === 'customer' && !memberId) return;
+      await commitAction({ type: 'markNotificationsRead', role, memberId });
     },
     [commitAction],
   );
@@ -1129,7 +1101,7 @@ export default function App() {
   // Standalone customer QR wallet / first-time guest view
   if (isCustomerMode) {
     const activeCustomerMode: 'guest' | 'card' | 'register' =
-      router.entryMode.kind === 'customer'
+      router.entryMode.kind === 'customer' && customerAuthToken
         ? 'card'
         : router.entryMode.kind === 'register'
         ? 'register'
@@ -1146,9 +1118,12 @@ export default function App() {
         </div>
 
         <CustomerWalletView
+          key={router.businessId}
           state={state}
+          businessId={router.businessId}
           mode={activeCustomerMode}
           memberCode={activeCardCode}
+          openLogin={router.entryMode.kind === 'customer' && !customerAuthToken}
           onToggleCheckIn={handleToggleCheckIn}
           onRequestReward={handleRequestReward}
           onLoginCustomer={handleLoginCustomer}
@@ -1169,6 +1144,9 @@ export default function App() {
           }}
           onSwitchToGuest={() => {
             setPopups([]);
+            setCustomerAuthToken(null);
+            setState(EMPTY_STATE);
+            void logoutOwner(customerAuthToken);
             void signOutGoogleAccount();
             router.syncBusinessUrl(router.businessId, 'cliente');
             router.setEntryMode({ kind: 'guest' });

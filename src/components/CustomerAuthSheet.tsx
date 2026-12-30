@@ -80,6 +80,7 @@ interface CustomerAuthSheetProps {
   }) => Promise<{ ok: boolean; cardCode?: string; error?: string }>;
   onGoogleCustomerAuthenticated?: (payload: {
     cardCode: string;
+    token: string;
     isNew?: boolean;
     memberName?: string;
     state?: LoyaltyState;
@@ -178,13 +179,14 @@ export function CustomerAuthSheet({
         accessToken: gRes.accessToken,
         businessId,
       });
-      if (!apiRes.ok || !apiRes.cardCode) {
+      if (!apiRes.ok || !apiRes.cardCode || !apiRes.token) {
         setError(apiRes.error ?? 'No se pudo iniciar sesión con Gmail.');
         return;
       }
       if (onGoogleCustomerAuthenticated) {
         onGoogleCustomerAuthenticated({
           cardCode: apiRes.cardCode,
+          token: apiRes.token,
           isNew: apiRes.isNew,
           memberName: apiRes.memberName,
           state: apiRes.state,

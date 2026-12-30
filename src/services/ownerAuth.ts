@@ -65,6 +65,7 @@ export interface RegisterOwnerGooglePayload {
 
 export interface CustomerGoogleAuthResponse {
   ok: boolean;
+  token?: string;
   isNew?: boolean;
   cardCode?: string;
   memberId?: string;
@@ -72,6 +73,28 @@ export interface CustomerGoogleAuthResponse {
   state?: LoyaltyState;
   version?: number;
   error?: string;
+}
+
+interface CustomerPasswordAuthResponse extends CustomerGoogleAuthResponse {
+  notFound?: boolean;
+  needsPassword?: boolean;
+}
+
+export async function loginCustomer(
+  businessId: string,
+  phone: string,
+  password: string,
+): Promise<CustomerPasswordAuthResponse> {
+  try {
+    const res = await fetch('/api/customer/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ businessId, phone, password }),
+    });
+    return (await res.json()) as CustomerPasswordAuthResponse;
+  } catch {
+    return { ok: false, error: 'No se pudo iniciar sesión. Intenta nuevamente.' };
+  }
 }
 
 export async function fetchOwnerStatus(

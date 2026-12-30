@@ -47,10 +47,11 @@ interface AppSheetsProps {
   onRegisterMember: (input: {
     name: string;
     phone: string;
+    password?: string;
     email?: string;
     birthday?: string;
     whatsappOptIn: boolean;
-  }) => { ok: boolean; error?: string };
+  }) => Promise<{ ok: boolean; error?: string }>;
   onUpdateMember: (
     memberId: string,
     updates: {
@@ -60,30 +61,30 @@ interface AppSheetsProps {
       birthday?: string;
       whatsappOptIn: boolean;
     },
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   onAdjustPoints: (
     memberId: string,
     delta: number,
     reason: string,
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   onAwardPoints: (
     memberId: string,
     amount: number,
     note?: string,
-  ) => { ok: boolean; error?: string };
-  onAddReward: (reward: Omit<Reward, 'id'>) => void;
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onAddReward: (reward: Omit<Reward, 'id'>) => Promise<{ ok: boolean; error?: string }>;
   onUpdateReward: (
     rewardId: string,
     updates: Partial<Omit<Reward, 'id'>>,
-  ) => { ok: boolean; error?: string };
-  onReverseTransaction: (transactionId: string) => void;
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onReverseTransaction: (transactionId: string) => Promise<{ ok: boolean; error?: string }>;
   onCreatePromo: (input: {
     title: string;
     rewardName: string;
     description?: string;
     imageUrl?: string;
     totalQuota: number;
-  }) => { ok: boolean; error?: string };
+  }) => Promise<{ ok: boolean; error?: string }>;
   onAddBranch: (input: {
     name: string;
     address?: string;
@@ -107,8 +108,8 @@ interface AppSheetsProps {
     name: string;
     role: 'Dueño' | 'Cajero';
     pin: string;
-  }) => { ok: boolean; error?: string };
-  onUpdateStaffPin: (staffId: string, newPin: string) => { ok: boolean; error?: string };
+  }) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateStaffPin: (staffId: string, newPin: string) => Promise<{ ok: boolean; error?: string }>;
   onSelectTab: (tab: ViewId) => void;
 }
 
@@ -154,6 +155,7 @@ export function AppSheets({
   const [promoImageUrl, setPromoImageUrl] = useState('');
   const [branchAddress, setBranchAddress] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [customerPassword, setCustomerPassword] = useState('');
   const [regPasswordConfirm, setRegPasswordConfirm] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [submittingSheet, setSubmittingSheet] = useState(false);
@@ -183,6 +185,7 @@ export function AppSheets({
     if (sheet.type === 'newMember') {
       setName('');
       setPhone('');
+      setCustomerPassword('');
       setEmail('');
       setBirthday('');
       setOptIn(true);
@@ -264,15 +267,19 @@ export function AppSheets({
         onClose={onClose}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const res = onRegisterMember({
+            if (submittingSheet) return;
+            setSubmittingSheet(true);
+            const res = await onRegisterMember({
               name,
               phone,
+              password: customerPassword || undefined,
               email,
               birthday,
               whatsappOptIn: optIn,
             });
+            setSubmittingSheet(false);
             if (!res.ok) {
               setError(res.error ?? 'Revisa los datos ingresados.');
               return;
@@ -315,6 +322,29 @@ export function AppSheets({
               placeholder="+51 999 123 456"
               className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[15px]"
             />
+          </div>
+
+          <div>
+            <label htmlFor="sheet-new-customer-password" className="block text-xs font-medium text-[#3a3a3c]">
+              Contraseña del cliente (opcional)
+            </label>
+            <input
+              id="sheet-new-customer-password"
+              type="password"
+              autoComplete="new-password"
+              minLength={6}
+              maxLength={128}
+              value={customerPassword}
+              onChange={(e) => {
+                setCustomerPassword(e.target.value);
+                setDirty(true);
+              }}
+              aria-describedby="sheet-new-customer-password-help"
+              className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[15px]"
+            />
+            <p id="sheet-new-customer-password-help" className="mt-1 text-xs text-[#5c5c61]">
+              El cliente puede crearla aquí para consultar sus puntos desde su celular.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -373,6 +403,7 @@ export function AppSheets({
 
           <button
             type="submit"
+            disabled={submittingSheet}
             className="glass-tinted inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[16px] px-5 text-[15px] font-semibold"
           >
             <ThreeUIAnimatedText text="Guardar cliente" />
@@ -394,15 +425,18 @@ export function AppSheets({
         onClose={onClose}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const res = onUpdateMember(member.id, {
+            if (submittingSheet) return;
+            setSubmittingSheet(true);
+            const res = await onUpdateMember(member.id, {
               name,
               phone,
               email,
               birthday,
               whatsappOptIn: optIn,
             });
+            setSubmittingSheet(false);
             if (!res.ok) {
               setError(res.error ?? 'Revisa los datos.');
               return;
@@ -499,6 +533,7 @@ export function AppSheets({
 
           <button
             type="submit"
+            disabled={submittingSheet}
             className="glass-tinted inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[16px] px-5 text-[15px] font-semibold"
           >
             <ThreeUIAnimatedText text="Guardar cambios" />
@@ -523,9 +558,12 @@ export function AppSheets({
         onClose={onClose}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const res = onAdjustPoints(member.id, Number(delta), reason);
+            if (submittingSheet) return;
+            setSubmittingSheet(true);
+            const res = await onAdjustPoints(member.id, Number(delta), reason);
+            setSubmittingSheet(false);
             if (!res.ok) {
               setError(res.error ?? 'No se pudo aplicar el ajuste.');
               return;
@@ -606,6 +644,7 @@ export function AppSheets({
 
           <button
             type="submit"
+            disabled={submittingSheet}
             className="glass-tinted inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[16px] px-5 text-[15px] font-semibold"
           >
             <ThreeUIAnimatedText text="Aplicar ajuste" />
@@ -634,13 +673,16 @@ export function AppSheets({
         onClose={onClose}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const res = onAwardPoints(
+            if (submittingSheet) return;
+            setSubmittingSheet(true);
+            const res = await onAwardPoints(
               member.id,
               numericAmount,
               note.trim() || businessPreset.defaultPurchaseNote,
             );
+            setSubmittingSheet(false);
             if (!res.ok) {
               setError(res.error ?? 'No se pudo sumar puntos.');
               return;
@@ -793,8 +835,9 @@ export function AppSheets({
         onClose={onClose}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
+            if (submittingSheet) return;
             const check = validateRewardInput({ name, pointsCost: previewPts });
             if (!check.valid) {
               setError(check.error ?? 'Revisa los datos.');
@@ -802,7 +845,8 @@ export function AppSheets({
             }
             const cleanImage = rewardImageUrl.trim() || undefined;
             if (isEditing && editingReward) {
-              const res = onUpdateReward(editingReward.id, {
+              setSubmittingSheet(true);
+              const res = await onUpdateReward(editingReward.id, {
                 name: name.trim(),
                 description:
                   description.trim() ||
@@ -812,12 +856,14 @@ export function AppSheets({
                 estimatedCost: budget.reservedBudget,
                 imageUrl: cleanImage,
               });
+              setSubmittingSheet(false);
               if (!res.ok) {
                 setError(res.error ?? 'No se pudo actualizar el premio.');
                 return;
               }
             } else {
-              onAddReward({
+              setSubmittingSheet(true);
+              const res = await onAddReward({
                 name: name.trim(),
                 description:
                   description.trim() ||
@@ -828,6 +874,11 @@ export function AppSheets({
                 imageUrl: cleanImage,
                 active: true,
               });
+              setSubmittingSheet(false);
+              if (!res.ok) {
+                setError(res.error ?? 'No se pudo crear el premio.');
+                return;
+              }
             }
             setDirty(false);
             onClose();
@@ -1097,13 +1148,17 @@ export function AppSheets({
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => {
-                        onReverseTransaction(tx.id);
-                        onClose();
+                      disabled={submittingSheet}
+                      onClick={async () => {
+                        if (submittingSheet) return;
+                        setSubmittingSheet(true);
+                        const result = await onReverseTransaction(tx.id);
+                        setSubmittingSheet(false);
+                        if (result.ok) onClose();
                       }}
                       className="min-h-[44px] flex-1 cursor-pointer rounded-[12px] bg-red-700 px-4 text-sm font-semibold text-white"
                     >
-                      Confirmar anulación
+                      {submittingSheet ? 'Anulando…' : 'Confirmar anulación'}
                     </button>
                     <button
                       type="button"
@@ -1160,15 +1215,18 @@ export function AppSheets({
         onClose={onClose}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const res = onCreatePromo({
+            if (submittingSheet) return;
+            setSubmittingSheet(true);
+            const res = await onCreatePromo({
               title: promoTitle,
               rewardName: promoRewardName,
               description,
               imageUrl: promoImageUrl || undefined,
               totalQuota: Number(promoQuota) || 0,
             });
+            setSubmittingSheet(false);
             if (!res.ok) {
               setError(res.error ?? 'Revisa los datos.');
               return;
@@ -1606,7 +1664,7 @@ export function AppSheets({
     const reg = state.registers.find((r) => r.id === sheet.registerId);
     if (!reg) return null;
     const branch = state.branches.find((b) => b.id === reg.branchId);
-    const hasPassword = Boolean(reg.passwordHash);
+    const hasPassword = Boolean(reg.hasPassword ?? reg.passwordHash);
 
     return (
       <BottomSheet
@@ -1711,7 +1769,7 @@ export function AppSheets({
   if (sheet.type === 'setRegisterPassword') {
     const reg = state.registers.find((r) => r.id === sheet.registerId);
     if (!reg) return null;
-    const isReplacing = Boolean(reg.passwordHash);
+    const isReplacing = Boolean(reg.hasPassword ?? reg.passwordHash);
 
     return (
       <BottomSheet
@@ -1826,9 +1884,12 @@ export function AppSheets({
         onClose={onClose}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const res = onAddStaff({ name, role: staffRole, pin: staffPin });
+            if (submittingSheet) return;
+            setSubmittingSheet(true);
+            const res = await onAddStaff({ name, role: staffRole, pin: staffPin });
+            setSubmittingSheet(false);
             if (!res.ok) {
               setError(res.error ?? 'Revisa los datos.');
               return;
@@ -1903,6 +1964,7 @@ export function AppSheets({
 
           <button
             type="submit"
+            disabled={submittingSheet}
             className="glass-tinted inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[16px] px-5 text-[15px] font-semibold"
           >
             <ThreeUIAnimatedText text="Guardar integrante" />
@@ -1924,9 +1986,12 @@ export function AppSheets({
         onClose={onClose}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const res = onUpdateStaffPin(person.id, staffPin);
+            if (submittingSheet) return;
+            setSubmittingSheet(true);
+            const res = await onUpdateStaffPin(person.id, staffPin);
+            setSubmittingSheet(false);
             if (!res.ok) {
               setError(res.error ?? 'Revisa el PIN.');
               return;
@@ -1964,6 +2029,7 @@ export function AppSheets({
 
           <button
             type="submit"
+            disabled={submittingSheet}
             className="glass-tinted inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[16px] px-5 text-[15px] font-semibold"
           >
             <ThreeUIAnimatedText text="Guardar PIN" />

@@ -202,7 +202,7 @@ export function RegistersTeamView({
                   ) : (
                     <div className="divide-y divide-black/[0.075]">
                       {branchRegisters.map((reg) => {
-                        const hasPassword = Boolean(reg.passwordHash);
+                        const hasPassword = Boolean(reg.hasPassword ?? reg.passwordHash);
                         const isUnlockedHere = unlockedRegisterId === reg.id && reg.isOpen;
                         const stationUrl = buildRegisterStationUrl(
                           state.config.qrBaseUrl,

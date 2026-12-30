@@ -2,6 +2,8 @@
 -- AuraPuntos — Esquema de base de datos para producción (Supabase Free)
 -- =====================================================================
 -- Ejecutar en: Supabase Dashboard -> SQL Editor -> New query -> Run
+-- En una instalación nueva, ejecutar después los archivos de supabase/migrations/
+-- en orden para habilitar el guardado transaccional del servidor.
 --
 -- Seguridad:
 --   - RLS (Row Level Security) habilitado en todas las tablas.

@@ -194,6 +194,7 @@ export interface RegisterStation {
   isOpen: boolean;
   mode: 'live' | 'test';
   passwordHash?: string;
+  hasPassword?: boolean;
 }
 
 export interface StaffMember {

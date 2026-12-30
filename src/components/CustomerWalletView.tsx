@@ -22,7 +22,6 @@ import {
 import { getBusinessTypePreset } from '../data/seed';
 import { CustomerBusinessMembership, LoyaltyState } from '../types/loyalty';
 import { buildCardUrl, findMemberByCardCode, formatRelativeDate, getNextRewardProgress } from '../utils/loyaltyLogic';
-import { DEFAULT_BUSINESS_ID } from '../utils/ownerAuthLogic';
 import { normalizeAccentColor } from '../utils/paletteLogic';
 import { buildUnifiedMovements } from '../utils/realtimeLogic';
 import { CustomerAuthSheet, OwnerAuthSuccessPayload } from './CustomerAuthSheet';
@@ -41,6 +40,8 @@ type HistoryFilter = 'all' | 'points' | 'rewards';
 
 interface CustomerWalletViewProps {
   state: LoyaltyState;
+  businessId: string;
+  openLogin?: boolean;
   mode: 'guest' | 'card' | 'register';
   memberCode?: string;
   onToggleCheckIn: (memberId: string, checkedIn: boolean) => void;
@@ -59,6 +60,7 @@ interface CustomerWalletViewProps {
   }) => Promise<{ ok: boolean; cardCode?: string; error?: string }>;
   onGoogleCustomerAuthenticated?: (payload: {
     cardCode: string;
+    token: string;
     isNew?: boolean;
     memberName?: string;
     state?: LoyaltyState;
@@ -72,12 +74,12 @@ interface CustomerWalletViewProps {
       avatarUrl?: string | null;
       whatsappOptIn: boolean;
     },
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   onOwnerAuthenticated?: (payload: OwnerAuthSuccessPayload) => void;
   onReservePromotion: (
     promoId: string,
     input: { memberId?: string; memberName: string; phone: string },
-  ) => { ok: boolean; error?: string };
+  ) => Promise<{ ok: boolean; error?: string }>;
   onCopyText: (text: string, label: string) => void;
   onSwitchToCard: (code: string) => void;
   onSwitchToGuest: () => void;
@@ -94,6 +96,8 @@ interface CustomerWalletViewProps {
 
 export function CustomerWalletView({
   state,
+  businessId,
+  openLogin,
   mode,
   memberCode,
   onToggleCheckIn,
@@ -113,7 +117,8 @@ export function CustomerWalletView({
   membershipsLoading = false,
   onSwitchBusiness,
 }: CustomerWalletViewProps) {
-  const [authSheetOpen, setAuthSheetOpen] = useState(false);
+  const [authSheetOpen, setAuthSheetOpen] = useState(Boolean(openLogin));
+  useEffect(() => { if (openLogin) setAuthSheetOpen(true); }, [openLogin]);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
   const [activeSection, setActiveSection] = useState<CustomerSectionId>('tarjeta');
@@ -334,7 +339,7 @@ export function CustomerWalletView({
 
         <CustomerAuthSheet
           open={authSheetOpen}
-          businessId={state.config.businessId}
+          businessId={businessId}
           initialMode={authInitialMode}
           businessName={state.config.name}
           onClose={() => setAuthSheetOpen(false)}
@@ -764,7 +769,7 @@ export function CustomerWalletView({
 
         <CustomerAuthSheet
           open={authSheetOpen}
-          businessId={state.config.businessId}
+          businessId={businessId}
           initialMode={authInitialMode}
           businessName={state.config.name}
           onClose={() => setAuthSheetOpen(false)}
@@ -1333,7 +1338,7 @@ export function CustomerWalletView({
         <CustomerProfileSheet
           open={profileSheetOpen}
           member={member}
-          businessId={state.config.businessId ?? DEFAULT_BUSINESS_ID}
+          businessId={businessId}
           businessName={state.config.name}
           businessType={businessLabel}
           businessIcon={businessPreset.icon}

@@ -39,7 +39,7 @@ import { ThreeUIAnimatedText } from './ThreeUIButtonContent';
 
 interface SettingsViewProps {
   state: LoyaltyState;
-  onUpdateConfig: (partial: Partial<BusinessConfig>) => void;
+  onUpdateConfig: (partial: Partial<BusinessConfig>) => Promise<{ ok: boolean; error?: string }>;
   onApplySuggestedRewards: (businessType: BusinessType) => void;
   onCopyText: (text: string, label: string) => void;
 }
@@ -55,6 +55,9 @@ export function SettingsView({
   const [activeTab, setActiveTab] = useState<SettingsTab>('brand');
   const [logoError, setLogoError] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [brandError, setBrandError] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Partial<Record<keyof BusinessConfig, string>>>({});
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const businessPreset =
@@ -75,6 +78,51 @@ export function SettingsView({
   const currentAccent = normalizeAccentColor(state.config.accentColor);
   const currentAspect: AppAspectMode = normalizeAspectMode(state.config.aspectMode);
   const accentInk = getContrastTextHex(currentAccent);
+  const name = drafts.name ?? state.config.name;
+  const shortDescription = drafts.shortDescription ?? state.config.shortDescription ?? '';
+  const hasBrandChanges = name !== state.config.name || shortDescription !== (state.config.shortDescription ?? '');
+
+  const saveBrand = async () => {
+    if (savingBrand || !hasBrandChanges) return;
+    if (!name.trim()) {
+      setBrandError('Escribe el nombre de tu negocio.');
+      return;
+    }
+    setBrandError(null);
+    setSavingBrand(true);
+    try {
+      const result = await onUpdateConfig({
+        ...(drafts.name !== undefined ? { name: name.trim() } : {}),
+        ...(drafts.shortDescription !== undefined ? { shortDescription: shortDescription.trim() } : {}),
+      });
+      if (result.ok) setDrafts((current) => ({ ...current, name: undefined, shortDescription: undefined }));
+      else setBrandError(result.error ?? 'No se pudo guardar la identidad. Intenta nuevamente.');
+    } finally {
+      setSavingBrand(false);
+    }
+  };
+
+  const editSetting = <K extends keyof BusinessConfig>(
+    key: K,
+    parse: (value: string) => BusinessConfig[K],
+  ) => ({
+    value: drafts[key] ?? String(state.config[key] ?? ''),
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const value = event.target.value;
+      setDrafts((current) => ({ ...current, [key]: value }));
+    },
+    onBlur: async (event: React.FocusEvent<HTMLInputElement>) => {
+      const raw = event.target.value;
+      if (raw === String(state.config[key] ?? '')) return;
+      const result = await onUpdateConfig({ [key]: parse(raw) });
+      if (result.ok) {
+        setDrafts((current) => current[key] === raw ? { ...current, [key]: undefined } : current);
+      }
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === 'Enter') event.currentTarget.blur();
+    },
+  });
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -84,7 +132,8 @@ export function SettingsView({
     setUploadingLogo(true);
     try {
       const dataUrl = await compressLogoFileToDataUrl(file, 256);
-      onUpdateConfig({ logoUrl: dataUrl });
+      const result = await onUpdateConfig({ logoUrl: dataUrl });
+      if (!result.ok) setLogoError(result.error ?? 'No se pudo guardar el logo.');
     } catch (err) {
       setLogoError(
         err instanceof Error ? err.message : 'No se pudo cargar el logo.',
@@ -206,8 +255,13 @@ export function SettingsView({
                   <input
                     id="cfg-name"
                     type="text"
-                    value={state.config.name}
-                    onChange={(e) => onUpdateConfig({ name: e.target.value })}
+                    value={name}
+                    maxLength={100}
+                    disabled={savingBrand}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setDrafts((current) => ({ ...current, name: value }));
+                    }}
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px]"
                   />
                 </div>
@@ -220,14 +274,27 @@ export function SettingsView({
                     id="cfg-short-description"
                     type="text"
                     maxLength={160}
-                    value={state.config.shortDescription ?? ''}
-                    onChange={(e) => onUpdateConfig({ shortDescription: e.target.value })}
+                    value={shortDescription}
+                    disabled={savingBrand}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setDrafts((current) => ({ ...current, shortDescription: value }));
+                    }}
                     placeholder="Ej.: Hamburguesas artesanales y premios para clientes frecuentes"
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px]"
                   />
                   <p className="mt-1 text-[11px] text-[#6e6e73]">
                     Se muestra en el título y la descripción de esta página para tu negocio.
                   </p>
+                  {brandError && <p role="alert" className="mt-2 text-xs text-red-700">{brandError}</p>}
+                  <button
+                    type="button"
+                    onClick={saveBrand}
+                    disabled={savingBrand || !hasBrandChanges}
+                    className="btn-secondary mt-3 min-h-[40px] rounded-[11px] px-4 text-xs font-semibold text-[#111113] disabled:opacity-50"
+                  >
+                    {savingBrand ? 'Guardando…' : 'Guardar nombre y descripción'}
+                  </button>
                 </div>
 
                 <div className="sm:col-span-2">
@@ -266,12 +333,7 @@ export function SettingsView({
                     inputMode="numeric"
                     min={1}
                     step={1}
-                    value={state.config.spendPerPoint}
-                    onChange={(e) =>
-                      onUpdateConfig({
-                        spendPerPoint: Math.max(1, Number(e.target.value) || 5),
-                      })
-                    }
+                    {...editSetting('spendPerPoint', (value) => Math.max(1, Number(value) || 5))}
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px] tabular-nums"
                   />
                 </div>
@@ -286,12 +348,7 @@ export function SettingsView({
                     inputMode="numeric"
                     min={0}
                     max={50}
-                    value={state.config.welcomePoints}
-                    onChange={(e) =>
-                      onUpdateConfig({
-                        welcomePoints: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
+                    {...editSetting('welcomePoints', (value) => Math.min(50, Math.max(0, Number(value) || 0)))}
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px] tabular-nums"
                   />
                 </div>
@@ -306,15 +363,7 @@ export function SettingsView({
                     inputMode="numeric"
                     min={1}
                     max={30}
-                    value={state.config.rewardReservePercent}
-                    onChange={(e) =>
-                      onUpdateConfig({
-                        rewardReservePercent: Math.min(
-                          30,
-                          Math.max(1, Number(e.target.value) || 5),
-                        ),
-                      })
-                    }
+                    {...editSetting('rewardReservePercent', (value) => Math.min(30, Math.max(1, Number(value) || 5)))}
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px] tabular-nums"
                   />
                 </div>
@@ -328,8 +377,7 @@ export function SettingsView({
                     type="password"
                     inputMode="numeric"
                     maxLength={8}
-                    value={state.config.cashierPin}
-                    onChange={(e) => onUpdateConfig({ cashierPin: e.target.value })}
+                    {...editSetting('cashierPin', (value) => value)}
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px] tabular-nums"
                   />
                 </div>
@@ -341,8 +389,7 @@ export function SettingsView({
                   <input
                     id="cfg-qrurl"
                     type="url"
-                    value={state.config.qrBaseUrl}
-                    onChange={(e) => onUpdateConfig({ qrBaseUrl: e.target.value })}
+                    {...editSetting('qrBaseUrl', (value) => value.trim())}
                     placeholder="https://tu-dominio.com/puntos"
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 font-mono text-[13px]"
                   />
@@ -355,8 +402,7 @@ export function SettingsView({
                   <input
                     id="cfg-owner"
                     type="text"
-                    value={state.config.ownerName ?? ''}
-                    onChange={(e) => onUpdateConfig({ ownerName: e.target.value })}
+                    {...editSetting('ownerName', (value) => value.trim())}
                     placeholder="Ej. Alex"
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px]"
                   />
@@ -370,8 +416,7 @@ export function SettingsView({
                     id="cfg-owner-role"
                     type="text"
                     maxLength={40}
-                    value={state.config.ownerRole ?? ''}
-                    onChange={(e) => onUpdateConfig({ ownerRole: e.target.value })}
+                    {...editSetting('ownerRole', (value) => value.trim())}
                     placeholder="Dueño, Fundadora..."
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px]"
                   />
@@ -384,8 +429,7 @@ export function SettingsView({
                   <input
                     id="cfg-location"
                     type="url"
-                    value={state.config.locationUrl ?? ''}
-                    onChange={(e) => onUpdateConfig({ locationUrl: e.target.value })}
+                    {...editSetting('locationUrl', (value) => value.trim())}
                     placeholder="https://maps.google.com/?q=..."
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 font-mono text-[13px]"
                   />
