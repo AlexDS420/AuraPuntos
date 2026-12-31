@@ -12,8 +12,9 @@
   min-width: 0;
   min-height: 473px;
   padding: 32px;
-  background: white;
-  border-radius: 20px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 26px;
 }
 .ap-f-grid h3 { font: 500 32px/40px var(--heading); }
 .ap-f-grid p { margin: 12px 0 32px; max-width: 365px; color: var(--muted); font: inherit; }
@@ -101,7 +102,7 @@
 .ap-f-reward span { margin-left: auto; color: var(--lime); white-space: nowrap; }
 .ap-f-reward img { width: 34px; height: 34px; border-radius: 6px; }
 .ap-f-stamps { padding: 14px; }
-.ap-f-stamps span { display: grid; place-items: center; background: var(--lime); color: var(--ink); border-radius: 50%; aspect-ratio: 1; width: 12%; }
+.ap-f-stamps span { display: grid; place-items: center; background: var(--lime); color: #072c49; border-radius: 50%; aspect-ratio: 1; width: 12%; }
 .ap-f-stamps span:last-child { background: transparent; box-shadow: 0 0 0 1px var(--lime); color: white; }
 .ap-f-branch-art, .ap-f-events { height: 295px; grid-template-rows: 1fr; }
 .ap-f-branch-art { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); }
@@ -112,7 +113,7 @@
 .ap-f-purple > svg { margin: auto; width: 80%; height: auto; padding: 16%; border-radius: 50%; border: 6px solid var(--lime); border-bottom-color: #ffffff20; }
 .ap-f-events { grid-template-rows: 1.16fr 1fr; }
 .ap-f-events > div:not(:first-child) { justify-content: center; align-items: center; gap: 12px; text-align: center; }
-.ap-f-events > div:not(:first-child) svg { padding: 9px; width: 40px; height: 40px; border-radius: 50%; background: var(--lime); color: var(--ink); }
+.ap-f-events > div:not(:first-child) svg { padding: 9px; width: 40px; height: 40px; border-radius: 50%; background: var(--lime); color: #072c49; }
 
 @media (min-width: 810px) and (max-width: 1199px) {
   .ap-f-grid > article { padding: 20px; min-height: 420px; }
@@ -145,11 +146,4 @@
   .ap-f-branch-art > div:first-child span { padding: 8px; }
   .ap-f-purple > svg { border-width: 4px; }
   .ap-f-purple .ap-f-line { flex-direction: column; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ap-f-grid .ap-f-show { animation: ap-feature-enter .6s cubic-bezier(.2,.65,.26,1) both; }
-}
-@keyframes ap-feature-enter {
-  from { opacity: 0; transform: translateY(40px); }
-  to { opacity: 1; transform: none; }
 }

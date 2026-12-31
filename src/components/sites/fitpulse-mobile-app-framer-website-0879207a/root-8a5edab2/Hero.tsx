@@ -1,54 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, CircleUserRound, Coffee, Gift, Menu, Pause, Play, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUpRight, Coffee, Gift, Pause, Play } from 'lucide-react';
 import { Handset, PhoneMask } from './Handset';
 import { LANDING_PLANS } from '../../../../utils/landingLogic';
 import './Hero.css';
 
 export type Actions = { onRegister: () => void; onLogin: () => void };
-const links = [
-  ['Inicio','top'], ['Funciones','landing-capacidades'], ['Recorrido','landing-recorrido'],
-  ['Planes','landing-planes'], ['Contacto','landing-contacto']
-];
 const promo = LANDING_PLANS.find(plan => plan.id === 'negocio')!;
-
-export function Wordmark() {
-  return <a className="ap-wordmark" href="#top"><span aria-hidden="true" />AuraPuntos</a>;
-}
-
-export function Masthead({ onLogin }: Pick<Actions,'onLogin'>) {
-  const [expanded, setExpanded] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const header = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!expanded) return;
-    function dismiss(event: Event) {
-      if (!header.current?.contains(event.target as Node)) setExpanded(false);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') { setExpanded(false); trigger.current?.focus(); }
-    }
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('focusin', dismiss);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('focusin', dismiss);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [expanded]);
-  return <header ref={header} className="ap-nav" data-open={expanded}
-    onClick={event => { if ((event.target as HTMLElement).closest('a')) setExpanded(false); }}>
-    <Wordmark />
-    <button type="button" className="ap-toggle" ref={trigger} aria-label={expanded ? 'Cerrar menú' : 'Abrir menú'}
-      aria-controls="ap-links" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      {expanded ? <X /> : <Menu />}
-    </button>
-    <nav id="ap-links" aria-label="Secciones de AuraPuntos">
-      {links.map(([label,id]) => <a key={id} href={'#'+id}><span>{label}</span></a>)}
-    </nav>
-    <button className="ap-button" type="button" onClick={onLogin}>Ingresar</button>
-  </header>;
-}
 
 export function Hero({ onRegister, onPromo }: Pick<Actions,'onRegister'> & { onPromo: () => void }) {
   const [paused, setPaused] = useState(false);
@@ -73,12 +30,13 @@ export function Hero({ onRegister, onPromo }: Pick<Actions,'onRegister'> & { onP
     </div>
     <div className="ap-stage" role="img" aria-label="Ejemplo de Café Origen. Camila tiene 27 de 30 puntos, 4 visitas y le faltan 3 puntos para su capuchino.">
       <Handset />
-      <div className="ap-widget ap-credit" aria-hidden="true"><Gift/>Puntos acumulados<small>Café Origen</small><strong>0027</strong><span>pts</span></div>
-      <div className="ap-widget ap-round" aria-hidden="true"><strong>90</strong>%</div>
-      <div className="ap-widget ap-visits" aria-hidden="true"><CircleUserRound/> Visitas <strong>04</strong>
-        <svg viewBox="0 0 210 40" fill="none" stroke="white"><path d="M0 28 L19 28 25 12 30 24 44 24 47 34 52 21 68 21 75 10 78 18 81 16 88 30 96 30 99 24 108 24 112 6 117 31 125 23 139 23 152 17 158 28 169 24 178 30 190 7 199 15 209 15" /></svg>
+      <div className="ap-widget ap-credit" aria-hidden="true">
+        <Gift/><div><small>Puntos de Camila</small><strong>27 de 30</strong></div>
+        <div className="ap-credit-line" />
       </div>
-      <div className="ap-widget ap-goal" aria-hidden="true"><strong>03</strong><Coffee/><div><i/><i/><i/><i/><i/></div></div>
+      <div className="ap-widget ap-goal" aria-hidden="true">
+        <div><Coffee/></div><span><strong>Tu próximo café</strong><small>Faltan 3 puntos</small></span>
+      </div>
     </div>
   </section>;
 }

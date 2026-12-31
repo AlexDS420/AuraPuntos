@@ -1,0 +1,12 @@
+/* No hidden waiting state. If observation fails the complete page stays readable. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .aura-landing .ap-revealing:not(:focus-within, :target) {
+    animation: ap-section-in 640ms cubic-bezier(.26, .56, .23, 1);
+  }
+  .aura-landing .ap-intro.ap-revealing { animation-duration: 480ms; }
+}
+
+@keyframes ap-section-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

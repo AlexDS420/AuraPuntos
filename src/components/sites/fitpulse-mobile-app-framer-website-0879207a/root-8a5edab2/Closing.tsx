@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, CircleHelp, Gift, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowUpRight, CircleHelp, Gift, Plus, LogIn, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
 import { REWARD_EXAMPLES } from './catalog';
-import { Wordmark, type Actions } from './Hero';
+import type { Actions } from './Hero';
 import './Closing.css';
 
 const questions = [
@@ -67,27 +67,39 @@ export function FAQ() {
 }
 
 export function Contact({ children, onLogin, onRegister }: Actions & { children: ReactNode }) {
-  return <footer className="ap-footer">
-    <div className="ap-wrap">
-      <section id="landing-contacto" tabIndex={-1}>
+  return <>
+    <section className="ap-wrap ap-contact" id="landing-contacto" tabIndex={-1} aria-labelledby="ap-contact-title">
+      <div>
+        <h2 className="ap-title" id="ap-contact-title">Conversemos sobre tu negocio</h2>
+        <p className="ap-description">Cuéntanos qué necesitas. Te ayudamos a elegir el plan y a configurar tus premios, sucursales y cajas.</p>
+        <p>Déjanos tu correo o WhatsApp para que podamos responderte.</p>
+      </div>
+      {children}
+    </section>
+    <footer className="ap-footer">
+      <div className="ap-footer-cta">
+        <h2>Convierte cada compra en una próxima visita</h2>
+        <button className="ap-join" type="button" onClick={onRegister}><Sparkles aria-hidden="true"/>Crear cuenta gratis</button>
         <div>
-          <Wordmark/>
-          <h2 className="ap-title">Conversemos sobre tu negocio</h2>
-          <p className="ap-description">Cuéntanos qué necesitas. Te ayudamos a elegir el plan y a configurar tus premios, sucursales y cajas.</p>
-          <button type="button" className="ap-button" onClick={onRegister}>Crear cuenta gratis</button>
+          <button type="button" onClick={onLogin}><LogIn size={18} aria-hidden="true"/>Ingresar</button>
+          <a href="#landing-planes"><PanelsTopLeft size={18} aria-hidden="true"/>Ver planes</a>
         </div>
-        {children}
-      </section>
-      <nav aria-label="Enlaces de pie de página">
-        <div><span>AuraPuntos</span><a href="#top">Inicio</a><a href="#landing-nosotros">Nosotros</a><a href="#landing-capacidades">Funciones</a></div>
-        <div><span>Tu programa</span><a href="#landing-recorrido">Recorrido</a><a href="#landing-marca">Tu marca</a><a href="#landing-premios">Premios</a></div>
-        <div><span>Recursos</span><a href="#landing-planes">Planes</a><a href="#landing-preguntas">Preguntas</a><a href="#landing-contacto">Contacto</a></div>
-        <div><span>Mi negocio</span><button type="button" onClick={onRegister}>Crear cuenta</button><button type="button" onClick={onLogin}>Ingresar al panel</button></div>
-      </nav>
-      <p>© {new Date().getFullYear()} AuraPuntos. Todos los derechos reservados.</p>
-      <svg viewBox="0 0 1200 248" aria-hidden="true">
-        <text x="-6" y="210" textLength="1212" lengthAdjust="spacingAndGlyphs">AuraPuntos</text>
-      </svg>
-    </div>
-  </footer>;
+        <p>Empieza con 50 tarjetas digitales gratis.</p>
+      </div>
+      <div className="ap-footer-links">
+        <nav aria-label="Enlaces del pie de página">
+          <a href="#top">Inicio</a>
+          <a href="#landing-premios">Premios</a>
+          <a href="#landing-preguntas">Preguntas frecuentes</a>
+          <a href="#landing-contacto">Contacto</a>
+        </nav>
+        <div className="ap-credits">
+          <p>© {new Date().getFullYear()} AuraPuntos</p>
+          <a href="https://ds8.agency/" target="_blank" rel="noopener noreferrer">
+            <span>Desarrollado por <strong>DS8 Agency</strong></span><ArrowUpRight aria-hidden="true" size={20}/>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </>;
 }

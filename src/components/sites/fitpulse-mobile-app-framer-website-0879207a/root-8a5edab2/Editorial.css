@@ -10,7 +10,7 @@
   align-items: center;
   justify-content: space-between;
   width: min(100%, 880px);
-  color: #555457;
+  color: var(--muted);
   font: 600 20px/32px var(--heading);
   letter-spacing: -.025em;
 }
@@ -35,7 +35,7 @@
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
-  border-radius: 16px;
+  border-radius: 24px;
   padding: 24px;
   justify-content: space-between;
 }
@@ -48,7 +48,7 @@
   z-index: -2;
 }
 .aura-landing .ap-facts p { margin-top: 12px; font-size: 20px; line-height: 28px; }
-.aura-landing .ap-facts small { display: block; font: 400 12px/16px var(--mono); text-transform: uppercase; }
+.aura-landing .ap-facts small { display: block; font-size: 14px; font-weight: 500; }
 .aura-landing .ap-facts strong { display: block; font: 500 40px/48px var(--heading); }
 .aura-landing .ap-fact-price, .aura-landing .ap-fact-reward { grid-row: span 2; }
 .aura-landing .ap-fact-price { color: white; background: #0b3f82; }
@@ -62,21 +62,21 @@
 .aura-landing .ap-fact-price strong { display: flex; align-items: center; gap: 16px; font-size: 64px; line-height: 68px; }
 .aura-landing .ap-fact-price svg { width: 40px; height: 40px; }
 .aura-landing .ap-facts .ap-fact-reward { padding: 8px; justify-content: end; background: #c8562e; }
-.aura-landing .ap-fact-reward div { background: #faf9f7; border-radius: 10px; padding: 16px; }
+.aura-landing .ap-fact-reward div { background: var(--panel); border-radius: 16px; padding: 16px; }
 .aura-landing .ap-fact-reward small { margin-top: 12px; color: var(--muted); }
-.aura-landing .ap-fact-qr { background: white; }
+.aura-landing .ap-fact-qr { background: var(--panel); }
 .aura-landing .ap-fact-qr::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(circle, #08090c65 1px, transparent 3px) 0 0/16px 16px,
-              radial-gradient(circle, #0a0a0c30 2px, transparent 5px) 0 0/48px 32px;
+  background: radial-gradient(circle, var(--line) 1px, transparent 3px) 0 0/16px 16px,
+              radial-gradient(circle, var(--line) 2px, transparent 5px) 0 0/48px 32px;
   mask: radial-gradient(ellipse at 54% 28%, black, transparent 70%);
 }
 .aura-landing .ap-facts .ap-fact-look {
   color: white;
-  background: var(--ink);
+  background: #082c47;
   flex-direction: row;
   align-items: center;
   text-align: right;
@@ -90,7 +90,7 @@
   left: min(42%, 100% - 192px);
   top: 50%;
   transform: translateY(-50%);
-  background: repeating-conic-gradient(#c99bf9aa 0 1deg, transparent 1deg 4deg);
+  background: repeating-conic-gradient(#8adfffaa 0 1deg, transparent 1deg 4deg);
   mask: radial-gradient(transparent 60%, black 61%);
 }
 .aura-landing .ap-impact { --tag-color: #94be32; }
@@ -109,14 +109,14 @@
   gap: 21px;
   padding-inline: 51.7% 8%;
   color: white;
-  background: linear-gradient(244deg, #5f5dbe 1.5%, #6461af 40%, #f0b4dcb8 75.4%, #f8cbb8);
+  background: linear-gradient(244deg, #062c49, #045893 50%, #89e0fa);
 }
 .aura-landing .ap-result-phone .ap-hand { position: absolute; width: 97%; top: 26px; left: -24%; z-index: -1; }
 .aura-landing .ap-results .ap-result-progress {
   gap: 8px;
   justify-content: start;
   color: white;
-  background: linear-gradient(#5f5dbe, #a98bd9);
+  background: linear-gradient(#07487a, #066ba7);
 }
 .aura-landing :is(.ap-result-progress, .ap-result-photo) h3 { font-size: 24px; line-height: 32px; }
 .aura-landing .ap-result-progress > div {
@@ -139,7 +139,7 @@
   mask-composite: intersect;
 }
 .aura-landing .ap-result-progress span { font: 400 17px/26px "Aura Text", sans-serif; }
-.aura-landing .ap-result-history { background: linear-gradient(160deg, #5f8fe0, #a9d4f5 60%, #cdbdf0); gap: 8px; }
+.aura-landing .ap-result-history { color: #062c49; background: linear-gradient(160deg, #72bfea, #b4e0fa 60%, #d4f8fb); gap: 8px; }
 .aura-landing .ap-result-history ol { flex: 1; display: flex; align-items: end; margin-bottom: 16px; }
 .aura-landing .ap-result-history li {
   flex: 1;
@@ -149,7 +149,7 @@
   background: #ffffff40;
   text-align: center;
 }
-.aura-landing .ap-result-history li span { display: block; border-top: 4px solid var(--lime); margin-top: 4px; padding-top: 4px; }
+.aura-landing .ap-result-history li span { display: block; border-top: 4px solid #0073be; margin-top: 4px; padding-top: 4px; }
 .aura-landing .ap-results .ap-result-photo {
   grid-column: 3;
   grid-row: 1 / span 2;
@@ -163,7 +163,7 @@
 .aura-landing .ap-photo-strip {
   display: flex;
   gap: 12px;
-  padding-block: 200px;
+  padding-block: 130px;
   align-items: start;
 }
 .aura-landing .ap-photo-strip div { display: grid; gap: 20px; flex: 1; min-width: 0; margin-top: 85px; }
@@ -204,8 +204,7 @@
     justify-content: start;
     min-height: 371px;
     gap: 12px;
-    color: var(--ink);
-    background: linear-gradient(244deg, #a69de0, #efc3e1 75%, #f8cbb8);
+    background: linear-gradient(160deg,#064b78,#0979b6 40%,#9ce7ff);
   }
   .aura-landing .ap-result-phone h3 { font-size: 24px; line-height: 32px; }
   .aura-landing .ap-result-phone .ap-hand { width: 470px; top: auto; bottom: -76px; left: calc(50% - 235px); }

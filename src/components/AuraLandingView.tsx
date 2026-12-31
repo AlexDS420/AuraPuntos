@@ -11,7 +11,10 @@ import { LiquidGlassDefs } from './LiquidGlassDefs';
 import { CashierView } from './CashierView';
 import './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/foundation.css';
 import { PREVIEW_INDUSTRIES } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/catalog';
-import { Masthead, Hero, Invitation } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Hero';
+import { useLandingTheme } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/useLandingTheme';
+import { useSectionReveal } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/useSectionReveal';
+import { Masthead } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Masthead';
+import { Hero, Invitation } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Hero';
 import { Intro, Impact, Gallery } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Editorial';
 import { Features } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Features';
 import { Journey, BrandPreview } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Journey';
@@ -38,6 +41,9 @@ export function AuraLandingView({
   onOpenOwnerRegister,
   onOpenOwnerLogin,
 }: AuraLandingViewProps) {
+  const root = useRef<HTMLDivElement>(null);
+  useSectionReveal(root);
+  const { theme, toggleTheme } = useLandingTheme();
   const [previewAspect, setPreviewAspect] = useState<AppAspectMode>(PREVIEW_INDUSTRIES[0].aspectMode);
   const [previewAccent, setPreviewAccent] = useState(PREVIEW_INDUSTRIES[0].accentHex);
   const [selectedIndustryId, setSelectedIndustryId] = useState<string>('cafe');
@@ -247,10 +253,10 @@ export function AuraLandingView({
   };
 
   return (
-    <div id="top" className="aura-landing">
+    <div ref={root} id="top" className="aura-landing" data-theme={theme}>
       <LiquidGlassDefs />
-      <Masthead onLogin={onOpenOwnerLogin} />
-      <main>
+      <Masthead onLogin={onOpenOwnerLogin} theme={theme} onThemeChange={toggleTheme} />
+      <main id="ap-content" tabIndex={-1}>
         <Hero onRegister={onOpenOwnerRegister} onPromo={() => {
           setAudience('Empresarial');
           setCycle('annual');
@@ -293,10 +299,10 @@ export function AuraLandingView({
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
               </div>
-              <h3 className="mt-4 text-[20px] font-bold tracking-[-0.02em] text-[#111113]">
+              <h3 className="mt-4 text-[20px] font-bold tracking-[-0.02em] text-current">
                 Solicitud enviada
               </h3>
-              <p className="mt-2 text-[14.5px] leading-relaxed text-[#3a3a3c]">
+              <p className="mt-2 text-[14.5px] leading-relaxed text-current">
                 {leadSuccessMessage}
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
@@ -311,7 +317,7 @@ export function AuraLandingView({
                 <button
                   type="button"
                   onClick={() => setLeadSuccessMessage(null)}
-                  className="btn-secondary inline-flex min-h-[46px] cursor-pointer items-center rounded-[14px] px-4 text-[13.5px] font-semibold"
+                  className="ap-button secondary"
                 >
                   Enviar otra consulta
                 </button>
@@ -323,7 +329,7 @@ export function AuraLandingView({
                 <div>
                   <label
                     htmlFor="lead-name"
-                    className="block text-[12px] font-semibold text-[#3a3a3c]"
+                    className="block text-[12px] font-semibold text-current"
                   >
                     Tu nombre *
                   </label>
@@ -343,7 +349,7 @@ export function AuraLandingView({
                 <div>
                   <label
                     htmlFor="lead-business"
-                    className="block text-[12px] font-semibold text-[#3a3a3c]"
+                    className="block text-[12px] font-semibold text-current"
                   >
                     Nombre de tu local *
                   </label>
@@ -366,7 +372,7 @@ export function AuraLandingView({
                 <div>
                   <label
                     htmlFor="lead-email"
-                    className="block text-[12px] font-semibold text-[#3a3a3c]"
+                    className="block text-[12px] font-semibold text-current"
                   >
                     Correo electrónico
                   </label>
@@ -385,7 +391,7 @@ export function AuraLandingView({
                 <div>
                   <label
                     htmlFor="lead-phone"
-                    className="block text-[12px] font-semibold text-[#3a3a3c]"
+                    className="block text-[12px] font-semibold text-current"
                   >
                     WhatsApp
                   </label>
@@ -407,7 +413,7 @@ export function AuraLandingView({
                 <div>
                   <label
                     htmlFor="lead-type"
-                    className="block text-[12px] font-semibold text-[#3a3a3c]"
+                    className="block text-[12px] font-semibold text-current"
                   >
                     Tipo de negocio
                   </label>
@@ -427,7 +433,7 @@ export function AuraLandingView({
                 <div>
                   <label
                     htmlFor="lead-plan"
-                    className="block text-[12px] font-semibold text-[#3a3a3c]"
+                    className="block text-[12px] font-semibold text-current"
                   >
                     Plan de interés
                   </label>
@@ -459,7 +465,7 @@ export function AuraLandingView({
                 )}
                 <label
                   htmlFor="lead-notes"
-                  className="block text-[12px] font-semibold text-[#3a3a3c]"
+                  className="block text-[12px] font-semibold text-current"
                 >
                   ¿Cuántas sucursales o cajas manejas? (opcional)
                 </label>

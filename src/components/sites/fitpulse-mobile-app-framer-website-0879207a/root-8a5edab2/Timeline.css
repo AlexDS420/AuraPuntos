@@ -1,7 +1,7 @@
 .aura-landing .ap-timeline {
-  --tag-color: #ff8900;
+  --sky-track: #c7eeff 18%, #9bd6fd 45%, #96bbef 82%;
   padding-block: 200px;
-  background: linear-gradient(var(--canvas), #f5c8dd 18%, #cdbdf0 45%, #7b6fcb 82%, var(--canvas));
+  background: linear-gradient(var(--canvas), var(--sky-track), var(--canvas));
 }
 
 .aura-landing .ap-timeline .ap-intro { margin-bottom: 120px; }
@@ -43,7 +43,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgb(0 0 0 / 24%);
+  background: #0e4264b0;
   border: 2px solid transparent;
   color: white;
   translate: 0 -50%;
@@ -59,13 +59,14 @@
 .aura-landing .ap-visit-controls [aria-current="step"] {
   visibility: visible;
   border-color: rgb(255 255 255 / 85%);
-  background: rgb(255 255 255 / 24%);
+  background: var(--action);
+  box-shadow: var(--glass-shadow);
   opacity: 1;
   scale: 1;
 }
 .aura-landing .ap-visit-controls button:is(:hover, :focus-visible) {
   opacity: 1;
-  background: var(--ink);
+  background: #0c426a;
 }
 
 .aura-landing .ap-visit-curve {
@@ -151,3 +152,5 @@
   }
   .aura-landing .ap-visit-steps time { font-size: 20px; line-height: 28px; margin-bottom: 8px; }
 }
+
+.aura-landing[data-theme="dark"] .ap-timeline { --sky-track: #0a385b 18%, #07577d 45%, #0a3156 82%; }

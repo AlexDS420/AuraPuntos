@@ -1,4 +1,3 @@
-import React, { useEffect, useRef } from 'react';
 import { Bell, Check, Coffee, Gift, Layers, LockKeyhole, QrCode, Store, Ticket, Users } from 'lucide-react';
 import cafe from '../../../../assets/images/rubro_cafeteria_bar_1798652012082.jpg';
 import cappuccino from '../../../../assets/images/reward_cappuccino_1798573003601.jpg';
@@ -15,20 +14,6 @@ const rewards = [
 ];
 
 export function Features({ onRegister }: { onRegister: () => void }) {
-  const grid = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!grid.current || !window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('ap-f-show');
-        observer.unobserve(entry.target);
-      }
-    });
-    for (const block of grid.current.children) observer.observe(block);
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <section id="landing-capacidades" className="ap-section ap-features" aria-labelledby="ap-features-title">
       <div className="ap-wrap">
@@ -37,7 +22,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
           <h2 className="ap-title" id="ap-features-title">Todo tu programa en un solo lugar</h2>
           <p>Desde la primera compra hasta el canje, tú y tus clientes ven cómo se acumulan los puntos.</p>
         </div>
-        <div className="ap-f-grid" ref={grid}>
+        <div className="ap-f-grid">
           <article>
             <h3>Tarjeta digital</h3>
             <p>Cada cliente ve sus visitas, sus puntos y cuánto le falta para su próximo premio.</p>
