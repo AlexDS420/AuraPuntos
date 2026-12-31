@@ -1,0 +1,118 @@
+@font-face {
+  font-family: "Aura Head";
+  src: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/headline.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Aura Text";
+  src: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/text.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Aura Mono";
+  src: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/mono.woff2") format("woff2");
+  font-display: swap;
+}
+
+.aura-landing {
+  --canvas: #edeceb;
+  --ink: #0a0a0c;
+  --muted: rgb(10 10 12 / 67%);
+  --lime: #d3f000;
+  --violet: #5f5dbe;
+  --heading: "Aura Head", Arial, sans-serif;
+  --mono: "Aura Mono", monospace;
+  background: var(--canvas);
+  color: var(--ink);
+  isolation: isolate;
+  overflow: clip;
+  font: 300 16px/1.5 "Aura Text", Arial, sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+.aura-landing :where(button, summary, a, select) { cursor: pointer; touch-action: manipulation; }
+.aura-landing :where(button, a, summary, input, select):focus-visible {
+  outline: 3px solid #4842ce;
+  outline-offset: 3px;
+}
+.aura-landing [id], .aura-landing :focus { scroll-margin-top: 104px; }
+.aura-landing .ap-wrap { width: min(1200px, 100% - 60px); margin-inline: auto; }
+.aura-landing .ap-section { padding: 160px 0 120px; }
+.aura-landing .ap-intro {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 588px;
+  margin: 0 auto 64px;
+  text-align: center;
+  text-wrap: balance;
+}
+.aura-landing .ap-title {
+  font: 500 48px/56px var(--heading);
+  letter-spacing: -.005em;
+  text-wrap: balance;
+}
+.aura-landing .ap-intro p, .aura-landing .ap-description {
+  font: 300 20px/28px "Aura Text", Arial, sans-serif;
+  color: var(--muted);
+}
+.aura-landing .ap-tag {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 13px;
+  background: rgb(222 220 218 / 30%);
+  border-radius: 110px;
+  box-shadow: inset 0 0 0 1px white, 0 2px 6px #00000008;
+  font: 400 12px/16px var(--mono);
+  letter-spacing: .008em;
+  text-transform: uppercase;
+}
+.aura-landing .ap-tag svg {
+  color: white;
+  background: var(--tag-color, #615acc);
+  border-radius: 6px;
+  padding: 3px;
+  width: 20px;
+  height: 20px;
+}
+.aura-landing .ap-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  transition: color .22s, background-color .22s, transform .22s;
+}
+.aura-landing .ap-button.secondary { background: white; }
+.aura-landing .ap-button:hover { color: white; background: var(--ink); }
+.aura-landing .ap-button:active { transform: scale(.98); }
+@media (min-width: 810px) and (max-width:1199px) {
+  .aura-landing .ap-section { padding-block: 112px 88px; }
+  .aura-landing .ap-title { font-size: 40px; line-height: 48px; }
+}
+@media (max-width: 809px) {
+  .aura-landing .ap-wrap { width: calc(100% - 32px); }
+  .aura-landing .ap-section { padding-block: 80px 64px; }
+  .aura-landing .ap-title { font-size: 36px; line-height: 40px; }
+  .aura-landing .ap-intro { margin-bottom: 40px; }
+  .aura-landing .ap-intro p, .aura-landing .ap-description { font-size: 16px; line-height: 24px; }
+  .aura-landing .ap-tag { font-size: 11px; padding-block: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aura-landing *, .aura-landing *::before, .aura-landing *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

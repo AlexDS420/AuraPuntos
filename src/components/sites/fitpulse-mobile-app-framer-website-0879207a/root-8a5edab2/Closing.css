@@ -1,0 +1,47 @@
+.ap-rewards { --tag-color: #203bd4; }
+.ap-reward-pair, .ap-answers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.ap-reward-pair article > div { overflow: hidden; border-radius: 20px; aspect-ratio: 1.475; }
+.ap-reward-pair img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
+.ap-reward-pair article:hover img { transform: scale(1.04); }
+.ap-reward-pair span { display: flex; gap: 10px; font: 400 12px/18px var(--mono); align-items: center; text-transform: uppercase; margin-block: 16px; }
+.ap-reward-pair b { background: white; font-weight: 400; padding: 4px 8px; border-radius: 6px; }
+.ap-reward-pair h3 { font: 500 32px/40px var(--heading); margin-bottom: 12px; }
+.ap-reward-pager { display: flex; justify-content: center; gap: 16px; margin-top: 48px; }
+.ap-reward-pager button { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: white; }
+.ap-reward-pager button:hover { background: var(--lime); }
+.ap-faq { --tag-color: #b52ddb; }
+.ap-answers { max-width: 996px; margin: auto; }
+.ap-answers > div { display: flex; gap: 12px; flex-direction: column; }
+.ap-answers details { background: white; border-radius: 12px; }
+.ap-answers summary { display: flex; align-items: center; list-style: none; min-height: 72px; padding: 16px 24px; font-weight: 500; line-height: 1.25; font-size: 20px; gap: 12px; }
+.ap-answers summary::-webkit-details-marker { display: none; }
+.ap-answers svg { stroke-width: 1.4; flex-shrink: 0; transition: transform .25s; }
+.ap-answers [open] svg { transform: rotate(45deg); }
+.ap-answers p { color: var(--muted); padding: 0 24px 24px 60px; }
+.ap-footer { background: white; border-radius: 32px; padding: 88px 0 0; margin: 32px; }
+.ap-footer section { display: grid; grid-template-columns: 38% 50%; justify-content: space-between; align-items: start; }
+.ap-footer section h2 { margin-top: 40px; }
+.ap-footer section .ap-description { margin: 20px 0 32px; }
+.ap-footer label { font: 400 14px/20px "Aura Text",sans-serif; }
+.ap-footer :is(input,select).ios-input { background: var(--canvas); font-weight: 300; border: 0; box-shadow: none; border-radius: 10px; font-size: 16px; }
+.ap-footer form button { width: 100%; }
+.ap-footer nav { display: flex; justify-content: space-between; gap: 36px; margin-block: 112px; }
+.ap-footer nav div { display: flex; flex-direction: column; gap: 12px; align-items: start; font-weight: 400; }
+.ap-footer nav span { margin-bottom: 12px; color: var(--muted); font-weight: 300; }
+.ap-footer nav :is(a,button):hover { text-decoration: underline; }
+.ap-footer .ap-wrap > p { text-align: right; }
+.ap-footer .ap-wrap > svg { display: block; width: 100%; }
+.ap-footer text { font: 500 250px var(--heading); letter-spacing: -.055em; }
+@media (max-width: 809px) {
+  .ap-reward-pair article:nth-child(2) { display: none; }
+  .ap-reward-pair, .ap-answers, .ap-footer section { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .ap-reward-pair h3 { font-size: 24px; line-height: 28px; }
+  .ap-reward-pager { margin-top: 28px; }
+  .ap-answers summary { min-height: 60px; font-size: 16px; padding: 16px; }
+  .ap-answers p { padding: 0 16px 16px 52px; }
+  .ap-footer { border-radius: 24px; margin: 8px; padding-top: 48px; }
+  .ap-footer section { gap: 40px; }
+  .ap-footer section h2 { margin-top: 24px; }
+  .ap-footer nav { display: grid; grid-template-columns: 1fr 1fr; margin-block: 64px; gap: 32px 12px; font-size: 14px; }
+  .ap-footer .ap-wrap > p { text-align: center; margin-bottom: 16px; font-size: 13px; }
+}

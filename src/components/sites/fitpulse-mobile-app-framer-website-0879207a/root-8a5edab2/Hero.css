@@ -1,0 +1,161 @@
+.ap-nav, .ap-promotion {
+  display: flex;
+  align-items: center;
+  backdrop-filter: blur(32px);
+  background: rgb(255 255 255 / 32%);
+  box-shadow: inset 2px 2px 1.5px -1px #fffffff2,inset -2px -2px 1.5px -1px #ffffffd9,inset 0 0 12px #ffffff73,inset 0 0 0 .5px #ffffff8c,0 6px 20px #0a0a0c0d;
+}
+.ap-nav {
+  position: absolute;
+  z-index: 5;
+  inset: 36px 0 auto;
+  width: min(794px, 100% - 32px);
+  min-height: 52px;
+  justify-content: space-between;
+  margin: auto;
+  padding: 4px 8px;
+  border-radius: 12px;
+}
+.ap-wordmark { display: inline-flex; gap: 10px; align-items: center; font-size: 20px; font-weight: 500; line-height: 28px; }
+.ap-wordmark span {
+  height: 1.4em;
+  width: 1.4em;
+  border-radius: .35em;
+  background: radial-gradient(circle,#fff9 1.8px, transparent 2.3px) center / 25% 25% repeat, linear-gradient(135deg,#090909,#343434);
+  background-clip: content-box, border-box;
+  padding: .2em;
+}
+.ap-nav nav { display: flex; gap: 32px; }
+.ap-nav nav a { font-size: 14px; display: flex; align-items: center; height: 44px; }
+.ap-nav nav span { position: relative; overflow: hidden; line-height: 20px; }
+.ap-nav nav a:hover span { animation: ap-link .32s ease; }
+@keyframes ap-link { 50% { transform: translateY(-3px); opacity: .45; } }
+.ap-nav .ap-toggle { display: none; }
+.aura-landing .ap-nav .ap-button { min-width: 121px; min-height: 36px; padding: 8px 20px; border-radius: 8px; font-size: 14px; }
+.ap-hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  padding-top: 180px;
+  text-align: center;
+  background: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.avif") center bottom / cover no-repeat;
+}
+.ap-hero::before,.ap-hero::after {
+  content: ""; position: absolute; top: 640px; right: 50%; width: 560px; height: 420px;
+  border-radius: 50%; background: #a9d4f5; filter: blur(120px); opacity: .7; z-index: -1;
+}
+.ap-hero::after { right: auto; left: 50%; top: 600px; height: 460px; background: #f0b4dc; }
+.ap-hero-copy { width: min(996px,100% - 60px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.ap-promotion { height: 28px; background: rgb(222 220 218 / 30%); padding: 4px 2px 4px 12px; border-radius: 110px; box-shadow: 0 2px 6px #0a0a0c0d, inset 0 0 2px 1px white; }
+.ap-promotion a { display: flex; gap: 10px; align-items: center; min-height: 42px; }
+.ap-promotion a span { display: block; overflow: hidden; height: 12px; position: relative; }
+.ap-promotion b { display: block; font-size: 10px; font-weight: 500; line-height: 12px; letter-spacing: .008em; text-transform: uppercase; animation: ap-promo 8s infinite; }
+.ap-promotion em { font: 400 10px/12px var(--mono); color: white; background: var(--ink); border-radius: 30px; padding: 4px 8px; }
+.ap-promotion button { display: grid; place-items: center; width: 28px; height: 40px; }
+.ap-promotion svg { width: 12px; height: 12px; }
+.ap-promotion:is([data-paused="true"],:has(a:hover),:has(a:focus-visible)) b { animation-play-state: paused; }
+@keyframes ap-promo { 0%,43%,100% { transform: translateY(0); } 50%,93% { transform: translateY(-100%); } }
+.ap-hero h1 { font: 500 88px/1 var(--heading); letter-spacing: -.02em; text-wrap: balance; }
+.ap-hero-copy p { max-width: 790px; color: rgb(10 10 12 / 64%); font-size: 20px; line-height: 28px; text-wrap: pretty; }
+.ap-actions { display: flex; gap: 16px; margin: 20px auto 40px; }
+.ap-actions .ap-button { width: 200px; padding-inline: 6px; }
+.ap-hero-copy > * { animation: ap-rise .65s cubic-bezier(.22,1,.36,1) backwards; }
+.ap-hero-copy > :nth-child(2) { animation-delay: .08s; }
+.ap-hero-copy > :nth-child(3) { animation-delay: .16s; }
+.ap-hero-copy > :nth-child(4) { animation-delay: .24s; }
+@keyframes ap-rise { from { opacity: 0; transform: translateY(20px); } }
+.ap-stage { position: relative; width: clamp(980px,100%,1440px); left: 50%; transform: translateX(-50%); padding-top: 59px; container-type: inline-size; }
+.ap-hero .ap-stage::after { content: ""; position: absolute; bottom: 0; left: 0; width: 100vw; margin-left: calc(50% - 50vw); height: 30%; background: linear-gradient(transparent,#edeceb8c 40%,#edecebe6 72%,var(--canvas)); }
+.ap-widget {
+  position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  padding: 1cqw; border-radius: 1.25cqw; color: white; background: #a19e9cd9; font: 300 .83cqw/1.2 "Aura Text", sans-serif;
+  width: 17.7%; height: 12%; text-align: left;
+  animation: ap-drift 5s ease-in-out infinite alternate;
+}
+.ap-widget strong { color: transparent; background: radial-gradient(circle,white 53%, transparent 55%) 0 0/.37cqw .37cqw; background-clip: text; font: 400 4.1cqw/1 var(--mono); letter-spacing: -.04em; }
+.ap-widget small { font-size: .46cqw; margin: .25cqw 0 .52cqw; }
+.ap-credit { top: 9%; left: 15.76%; }
+.ap-credit svg { position: absolute; right: 6%; top: 13%; width: 1.4cqw; height: 1.4cqw; }
+.ap-credit span { position: absolute; bottom: 18%; right: 12%; }
+.ap-round { top: 5.3%; right: 19.8%; width: 8.333%; height: auto; aspect-ratio: 1; align-items: center; flex-direction: row; animation-delay: -3s; }
+.ap-round::before { content: ""; position: absolute; inset: 13%; border-radius: 50%; border: .24cqw dotted #fffe; outline: .14cqw dotted #fff8; outline-offset: -.63cqw; }
+.ap-round strong { font-size: 2.08cqw; background-size: .23cqw .23cqw; }
+.ap-visits { top: 41%; left: 73.7%; flex-direction: row; justify-content: flex-start; align-items: flex-start; gap: .4cqw; animation-delay: -1.3s; }
+.ap-visits strong { font-size: 2.3cqw; margin: -.3cqw 0 0 auto; }
+.ap-visits svg:first-child { width: 1cqw; height: 1cqw; }
+.ap-visits svg:last-child { position: absolute; width: 86%; left: 7%; bottom: 13%; background: #ffffff24; border-radius: .5cqw; }
+.ap-goal { top: 53.6%; left: 14.58%; width: 11.4%; height: auto; aspect-ratio: 1; align-items: center; animation-delay: -2s; }
+.ap-goal strong { margin-right: 1.8cqw; }
+.ap-goal svg { position: absolute; top: 25%; right: 15%; width: 1.25cqw; height: 1.25cqw; }
+.ap-goal div { display: flex; gap: 2%; width: 94%; height: 43%; margin-top: 8%; }
+.ap-goal i { flex: 1; border-radius: .6cqw; background: linear-gradient(#ffffff30 40%,white 40%); }
+.ap-goal i:nth-child(-n+2) { background: white; }
+@keyframes ap-drift { from { transform: translateY(-4%); } to { transform: translateY(4%); } }
+
+.ap-invite {
+  isolation: isolate; position: relative; overflow: hidden; min-height: 680px; margin-block: 120px;
+  border-radius: 30px; background: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/aurora.avif") center/cover, linear-gradient(#f0b4dc,#a98bd9,#5f5dbe);
+  display: flex; flex-direction: column; align-items: center; gap: 32px; padding: 48px 40px 0; color: white;
+}
+.ap-invite h2 { max-width: 500px; text-align: center; text-shadow: 0 2px 18px #6b356952; }
+.ap-invite > div:first-of-type { display: flex; gap: 12px; }
+.ap-invite button { padding: 8px 16px; min-height: 44px; display: flex; align-items: center; gap: 8px; border-radius: 8px; background: var(--ink); color: white; font-size: 14px; font-weight: 500; }
+.ap-invite button:hover { color: var(--ink); background: var(--lime); }
+.ap-invite .ap-invite-photo { position: absolute; z-index: -1; top: 43%; width: 1240px; }
+.ap-invite p { position: absolute; left: 40px; bottom: 40px; width: 270px; font-weight: 400; }
+.ap-invite figure { position: absolute; right: 40px; bottom: 40px; display: grid; justify-items: center; gap: 10px; text-transform: uppercase; font: 12px var(--mono); }
+.ap-invite img { border-radius: 7px; }
+@media (min-width:810px) and (max-width:1199px) {
+  .ap-hero h1 { font-size: 72px; }
+  .ap-stage { width: 1100px; padding-top: 0; }
+  .ap-invite p { width: 21%; left: 24px; }
+  .ap-invite figure { right: 24px; }
+  .ap-invite .ap-invite-photo { width: min(100vw,1080px); }
+}
+@media (max-width:809px) {
+  .ap-nav { top: 16px; min-height: 54px; padding: 5px 8px 5px 12px; flex-wrap: wrap; }
+  .ap-nav .ap-toggle { display: grid; width: 44px; height: 44px; place-items: center; }
+  .ap-nav nav, .aura-landing .ap-nav .ap-button { display: none; }
+  .ap-nav[data-open="true"] { background: #ffffffed; padding-bottom: 12px; }
+  .ap-nav[data-open="true"] nav { display: flex; width: 100%; flex-direction: column; gap: 0; margin: 12px 0; }
+  .aura-landing .ap-nav[data-open="true"] .ap-button { display: flex; width: 100%; min-height: 44px; }
+  .ap-nav .ap-wordmark { font-size: 16px; }
+  .ap-nav .ap-wordmark span { width: 28px; height: 28px; }
+  .ap-hero h1 { font-size: min(16.41vw,64px); max-width: 560px; }
+  .ap-hero-copy { width: calc(100% - 32px); }
+  .ap-hero-copy p { font-size: 16px; line-height: 24px; }
+  .ap-hero::before { top: 420px; left: -200px; }
+  .ap-hero::after { top: 400px; left: auto; right: -200px; }
+  .ap-actions { width: 100%; gap: 12px; }
+  .aura-landing .ap-actions .ap-button { flex: 1; min-height: 36px; padding: 8px 4px; font-size: 14px; }
+  .ap-stage { width: 817px; padding-top: 12px; }
+  .ap-widget { border-radius: 6px; }
+  .ap-credit { top: 3%; left: 29.4%; width: 11.65%; height: 8.2%; }
+  .ap-credit strong,.ap-goal strong { font-size: 2.45cqw; background-size: .24cqw .24cqw; }
+  .ap-round { top: 16%; right: 28.9%; width: 5.5%; }
+  .ap-round strong { font-size: 1.25cqw; }
+  .ap-visits { top: 78%; left: 60.3%; width: 11.65%; height: 8.2%; }
+  .ap-visits strong { font-size: 1.6cqw; }
+  .ap-visits svg:last-child { height: 43%; }
+  .ap-goal { top: 31%; left: 28%; width: 5.65%; padding: 4px; }
+  .ap-goal svg { width: .85cqw; height: .85cqw; }
+  .ap-invite { margin-block: 80px 64px; min-height: 900px; padding: 48px 12px 0; }
+  .ap-invite p,.ap-invite figure { position: static; text-align: center; }
+  .ap-invite figure { order: 1; }
+  .ap-invite p { order: 2; }
+  .ap-invite button { font-size: 13px; padding-inline: 9px; }
+  .ap-invite .ap-invite-photo { width: 1020px; top: 59%; }
+}
+@media (max-width:360px) {
+  .ap-stage { width: 720px; }
+  .ap-actions .ap-button { line-height: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ap-promotion button { display: none; }
+  .ap-promotion span b:first-child { font-size: 0; }
+  .ap-promotion span b:first-child::before { content: "Negocio · pago anual"; font-size: 10px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ap-nav, .ap-widget { backdrop-filter: none; background-color: white; }
+  .ap-widget { background-color: #57575a; }
+}
