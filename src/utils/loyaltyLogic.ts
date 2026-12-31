@@ -367,13 +367,12 @@ export function validateRewardInput(input: {
 }
 
 export function generateMemberCode(existingMembers: Member[]): string {
-  const used = new Set(existingMembers.map((m) => m.cardLastFour));
+  const used = new Set(existingMembers.map((m) => m.code.trim().toUpperCase()));
   let number = 800 + existingMembers.length * 17;
-  while (used.has(String(number).slice(-4).padStart(4, '0'))) {
+  while (used.has(`AP-${String(number).padStart(4, '0')}`)) {
     number += 13;
   }
-  const suffix = String(number).slice(-4).padStart(4, '0');
-  return `AP-${suffix}`;
+  return `AP-${String(number).padStart(4, '0')}`;
 }
 
 export function findMemberByPhone(
@@ -437,7 +436,7 @@ export function registerMemberInState(
   }
 
   const code = generateMemberCode(state.members);
-  const lastFour = code.split('-')[1] ?? '0001';
+  const lastFour = code.slice(-4);
   const referrerCode = input.referredByCode?.trim().toUpperCase() || undefined;
   const referrer = referrerCode
     ? state.members.find((m) => m.code.trim().toUpperCase() === referrerCode)
@@ -445,7 +444,7 @@ export function registerMemberInState(
   const friendBonus = referrer ? Math.max(0, state.config.referralFriendPoints ?? 5) : 0;
   const inviterBonus = referrer ? Math.max(0, state.config.referralInviterPoints ?? 10) : 0;
   const welcome = Math.max(0, Math.round(state.config.welcomePoints)) + friendBonus;
-  const id = `mem-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const id = `mem-${crypto.randomUUID()}`;
 
   const member: Member = {
     id,
@@ -473,7 +472,7 @@ export function registerMemberInState(
   const newTransactions: Transaction[] = [];
   if (welcome > 0) {
     newTransactions.push({
-      id: `tx-${Date.now()}-w`,
+      id: `tx-${crypto.randomUUID()}`,
       memberId: member.id,
       memberName: member.name,
       type: 'welcome',
@@ -485,7 +484,7 @@ export function registerMemberInState(
   }
   if (referrer && inviterBonus > 0) {
     newTransactions.push({
-      id: `tx-${Date.now()}-ref`,
+      id: `tx-${crypto.randomUUID()}`,
       memberId: referrer.id,
       memberName: referrer.name,
       type: 'adjust',
@@ -651,8 +650,9 @@ export function awardPurchasePoints(
   if (!member) {
     return { nextState: state, pointsEarned: 0, error: 'Cliente no encontrado.' };
   }
+  const amount = Math.round((amountSpent + Number.EPSILON) * 100) / 100;
   const pointsEarned = calculatePointsForPurchase(
-    amountSpent,
+    amount,
     state.config.spendPerPoint,
     state.config.doublePointsActive,
   );
@@ -665,11 +665,11 @@ export function awardPurchasePoints(
   }
 
   const transaction: Transaction = {
-    id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    id: `tx-${crypto.randomUUID()}`,
     memberId: member.id,
     memberName: member.name,
     type: 'earn',
-    amountSpent: Math.round(amountSpent),
+    amountSpent: amount,
     pointsDelta: pointsEarned,
     note: state.config.doublePointsActive ? `${note} (Puntos dobles)` : note,
     createdAt: nowIso,
@@ -685,7 +685,7 @@ export function awardPurchasePoints(
               ...item,
               points: item.points + pointsEarned,
               totalEarned: item.totalEarned + pointsEarned,
-              totalSpent: item.totalSpent + Math.round(amountSpent),
+              totalSpent: Math.round((item.totalSpent + amount) * 100) / 100,
               visits: item.visits + 1,
               checkedIn: false,
               checkedInAt: undefined,
@@ -724,7 +724,7 @@ export function adjustMemberPoints(
   }
 
   const tx: Transaction = {
-    id: `tx-${Date.now()}-adj`,
+    id: `tx-${crypto.randomUUID()}`,
     memberId: member.id,
     memberName: member.name,
     type: 'adjust',
@@ -774,7 +774,7 @@ export function reverseTransaction(
 
   const reverseDelta = -target.pointsDelta;
   const nextPoints = Math.max(0, member.points + reverseDelta);
-  const reversalId = `tx-${Date.now()}-rev`;
+  const reversalId = `tx-${crypto.randomUUID()}`;
   const reversalTx: Transaction = {
     id: reversalId,
     memberId: member.id,
@@ -795,7 +795,7 @@ export function reverseTransaction(
           ? {
               ...m,
               points: nextPoints,
-              totalSpent: Math.max(0, m.totalSpent - Math.max(0, target.amountSpent)),
+              totalSpent: Math.max(0, Math.round((m.totalSpent - Math.max(0, target.amountSpent)) * 100) / 100),
               visits: target.type === 'earn' ? Math.max(0, m.visits - 1) : m.visits,
             }
           : m,
@@ -832,7 +832,7 @@ export function createRedemptionRequest(
   }
 
   const request: RedemptionRequest = {
-    id: `red-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    id: `red-${crypto.randomUUID()}`,
     memberId: member.id,
     memberName: member.name,
     rewardId: reward.id,
@@ -882,7 +882,7 @@ export function resolveRedemptionRequest(
   }
 
   const redeemTx: Transaction = {
-    id: `tx-${Date.now()}-r`,
+    id: `tx-${crypto.randomUUID()}`,
     memberId: member.id,
     memberName: member.name,
     type: 'redeem',
@@ -926,8 +926,9 @@ export function generateCsvContent(members: Member[]): string {
     'Ultima Visita',
   ];
   const escape = (val: string | number | boolean | undefined): string => {
-    const str = String(val ?? '');
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    const raw = String(val ?? '');
+    const str = typeof val === 'string' && /^[\s\uFEFF]*[=+\-@]/u.test(raw) ? `'${raw}` : raw;
+    if (/[",\r\n]/.test(str)) {
       return `"${str.replaceAll('"', '""')}"`;
     }
     return str;
@@ -1292,7 +1293,7 @@ export function createLimitedPromotion(
   }
 
   const promo: LimitedPromotion = {
-    id: `promo-${Date.now()}`,
+    id: `promo-${crypto.randomUUID()}`,
     title,
     rewardName,
     description: input.description?.trim() || undefined,
@@ -1337,25 +1338,31 @@ export function reservePromotionQuota(
   if (getPromotionRemaining(promo) <= 0) {
     return { nextState: state, error: 'Ya se agotaron todos los cupos.' };
   }
-  const normalizedPhone = sanitizePhoneForWhatsApp(input.phone);
-  if (normalizedPhone.length < 7) {
+  const member = input.memberId ? state.members.find((item) => item.id === input.memberId) : undefined;
+  if (input.memberId && !member) {
+    return { nextState: state, error: 'Cliente no encontrado.' };
+  }
+  const phone = member?.phone ?? input.phone;
+  const normalizedPhone = normalizePhoneMatchKey(phone);
+  if (normalizedPhone.length < 7 && !member?.googleAuth) {
     return { nextState: state, error: 'Ingresa un celular válido para reservar tu cupo.' };
   }
   const alreadyReserved = state.promoReservations.some(
     (r) =>
       r.promoId === promoId &&
-      sanitizePhoneForWhatsApp(r.phone) === normalizedPhone,
+      ((member && r.memberId === member.id) ||
+        (normalizedPhone.length >= 7 && normalizePhoneMatchKey(r.phone) === normalizedPhone)),
   );
   if (alreadyReserved) {
     return { nextState: state, error: 'Ya reservaste un cupo en esta promoción.' };
   }
 
   const reservation: PromoReservation = {
-    id: `pres-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    id: `pres-${crypto.randomUUID()}`,
     promoId,
-    memberId: input.memberId,
-    memberName: input.memberName.trim() || 'Cliente invitado',
-    phone: input.phone.trim(),
+    memberId: member?.id,
+    memberName: member?.name ?? (input.memberName.trim() || 'Cliente invitado'),
+    phone: phone.trim(),
     code: `CP-${String(100 + state.promoReservations.length + 1)}`,
     status: 'reserved',
     createdAt: nowIso,
@@ -1446,13 +1453,13 @@ export function addBranchInState(
     };
   }
   const branch: Branch = {
-    id: `branch-${Date.now()}`,
+    id: `branch-${crypto.randomUUID()}`,
     name,
     address: input.address?.trim() || undefined,
     isOpen: false,
   };
   const register: RegisterStation = {
-    id: `reg-${Date.now()}`,
+    id: `reg-${crypto.randomUUID()}`,
     branchId: branch.id,
     name: 'Caja principal',
     code: `CAJA-${state.registers.length + 1}`,
@@ -1492,7 +1499,7 @@ export function addRegisterInState(
     };
   }
   const register: RegisterStation = {
-    id: `reg-${Date.now()}`,
+    id: `reg-${crypto.randomUUID()}`,
     branchId,
     name: cleanName,
     code: `CAJA-${state.registers.length + 1}`,
@@ -1627,7 +1634,7 @@ export function addStaffMemberInState(
     return { nextState: state, error: 'El PIN debe tener entre 4 y 8 números.' };
   }
   const staff: StaffMember = {
-    id: `staff-${Date.now()}`,
+    id: `staff-${crypto.randomUUID()}`,
     name,
     role: input.role,
     pin,

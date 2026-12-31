@@ -29,10 +29,14 @@ export function isActionAllowedWithoutOwner(action: RealtimeAction): boolean {
 
 export function sanitizeBusinessId(raw?: string | null): string {
   const cleaned = (raw ?? '').trim().toLowerCase();
-  if (!cleaned || !/^[a-z0-9][a-z0-9-]{0,47}$/.test(cleaned)) {
+  if (!isValidBusinessId(cleaned)) {
     return DEFAULT_BUSINESS_ID;
   }
   return cleaned;
+}
+
+export function isValidBusinessId(raw: unknown): raw is string {
+  return typeof raw === 'string' && /^[a-z0-9][a-z0-9-]{0,47}$/i.test(raw.trim());
 }
 
 export function createBusinessSlug(businessName: string): string {

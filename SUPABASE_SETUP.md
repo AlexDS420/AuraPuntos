@@ -2,9 +2,9 @@
 
 AuraPuntos ya está listo para producción con **Supabase PostgreSQL**. Cuando configuras las variables de entorno `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, el servidor usa Supabase automáticamente para guardar:
 
-- Negocios y estado en tiempo real (`aurapuntos_tenants`)
+- Negocios, plan, configuración, clientes, premios, puntos y promociones por `business_id` (`aurapuntos_tenants`)
 - Cuentas de dueños (`aurapuntos_owners`)
-- Índice rápido de clientes entre negocios (`aurapuntos_memberships_index`)
+- Índice de clientes por negocio (`aurapuntos_memberships_index`)
 - Solicitudes comerciales de la landing (`aurapuntos_landing_inquiries`)
 
 ## 1. Crear tu proyecto gratuito en Supabase
@@ -18,6 +18,7 @@ AuraPuntos ya está listo para producción con **Supabase PostgreSQL**. Cuando c
 1. En tu proyecto de Supabase, ve a **SQL Editor** → **New query**.
 2. Copia y pega todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql).
 3. Haz clic en **Run**.
+4. Aplica los archivos de [`supabase/migrations/`](./supabase/migrations/) en orden de nombre. En un proyecto existente, aplica solo las migraciones pendientes antes de desplegar el servidor.
 
 > El esquema habilita **Row Level Security (RLS)** en todas las tablas sin políticas públicas para `anon` ni `authenticated`. Solo el servidor Node/Express (con la `service_role` key) puede acceder a los datos.
 
@@ -42,7 +43,7 @@ SUPABASE_SECRET_KEY="sb_secret_..."
 
 ```bash
 npm install
-npm run build
+npm run build:prod
 npm start
 ```
 
@@ -59,3 +60,12 @@ Al iniciar, verás en consola:
 - **Portal del cliente (desde QR o enlace):** `https://tu-dominio.com/?business=<ID>&vista=cliente`
 - **Registro rápido de cliente (cartel QR):** `https://tu-dominio.com/?business=<ID>&vista=registro`
 - **Tarjeta individual de cliente:** `https://tu-dominio.com/?business=<ID>&card=<CODIGO>`
+- **Panel de superadmin:** `https://tu-dominio.com/superadmin`. En Render, configura `SUPERADMIN_EMAIL` con el correo autorizado. El superadmin crea o usa su cuenta de Supabase Auth con correo y contraseña; el servidor verifica el token de Supabase y solo permite el correo configurado.
+
+## 6. Acceso con Google
+
+El registro y acceso con Google se gestionan mediante **Supabase Auth**. En Render configura `SUPABASE_PUBLISHABLE_KEY` con la clave `sb_publishable_...` (o `SUPABASE_ANON_KEY` si el proyecto aún usa claves heredadas). La clave secreta de servidor nunca se expone al navegador.
+
+En Supabase, habilita **Authentication → Sign In / Providers → Google** con el OAuth Client ID y Client Secret de Google. En Google Cloud, añade como URI de redireccionamiento autorizado del cliente web la URL de callback que muestra Supabase: `https://uysubourrxqzbevpbvlo.supabase.co/auth/v1/callback`. En Supabase **Authentication → URL Configuration → Redirect URLs**, permite `https://puntos.ds8.agency/google-callback.html*` y la URL local usada durante desarrollo; AuraPuntos usa un identificador temporal de canal en esa URL.
+
+El acceso con Google para negocios y clientes se muestra solo si el proveedor de Supabase Auth está configurado y el servidor tiene `SUPABASE_GOOGLE_AUTH_ENABLED=true`. El valor predeterminado es `false`, así que los negocios pueden registrarse e iniciar sesión por correo y contraseña sin configurar Google. Si se habilita, AuraPuntos abre Google mediante Supabase Auth con PKCE y el servidor verifica cada access token contra Supabase Auth.

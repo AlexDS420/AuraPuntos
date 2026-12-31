@@ -89,6 +89,7 @@ export interface CardThemeSpec {
 
 export interface BusinessConfig {
   businessId?: string;
+  plan?: import('../utils/plans.ts').BusinessPlanId;
   name: string;
   shortDescription?: string;
   ownerName?: string;
@@ -128,6 +129,7 @@ export interface Member {
   birthday?: string;
   avatarUrl?: string;
   googleAuth?: boolean;
+  googleSub?: string;
   points: number;
   totalEarned: number;
   totalSpent: number;
@@ -154,6 +156,8 @@ export type TransactionType = 'earn' | 'redeem' | 'welcome' | 'adjust' | 'revers
 
 export interface Transaction {
   id: string;
+  branchId?: string;
+  registerId?: string;
   memberId: string;
   memberName: string;
   type: TransactionType;

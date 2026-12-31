@@ -24,18 +24,18 @@ import {
   computeMemberSegments,
   formatCurrency,
   formatRelativeDate,
-  generateCsvContent,
   getNextRewardProgress,
   renderWhatsAppTemplate,
   sanitizePhoneForWhatsApp,
 } from '../utils/loyaltyLogic';
-import { downloadTextFile } from '../utils/phpBackendTemplates';
+import { getPlanDetails } from '../utils/plans';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { ScrollReveal } from './ScrollReveal';
 import { ThreeUIAnimatedText } from './ThreeUIButtonContent';
 
 interface MembersViewProps {
   state: LoyaltyState;
+  onExportCsv?: () => Promise<void>;
   pushedMemberId: string | null;
   segmentFilter: MemberSegmentFilter;
   onChangeSegmentFilter: (segment: MemberSegmentFilter) => void;
@@ -56,6 +56,7 @@ const SEGMENT_BADGE_LABELS: Partial<Record<MemberSegmentFilter, string>> = {
 
 export function MembersView({
   state,
+  onExportCsv,
   pushedMemberId,
   segmentFilter,
   onChangeSegmentFilter,
@@ -67,6 +68,8 @@ export function MembersView({
   onDeleteMember,
   onCopyText,
 }: MembersViewProps) {
+  const { features, limits } = getPlanDetails(state.config.plan);
+  const atCapacity = limits.members !== null && state.members.length >= limits.members;
   const [search, setSearch] = useState('');
   const [desktopSelectedId, setDesktopSelectedId] = useState<string>(
     state.members[0]?.id ?? '',
@@ -89,7 +92,7 @@ export function MembersView({
     if (!matchesSearch) return false;
 
     if (segmentFilter === 'checked_in') return m.checkedIn;
-    if (segmentFilter === 'whatsapp') return m.whatsappOptIn;
+    if (segmentFilter === 'whatsapp') return !features.whatsApp || m.whatsappOptIn;
     if (segmentFilter === 'near_reward') {
       const progress = getNextRewardProgress(m.points, state.rewards);
       return progress.unlockedCount > 0 || progress.pointsMissing <= 10;
@@ -104,11 +107,6 @@ export function MembersView({
     state.members.find((m) => m.id === (pushedMemberId ?? desktopSelectedId)) ??
     filtered[0] ??
     state.members[0];
-
-  const handleExportCsv = () => {
-    const csv = generateCsvContent(state.members);
-    downloadTextFile('clientes-aurapuntos.csv', csv, 'text/csv;charset=utf-8');
-  };
 
   const renderDetailContent = (member: Member, showBack: boolean) => {
     const activeTemplate =
@@ -253,6 +251,7 @@ export function MembersView({
 
         {/* WhatsApp Templates */}
         <div className="surface-content space-y-3.5 rounded-[24px] p-5">
+          {features.whatsApp && <>
           <h3 className="text-[14px] font-semibold text-[#111113]">
             Aviso por WhatsApp
           </h3>
@@ -297,7 +296,7 @@ export function MembersView({
               <Copy className="h-4 w-4" aria-hidden="true" />
               Copiar
             </button>
-            {member.whatsappOptIn && (
+            {member.phone && member.whatsappOptIn && (
               <a
                 href={waHref}
                 target="_blank"
@@ -309,6 +308,7 @@ export function MembersView({
               </a>
             )}
           </div>
+          </>}
 
           <button
             type="button"
@@ -387,8 +387,8 @@ export function MembersView({
       <div className="flex flex-wrap items-end justify-between gap-3 px-0.5">
         <div>
           <p className="text-[12px] font-medium text-[#6e6e73] tabular-nums">
-            {state.members.length} registrados ·{' '}
-            {state.members.filter((m) => m.whatsappOptIn).length} con WhatsApp
+            {state.members.length}{limits.members !== null ? ` de ${limits.members}` : ''} registrados
+            {features.whatsApp && ` · ${state.members.filter((m) => m.whatsappOptIn).length} con WhatsApp`}
           </p>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-[#111113] sm:text-[32px]">
             Clientes
@@ -396,19 +396,21 @@ export function MembersView({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
+          {onExportCsv && <button
             type="button"
-            onClick={handleExportCsv}
+            onClick={() => void onExportCsv()}
+            aria-label="Exportar clientes en CSV"
             className="btn-secondary inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">CSV</span>
-          </button>
+          </button>}
 
           {/* SINGLE ThreeUI glossy primary CTA */}
           <button
             type="button"
             onClick={onOpenNewMemberSheet}
+            disabled={atCapacity}
             className="glass-tinted inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
@@ -416,6 +418,7 @@ export function MembersView({
           </button>
         </div>
       </div>
+      {atCapacity && <p className="text-sm text-zinc-700">Alcanzaste el límite de {limits.members} tarjetas. Puedes solicitar otro plan en Ajustes.</p>}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* Directory List */}
@@ -448,7 +451,7 @@ export function MembersView({
                 value={
                   segmentFilter === 'checked_in' ||
                   segmentFilter === 'near_reward' ||
-                  segmentFilter === 'whatsapp'
+                  (features.whatsApp && segmentFilter === 'whatsapp')
                     ? segmentFilter
                     : 'all'
                 }
@@ -457,7 +460,7 @@ export function MembersView({
                   { id: 'all', label: 'Todos' },
                   { id: 'checked_in', label: 'Caja' },
                   { id: 'near_reward', label: 'Cerca' },
-                  { id: 'whatsapp', label: 'WA' },
+                  ...(features.whatsApp ? [{ id: 'whatsapp' as const, label: 'WhatsApp' }] : []),
                 ]}
               />
             </div>

@@ -17,7 +17,7 @@ import { BusinessType } from '../types/loyalty';
 import { compressLogoFileToDataUrl } from '../utils/imageUpload';
 import { formatCurrency } from '../utils/loyaltyLogic';
 import { DASHBOARD_PALETTES, normalizeAccentColor } from '../utils/paletteLogic';
-import { GoogleSignInButton } from './GoogleSignInButton';
+import { GoogleSignInButton, useGoogleAuthEnabled } from './GoogleSignInButton';
 import { BUSINESS_ICONS } from './LiquidCard';
 
 const BUSINESS_TYPES = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[];
@@ -98,6 +98,7 @@ export function OwnerCustomizeFields({
   googleLoading = false,
   onClearError,
 }: OwnerCustomizeFieldsProps) {
+  const googleEnabled = useGoogleAuthEnabled();
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -570,10 +571,11 @@ export function OwnerCustomizeFields({
             </div>
           ) : (
             <>
-              {onGoogleConnect && (
+              {onGoogleConnect && googleEnabled && (
                 <div className="space-y-3">
                   <GoogleSignInButton
                     label="Registrarme con Gmail"
+                    enabled
                     onClick={onGoogleConnect}
                     loading={googleLoading}
                   />

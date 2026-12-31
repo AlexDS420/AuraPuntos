@@ -29,7 +29,7 @@ import {
 import { DEFAULT_ACCENT_COLOR } from '../utils/paletteLogic';
 import { BottomSheet } from './BottomSheet';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
-import { GoogleSignInButton } from './GoogleSignInButton';
+import { GoogleSignInButton, useGoogleAuthEnabled } from './GoogleSignInButton';
 import {
   ConnectedGoogleProfile,
   OwnerCustomizeFields,
@@ -61,6 +61,8 @@ interface CustomerAuthSheetProps {
   initialMode?: AuthMode;
   initialPhone?: string;
   businessName: string;
+  allowGoogleRegistration: boolean;
+  allowWhatsApp: boolean;
   onClose: () => void;
   onLogin: (
     phone: string,
@@ -96,6 +98,8 @@ export function CustomerAuthSheet({
   initialMode = 'login',
   initialPhone = '',
   businessName,
+  allowGoogleRegistration,
+  allowWhatsApp,
   onClose,
   onLogin,
   onRegister,
@@ -111,7 +115,7 @@ export function CustomerAuthSheet({
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const [offerRegister, setOfferRegister] = useState(false);
 
   // Owner login + 3-step register wizard fields
@@ -133,6 +137,7 @@ export function CustomerAuthSheet({
   const [googleLoading, setGoogleLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const googleEnabled = useGoogleAuthEnabled();
 
   useEffect(() => {
     if (!open) return;
@@ -471,7 +476,7 @@ export function CustomerAuthSheet({
         name: name.trim(),
         phone: phone.trim(),
         password,
-        whatsappOptIn,
+        whatsappOptIn: allowWhatsApp && whatsappOptIn,
       });
       if (!res.ok || !res.cardCode) {
         setError(res.error ?? 'No se pudo guardar tu cuenta.');
@@ -587,7 +592,9 @@ export function CustomerAuthSheet({
         <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
           {role === 'customer' ? (
             <>
+              {googleEnabled && allowGoogleRegistration && <>
               <GoogleSignInButton
+                enabled
                 label={mode === 'register' ? 'Registrarme con Gmail' : 'Ingresar con Gmail'}
                 onClick={handleCustomerGoogleAuth}
                 loading={googleLoading}
@@ -599,6 +606,7 @@ export function CustomerAuthSheet({
                 <span>o con tu celular</span>
                 <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
               </div>
+              </>}
 
               {mode === 'register' && (
                 <div>
@@ -680,7 +688,7 @@ export function CustomerAuthSheet({
                 </div>
               </div>
 
-              {mode === 'register' && (
+              {mode === 'register' && allowWhatsApp && (
                 <label className="flex min-h-[52px] cursor-pointer items-start gap-3 rounded-[16px] bg-black/[0.045] px-3.5 py-3 text-[12.5px] leading-snug text-[#1d1d1f]">
                   <input
                     type="checkbox"
@@ -697,12 +705,13 @@ export function CustomerAuthSheet({
             </>
           ) : ownerMode === 'login' ? (
             <>
-              <GoogleSignInButton
+              {googleEnabled && <GoogleSignInButton
+                enabled
                 label="Ingresar con Gmail"
                 onClick={handleOwnerGoogleLogin}
                 loading={googleLoading}
                 disabled={submitting}
-              />
+              />}
 
               <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6e6e73]">
                 <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
@@ -815,7 +824,7 @@ export function CustomerAuthSheet({
               confirmPassword={ownerConfirmPassword}
               onChangeConfirmPassword={setOwnerConfirmPassword}
               googleProfile={ownerGoogleProfile}
-              onGoogleConnect={handleOwnerGoogleConnectForWizard}
+                    onGoogleConnect={googleEnabled ? handleOwnerGoogleConnectForWizard : undefined}
               onGoogleDisconnect={() => {
                 setOwnerGoogleProfile(null);
                 setOwnerEmail('');

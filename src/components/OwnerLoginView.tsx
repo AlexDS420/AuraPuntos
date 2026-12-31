@@ -18,7 +18,7 @@ import {
 } from '../utils/ownerAuthLogic';
 import { DEFAULT_ACCENT_COLOR, buildAccentCssVariables } from '../utils/paletteLogic';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
-import { GoogleSignInButton } from './GoogleSignInButton';
+import { GoogleSignInButton, useGoogleAuthEnabled } from './GoogleSignInButton';
 import { LiquidGlassDefs } from './LiquidGlassDefs';
 import {
   ConnectedGoogleProfile,
@@ -84,6 +84,7 @@ export function OwnerLoginView({
   const [googleLoading, setGoogleLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const googleEnabled = useGoogleAuthEnabled();
 
   useEffect(() => {
     setAuthTab(initialTab);
@@ -449,8 +450,8 @@ export function OwnerLoginView({
                     ? 'Paso 1 de 3 · Elige el tipo de negocio para adaptar tus premios.'
                     : registerStep === 2
                     ? 'Paso 2 de 3 · Personaliza tu logo, paleta de color y perfil.'
-                    : 'Paso 3 de 3 · Conecta Gmail o crea tu correo y contraseña.'
-                  : 'Ingresa con Gmail o con el correo y contraseña de tu negocio.'}
+                    : googleEnabled ? 'Paso 3 de 3 · Conecta Gmail o crea el acceso con correo y contraseña.' : 'Paso 3 de 3 · Crea el acceso con correo y contraseña.'
+                  : 'Ingresa con el correo y contraseña de tu negocio.'}
               </p>
 
               <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
@@ -482,7 +483,7 @@ export function OwnerLoginView({
                     confirmPassword={confirmPassword}
                     onChangeConfirmPassword={setConfirmPassword}
                     googleProfile={googleProfile}
-                    onGoogleConnect={handleGoogleConnectForWizard}
+                    onGoogleConnect={googleEnabled ? handleGoogleConnectForWizard : undefined}
                     onGoogleDisconnect={() => {
                       setGoogleProfile(null);
                       setEmail('');
@@ -492,18 +493,14 @@ export function OwnerLoginView({
                   />
                 ) : (
                   <>
-                    <GoogleSignInButton
-                      label="Continuar con Gmail"
-                      onClick={handleGoogleLogin}
-                      loading={googleLoading}
-                      disabled={submitting}
-                    />
-
-                    <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6e6e73]">
-                      <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
-                      <span>o con correo y contraseña</span>
-                      <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
-                    </div>
+                    {googleEnabled && <>
+                      <GoogleSignInButton enabled label="Continuar con Gmail" onClick={handleGoogleLogin} loading={googleLoading} disabled={submitting} />
+                      <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6e6e73]">
+                        <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
+                        <span>o con correo y contraseña</span>
+                        <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
+                      </div>
+                    </>}
 
                     {requireEmail && (
                       <div>

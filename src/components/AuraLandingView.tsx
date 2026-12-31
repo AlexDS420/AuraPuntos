@@ -483,12 +483,11 @@ export function AuraLandingView({
               <div>
                 <p className="font-mono text-[12px] font-semibold text-[#5c5c61]">01.</p>
                 <h3 className="mt-1.5 text-[20px] font-bold tracking-[-0.02em] text-[#111113]">
-                  Tarjeta QR, historial y perfil multi-negocio
+                  Tarjeta QR e historial de puntos
                 </h3>
                 <p className="mt-2 max-w-[54ch] text-[14px] leading-relaxed text-[#5c5c61]">
-                  Tus clientes entran en segundos con su WhatsApp o cuenta Gmail, ven sus puntos,
-                  solicitan premios y revisan su historial. Si visitan varios locales con
-                  AuraPuntos, pueden cambiar entre ellos directo desde su perfil.
+                  Tus clientes ingresan con su celular y contraseña, ven sus puntos y solicitan premios.
+                  Con el plan Negocio también pueden registrarse con Google.
                 </p>
               </div>
 
@@ -496,7 +495,7 @@ export function AuraLandingView({
                 <div className="py-3 sm:pr-4">
                   <dt className="text-[11.5px] text-[#5c5c61]">Acceso del cliente</dt>
                   <dd className="mt-0.5 text-[14px] font-semibold text-[#111113]">
-                    QR, WhatsApp o Gmail
+                    QR y celular; Google desde Negocio
                   </dd>
                 </div>
                 <div className="py-3 sm:px-4">
@@ -659,8 +658,8 @@ export function AuraLandingView({
               {[
                 {
                   num: '01.',
-                  title: 'Elige tu giro, logo y color',
-                  desc: 'En 3 pasos defines el rubro de tu negocio, cargas tu logo y escoges si prefieres estilo Dark o Color propio.',
+                  title: 'Elige tu giro y tu color',
+                  desc: 'Define el rubro y el estilo de tu tarjeta. Puedes añadir tu logo con el plan Negocio.',
                 },
                 {
                   num: '02.',

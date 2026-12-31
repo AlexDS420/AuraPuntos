@@ -24,6 +24,7 @@ import { CustomerBusinessMembership, LoyaltyState } from '../types/loyalty';
 import { buildCardUrl, findMemberByCardCode, formatRelativeDate, getNextRewardProgress } from '../utils/loyaltyLogic';
 import { normalizeAccentColor } from '../utils/paletteLogic';
 import { buildUnifiedMovements } from '../utils/realtimeLogic';
+import { getPlanDetails } from '../utils/plans';
 import { CustomerAuthSheet, OwnerAuthSuccessPayload } from './CustomerAuthSheet';
 import { CustomerProfileSheet } from './CustomerProfileSheet';
 import { CustomerPromotionsSection } from './CustomerPromotionsSection';
@@ -342,6 +343,8 @@ export function CustomerWalletView({
           businessId={businessId}
           initialMode={authInitialMode}
           businessName={state.config.name}
+          allowGoogleRegistration={getPlanDetails(state.config.plan).features.customerGoogle}
+          allowWhatsApp={getPlanDetails(state.config.plan).features.whatsApp}
           onClose={() => setAuthSheetOpen(false)}
           onLogin={onLoginCustomer}
           onRegister={onRegisterCustomer}
@@ -772,6 +775,8 @@ export function CustomerWalletView({
           businessId={businessId}
           initialMode={authInitialMode}
           businessName={state.config.name}
+          allowGoogleRegistration={getPlanDetails(state.config.plan).features.customerGoogle}
+          allowWhatsApp={getPlanDetails(state.config.plan).features.whatsApp}
           onClose={() => setAuthSheetOpen(false)}
           onLogin={onLoginCustomer}
           onRegister={onRegisterCustomer}
@@ -961,7 +966,7 @@ export function CustomerWalletView({
           </div>
         </header>
 
-        {member.googleAuth && !member.phone && onUpdateOwnProfile && (
+        {getPlanDetails(state.config.plan).features.whatsApp && member.googleAuth && !member.phone && onUpdateOwnProfile && (
           <div className="surface-content flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-5 py-3.5 text-[13px] text-[#1d1d1f]">
             <span>Agrega tu WhatsApp para recibir avisos cuando ganes puntos o premios.</span>
             <button
@@ -1340,6 +1345,7 @@ export function CustomerWalletView({
           member={member}
           businessId={businessId}
           businessName={state.config.name}
+          allowWhatsApp={getPlanDetails(state.config.plan).features.whatsApp}
           businessType={businessLabel}
           businessIcon={businessPreset.icon}
           businessLogoUrl={state.config.logoUrl}

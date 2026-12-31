@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { LoyaltyState } from '../types/loyalty';
 import { buildRegisterStationUrl } from '../utils/loyaltyLogic';
+import { getPlanDetails } from '../utils/plans';
 import { QrCodeSvg } from './QrCodeSvg';
 import { ScrollReveal } from './ScrollReveal';
 import { ThreeUIAnimatedText } from './ThreeUIButtonContent';
@@ -22,6 +23,7 @@ import { ThreeUIAnimatedText } from './ThreeUIButtonContent';
 interface RegistersTeamViewProps {
   state: LoyaltyState;
   unlockedRegisterId: string | null;
+  onOpenPlans: () => void;
   onOpenNewBranchSheet: () => void;
   onToggleBranchOpen: (branchId: string, isOpen: boolean) => void;
   onOpenNewRegisterSheet: (branchId: string) => void;
@@ -37,6 +39,7 @@ interface RegistersTeamViewProps {
 export function RegistersTeamView({
   state,
   unlockedRegisterId,
+  onOpenPlans,
   onOpenNewBranchSheet,
   onToggleBranchOpen,
   onOpenNewRegisterSheet,
@@ -48,6 +51,10 @@ export function RegistersTeamView({
   onOpenEditStaffPinSheet,
   onRemoveStaff,
 }: RegistersTeamViewProps) {
+  const { features, limits } = getPlanDetails(state.config.plan);
+  const hasBranchSpace = limits.branches === null || state.branches.length < limits.branches;
+  const hasRegisterSpace = limits.registers === null || state.registers.length < limits.registers;
+  const addRegister = (branchId: string) => hasRegisterSpace ? onOpenNewRegisterSheet(branchId) : onOpenPlans();
   const sendRegisterLink = (registerCode: string, registerName: string, branchName: string) => {
     const url = buildRegisterStationUrl(
       state.config.qrBaseUrl,
@@ -90,11 +97,11 @@ export function RegistersTeamView({
           </div>
           <button
             type="button"
-            onClick={onOpenNewBranchSheet}
+            onClick={hasBranchSpace ? onOpenNewBranchSheet : onOpenPlans}
             className="btn-secondary inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] font-semibold text-[#111113]"
           >
             <Building2 className="h-4 w-4" aria-hidden="true" />
-            Agregar sucursal
+            {hasBranchSpace ? 'Agregar sucursal' : 'Ver plan Multi-sucursal'}
           </button>
         </div>
 
@@ -175,7 +182,7 @@ export function RegistersTeamView({
 
                       <button
                         type="button"
-                        onClick={() => onOpenNewRegisterSheet(branch.id)}
+                        onClick={() => addRegister(branch.id)}
                         className="btn-secondary inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold text-[#111113]"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -192,7 +199,7 @@ export function RegistersTeamView({
                       </p>
                       <button
                         type="button"
-                        onClick={() => onOpenNewRegisterSheet(branch.id)}
+                        onClick={() => addRegister(branch.id)}
                         className="btn-secondary mt-3 inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-[#111113]"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
@@ -330,7 +337,7 @@ export function RegistersTeamView({
                                   {hasPassword ? 'Cambiar contraseña' : 'Crear contraseña'}
                                 </button>
 
-                                <button
+                                {features.whatsApp && <button
                                   type="button"
                                   onClick={() =>
                                     sendRegisterLink(reg.code, reg.name, branch.name)
@@ -339,7 +346,7 @@ export function RegistersTeamView({
                                 >
                                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
                                   Enviar enlace
-                                </button>
+                                </button>}
                               </div>
                             </div>
                           </div>
@@ -369,11 +376,11 @@ export function RegistersTeamView({
 
             <button
               type="button"
-              onClick={onOpenNewStaffSheet}
+              onClick={features.team ? onOpenNewStaffSheet : onOpenPlans}
               className="btn-secondary inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] font-semibold text-[#111113]"
             >
               <UserPlus className="h-4 w-4" aria-hidden="true" />
-              Agregar a alguien
+              {features.team ? 'Agregar a alguien' : 'Ver plan Multi-sucursal'}
             </button>
           </div>
 
@@ -417,7 +424,7 @@ export function RegistersTeamView({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => onOpenEditStaffPinSheet(person.id)}
+                      onClick={() => features.team ? onOpenEditStaffPinSheet(person.id) : onOpenPlans()}
                       className="btn-secondary inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold text-[#111113]"
                     >
                       <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />

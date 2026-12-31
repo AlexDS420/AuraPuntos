@@ -36,23 +36,30 @@ import { QrCodeSvg } from './QrCodeSvg';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { ScrollReveal } from './ScrollReveal';
 import { ThreeUIAnimatedText } from './ThreeUIButtonContent';
+import { getPlanDetails } from '../utils/plans';
+import { PlanSettings } from './PlanSettings';
 
 interface SettingsViewProps {
   state: LoyaltyState;
+  ownerToken: string;
+  initialTab?: SettingsTab;
   onUpdateConfig: (partial: Partial<BusinessConfig>) => Promise<{ ok: boolean; error?: string }>;
   onApplySuggestedRewards: (businessType: BusinessType) => void;
   onCopyText: (text: string, label: string) => void;
 }
 
-type SettingsTab = 'brand' | 'qr';
+type SettingsTab = 'brand' | 'qr' | 'plan';
 
 export function SettingsView({
   state,
+  ownerToken,
+  initialTab = 'brand',
   onUpdateConfig,
   onApplySuggestedRewards,
   onCopyText,
 }: SettingsViewProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('brand');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const canUseLogo = getPlanDetails(state.config.plan).features.customLogo;
   const [logoError, setLogoError] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [savingBrand, setSavingBrand] = useState(false);
@@ -149,14 +156,14 @@ export function SettingsView({
       <div className="no-print flex flex-col gap-3 px-0.5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[12px] font-medium text-[#6e6e73]">
-            Reglas del programa y cartel QR
+            Reglas del programa, cartel QR y plan
           </p>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-[#111113] sm:text-[32px]">
             Ajustes
           </h1>
         </div>
 
-        <div className="sm:w-[240px]">
+        <div className="sm:w-[290px]">
           <GlassSegmentedControl
             ariaLabel="Secciones de ajustes"
             fullWidth
@@ -165,10 +172,13 @@ export function SettingsView({
             options={[
               { id: 'brand', label: 'Reglas' },
               { id: 'qr', label: 'Cartel QR' },
+              { id: 'plan', label: 'Plan' },
             ]}
           />
         </div>
       </div>
+
+      {activeTab === 'plan' && <PlanSettings state={state} token={ownerToken} />}
 
       {/* TAB 1: BRAND & RULES */}
       {activeTab === 'brand' && (
@@ -202,12 +212,12 @@ export function SettingsView({
                           Logo del negocio
                         </p>
                         <p className="text-[11px] text-[#6e6e73]">
-                          Visible en tu panel, cartel QR y tarjeta de clientes.
+                          {canUseLogo ? 'Visible en tu panel, cartel QR y tarjeta de clientes.' : 'Disponible en Negocio y Multi-sucursal.'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    {canUseLogo ? <div className="flex items-center gap-2">
                       <input
                         ref={logoInputRef}
                         type="file"
@@ -239,7 +249,7 @@ export function SettingsView({
                           Quitar
                         </button>
                       )}
-                    </div>
+                    </div> : <button type="button" className="btn-secondary min-h-11 rounded-xl px-3 text-sm font-semibold" onClick={() => setActiveTab('plan')}>Ver planes</button>}
                   </div>
                   {logoError && (
                     <p role="alert" className="mt-1.5 text-[12px] font-medium text-red-700">

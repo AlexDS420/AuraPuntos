@@ -48,6 +48,8 @@ import { RewardsView } from './components/RewardsView';
 import { PromotionsView } from './components/PromotionsView';
 import { RegistersTeamView } from './components/RegistersTeamView';
 import { SettingsView } from './components/SettingsView';
+import { exportCustomersCsv } from './components/PlanSettings';
+import { getPlanDetails } from './utils/plans';
 import { CustomerWalletView } from './components/CustomerWalletView';
 import { OwnerLoginView } from './components/OwnerLoginView';
 import { AuraLandingView } from './components/AuraLandingView';
@@ -85,6 +87,8 @@ export default function App() {
   const router = useAppRouter();
   const [snapshot, setState] = useState<LoyaltyState>(EMPTY_STATE);
   const state = snapshot.config.businessId === router.businessId ? snapshot : EMPTY_STATE;
+  const plan = getPlanDetails(state.config.plan);
+  const [showPlanSettings, setShowPlanSettings] = useState(false);
   const [memberSegmentFilter, setMemberSegmentFilter] =
     useState<MemberSegmentFilter>('all');
   const [unlockedRegisterId, setUnlockedRegisterId] = useState<string | null>(null);
@@ -312,10 +316,11 @@ export default function App() {
 
   const handleIncomingNotifications = useCallback(
     (incoming: AppNotification[]) => {
+      if (!plan.features.liveAlerts) return;
       if (viewContextRef.current.role === 'staff' && !ownerAuthToken) return;
       enqueuePopupsForCurrentView(incoming);
     },
-    [enqueuePopupsForCurrentView, ownerAuthToken],
+    [enqueuePopupsForCurrentView, ownerAuthToken, plan.features.liveAlerts],
   );
 
   const handleOwnerUnauthorized = useCallback(() => {
@@ -647,14 +652,14 @@ export default function App() {
 
   const handleAwardPoints = useCallback(
     async (memberId: string, amount: number, note?: string) => {
-      const res = await commitAction({ type: 'awardPoints', memberId, amount, note });
+      const res = await commitAction({ type: 'awardPoints', memberId, amount, note, registerId: unlockedRegisterId ?? undefined });
       if (!res.ok) return { ok: false, error: res.error };
       const pointsEarned = Number(res.payload?.pointsEarned ?? 0);
       const memberName = String(res.payload?.memberName ?? 'el cliente');
       showToast('success', `+${pointsEarned} pts sumados a ${memberName}.`);
       return { ok: true };
     },
-    [commitAction, showToast],
+    [commitAction, showToast, unlockedRegisterId],
   );
 
   const handleReverseTransaction = useCallback(
@@ -1134,7 +1139,7 @@ export default function App() {
           onReservePromotion={handleReservePromotion}
           onCopyText={handleCopyText}
           unreadNotificationsCount={customerUnreadCount}
-          onOpenNotifications={() => setNotificationsSheetOpen(true)}
+          onOpenNotifications={plan.features.liveAlerts ? () => setNotificationsSheetOpen(true) : undefined}
           memberships={customerMemberships}
           membershipsLoading={customerMembershipsLoading}
           onSwitchBusiness={handleSwitchCustomerBusiness}
@@ -1166,7 +1171,7 @@ export default function App() {
         />
 
         <RealtimePopupStack
-          popups={popups}
+          popups={plan.features.liveAlerts ? popups : []}
           onDismiss={dismissPopup}
           onAction={() => handleCustomerPopupAction()}
           actionLabelFor={() => 'Ver movimientos'}
@@ -1207,6 +1212,14 @@ export default function App() {
   const topMemberRoute = memberStack[memberStack.length - 1];
   const pushedMemberId =
     topMemberRoute?.type === 'memberDetail' ? topMemberRoute.memberId : null;
+  const openPlans = () => {
+    setShowPlanSettings(true);
+    router.selectTab('settings');
+  };
+  const exportCsv = plan.features.csv ? async () => {
+    try { await exportCustomersCsv(ownerAuthToken); }
+    catch (reason) { showToast('error', reason instanceof Error ? reason.message : 'No se pudo exportar la lista de clientes.'); }
+  } : undefined;
 
   return (
     <div
@@ -1285,7 +1298,7 @@ export default function App() {
 
           {/* Right header controls: notifications bell + guest preview button */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button
+            {plan.features.liveAlerts && <button
               type="button"
               onClick={() => setNotificationsSheetOpen(true)}
               aria-label={`Notificaciones${ownerUnreadCount > 0 ? `, ${ownerUnreadCount} sin leer` : ''}`}
@@ -1297,7 +1310,7 @@ export default function App() {
                   {ownerUnreadCount > 9 ? '9+' : ownerUnreadCount}
                 </span>
               )}
-            </button>
+            </button>}
 
             <button
               type="button"
@@ -1318,6 +1331,7 @@ export default function App() {
           {router.activeTab === 'inicio' && (
             <InicioView
               state={state}
+              onExportCsv={exportCsv}
               onSelectTransaction={(txId) =>
                 router.openSheet({ type: 'transactionDetail', txId })
               }
@@ -1349,6 +1363,7 @@ export default function App() {
           {router.activeTab === 'members' && (
             <MembersView
               state={state}
+              onExportCsv={exportCsv}
               pushedMemberId={pushedMemberId}
               segmentFilter={memberSegmentFilter}
               onChangeSegmentFilter={setMemberSegmentFilter}
@@ -1381,7 +1396,7 @@ export default function App() {
           )}
 
           {router.activeTab === 'promotions' && (
-            <PromotionsView
+            plan.features.promotions ? <PromotionsView
               state={state}
               onOpenNewPromoSheet={() => router.openSheet({ type: 'newPromo' })}
               onTogglePromoActive={handleTogglePromoActive}
@@ -1390,12 +1405,17 @@ export default function App() {
               onCopyText={handleCopyText}
               onNavigateMembersSegment={handleNavigateMembersSegment}
               onNavigateRewards={() => router.selectTab('rewards')}
-            />
+            /> : <section className="surface-content space-y-3 rounded-[24px] p-5 sm:p-6">
+              <h1 className="text-2xl font-bold tracking-tight">Promociones con cupo y reserva QR</h1>
+              <p className="text-sm text-zinc-700">Crea ofertas con cupos y permite que tus clientes reserven desde su tarjeta. Disponible en Negocio y Multi-sucursal.</p>
+              <button type="button" onClick={openPlans} className="btn-secondary min-h-11 rounded-xl px-4 text-sm font-semibold">Ver planes</button>
+            </section>
           )}
 
           {router.activeTab === 'registers' && (
             <RegistersTeamView
               state={state}
+              onOpenPlans={openPlans}
               unlockedRegisterId={unlockedRegisterId}
               onOpenNewBranchSheet={() => router.openSheet({ type: 'newBranch' })}
               onToggleBranchOpen={handleToggleBranchOpen}
@@ -1421,6 +1441,8 @@ export default function App() {
           {router.activeTab === 'settings' && (
             <SettingsView
               state={state}
+              ownerToken={ownerAuthToken}
+              initialTab={showPlanSettings ? 'plan' : 'brand'}
               onUpdateConfig={handleUpdateConfig}
               onApplySuggestedRewards={handleApplySuggestedRewards}
               onCopyText={handleCopyText}
@@ -1493,7 +1515,7 @@ export default function App() {
       />
 
       <RealtimePopupStack
-        popups={popups}
+        popups={plan.features.liveAlerts ? popups : []}
         onDismiss={dismissPopup}
         onAction={handleOwnerPopupAction}
         actionLabelFor={(n) =>

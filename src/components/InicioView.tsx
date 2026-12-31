@@ -10,16 +10,15 @@ import {
   computeMemberSegments,
   formatCurrency,
   formatDateTime,
-  generateCsvContent,
 } from '../utils/loyaltyLogic';
 import { buildUnifiedMovements } from '../utils/realtimeLogic';
-import { downloadTextFile } from '../utils/phpBackendTemplates';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { ScrollReveal } from './ScrollReveal';
 import { ThreeUIAnimatedText } from './ThreeUIButtonContent';
 
 interface InicioViewProps {
   state: LoyaltyState;
+  onExportCsv?: () => Promise<void>;
   onSelectTransaction: (txId: string) => void;
   onNavigateMembersSegment: (segment: MemberSegmentFilter) => void;
 }
@@ -44,6 +43,7 @@ function formatLastWeekdayName(date: Date): string {
 
 export function InicioView({
   state,
+  onExportCsv,
   onSelectTransaction,
   onNavigateMembersSegment,
 }: InicioViewProps) {
@@ -70,11 +70,6 @@ export function InicioView({
     () => buildUnifiedMovements(state, { filter, search }),
     [state, filter, search],
   );
-
-  const handleExportCsv = () => {
-    const csv = generateCsvContent(state.members);
-    downloadTextFile('reporte-clientes-aurapuntos.csv', csv, 'text/csv;charset=utf-8');
-  };
 
   const ownerName = state.config.ownerName?.trim() || 'Dueño';
   const ownerRole = state.config.ownerRole?.trim();
@@ -111,14 +106,14 @@ export function InicioView({
           </div>
         </div>
 
-        <button
+        {onExportCsv && <button
           type="button"
-          onClick={handleExportCsv}
+          onClick={() => void onExportCsv()}
           className="glass-tinted inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           <ThreeUIAnimatedText text="Exportar CSV" />
-        </button>
+        </button>}
       </div>
 
       {/* Cómo va el día — 3-metric hairline card matching Image 3 in AuraPuntos style */}

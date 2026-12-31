@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="referrer" content="no-referrer" /><title>Conectando con AuraPuntos</title></head>
+  <body>
+    <main>Verificando el acceso con Google… Puedes cerrar esta ventana si ya regresaste a AuraPuntos.</main>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const channel = params.get('channel');
+      const result = {
+        code: params.get('code') || undefined,
+        flowId: params.get('sb_flow_id') || undefined,
+        error: params.get('error_description') || params.get('error') || undefined,
+      };
+      history.replaceState(null, '', location.pathname);
+      if (channel && (result.code || result.error)) {
+        const authChannel = new BroadcastChannel(channel);
+        authChannel.postMessage(result);
+        authChannel.close();
+      }
+    </script>
+  </body>
+</html>

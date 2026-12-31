@@ -73,7 +73,7 @@ export type RealtimeAction =
     }
   | { type: 'adjustPoints'; memberId: string; delta: number; reason: string }
   | { type: 'deleteMember'; memberId: string }
-  | { type: 'awardPoints'; memberId: string; amount: number; note?: string }
+  | { type: 'awardPoints'; memberId: string; amount: number; note?: string; registerId?: string }
   | { type: 'reverseTransaction'; transactionId: string }
   | { type: 'requestReward'; memberId: string; rewardId: string }
   | { type: 'resolveRedemption'; requestId: string; decision: 'approved' | 'rejected' }

@@ -1,10 +1,30 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+
+export function useGoogleAuthEnabled() {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/auth/config', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) return false;
+        const config = await response.json() as { googleEnabled?: unknown };
+        return config.googleEnabled === true;
+      })
+      .catch(() => false)
+      .then((isEnabled) => { if (active) setEnabled(isEnabled); });
+    return () => { active = false; };
+  }, []);
+
+  return enabled;
+}
 
 interface GoogleSignInButtonProps {
   label: string;
   onClick: () => void;
   loading?: boolean;
   disabled?: boolean;
+  enabled?: boolean;
   className?: string;
 }
 
@@ -13,8 +33,11 @@ export function GoogleSignInButton({
   onClick,
   loading = false,
   disabled = false,
+  enabled = false,
   className = '',
 }: GoogleSignInButtonProps) {
+  if (!enabled) return null;
+
   return (
     <button
       type="button"

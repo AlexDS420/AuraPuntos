@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { getBusinessTypePreset } from '../data/seed';
 import { LoyaltyState, Reward, TransactionType, ViewId } from '../types/loyalty';
+import { getPlanDetails } from '../utils/plans';
 import { compressImageFileToDataUrl } from '../utils/imageUpload';
 import {
   calculatePointsForPurchase,
@@ -138,7 +139,8 @@ export function AppSheets({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [birthday, setBirthday] = useState('');
-  const [optIn, setOptIn] = useState(true);
+  const canUseWhatsApp = getPlanDetails(state.config.plan).features.whatsApp;
+  const [optIn, setOptIn] = useState(false);
   const [pointsCost, setPointsCost] = useState('40');
   const [levelLabel, setLevelLabel] = useState('Nivel medio');
   const [description, setDescription] = useState('');
@@ -188,14 +190,14 @@ export function AppSheets({
       setCustomerPassword('');
       setEmail('');
       setBirthday('');
-      setOptIn(true);
+      setOptIn(false);
     } else if (sheet.type === 'editMember') {
       const m = latestState.members.find((item) => item.id === sheet.memberId);
       setName(m?.name ?? '');
       setPhone(m?.phone ?? '');
       setEmail(m?.email ?? '');
       setBirthday(m?.birthday ?? '');
-      setOptIn(m?.whatsappOptIn ?? true);
+      setOptIn(m?.whatsappOptIn ?? false);
     } else if (sheet.type === 'adjustPoints') {
       setDelta('5');
       setReason('');
@@ -277,7 +279,7 @@ export function AppSheets({
               password: customerPassword || undefined,
               email,
               birthday,
-              whatsappOptIn: optIn,
+              whatsappOptIn: canUseWhatsApp && optIn,
             });
             setSubmittingSheet(false);
             if (!res.ok) {
@@ -382,7 +384,7 @@ export function AppSheets({
             </div>
           </div>
 
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-[14px] bg-black/[0.04] px-3.5 text-sm text-[#111113]">
+          {(canUseWhatsApp || optIn) && <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-[14px] bg-black/[0.04] px-3.5 text-sm text-[#111113]">
             <input
               type="checkbox"
               checked={optIn}
@@ -393,7 +395,7 @@ export function AppSheets({
               className="h-4 w-4 rounded accent-[#111113]"
             />
             Autoriza avisos de premios por WhatsApp
-          </label>
+          </label>}
 
           {error && (
             <p role="alert" className="text-sm font-medium text-red-700">
@@ -434,7 +436,7 @@ export function AppSheets({
               phone,
               email,
               birthday,
-              whatsappOptIn: optIn,
+              whatsappOptIn: canUseWhatsApp ? optIn : member.whatsappOptIn && optIn,
             });
             setSubmittingSheet(false);
             if (!res.ok) {
@@ -512,7 +514,7 @@ export function AppSheets({
             </div>
           </div>
 
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-[14px] bg-black/[0.04] px-3.5 text-sm text-[#111113]">
+          {(canUseWhatsApp || optIn) && <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-[14px] bg-black/[0.04] px-3.5 text-sm text-[#111113]">
             <input
               type="checkbox"
               checked={optIn}
@@ -523,7 +525,7 @@ export function AppSheets({
               className="h-4 w-4 rounded accent-[#111113]"
             />
             Autoriza avisos por WhatsApp
-          </label>
+          </label>}
 
           {error && (
             <p role="alert" className="text-sm font-medium text-red-700">

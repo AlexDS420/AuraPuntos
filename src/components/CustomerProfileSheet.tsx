@@ -25,6 +25,7 @@ interface CustomerProfileSheetProps {
   member: Member;
   businessId: string;
   businessName: string;
+  allowWhatsApp: boolean;
   businessType: string;
   businessIcon: BusinessIconKey;
   businessLogoUrl?: string;
@@ -53,6 +54,7 @@ export function CustomerProfileSheet({
   member,
   businessId,
   businessName,
+  allowWhatsApp,
   businessType,
   businessIcon,
   businessLogoUrl,
@@ -461,7 +463,7 @@ export function CustomerProfileSheet({
             </p>
           </div>
 
-          <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-[14px] bg-black/[0.04] px-3.5 py-2.5 text-[12.5px] leading-snug text-[#1d1d1f]">
+          {(allowWhatsApp || member.whatsappOptIn) && <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-[14px] bg-black/[0.04] px-3.5 py-2.5 text-[12.5px] leading-snug text-[#1d1d1f]">
             <input
               type="checkbox"
               checked={whatsappOptIn}
@@ -472,7 +474,7 @@ export function CustomerProfileSheet({
               Recibir avisos por WhatsApp de <strong>{businessName}</strong> sobre mis puntos y
               premios disponibles.
             </span>
-          </label>
+          </label>}
 
           {error && (
             <p

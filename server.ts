@@ -10,12 +10,18 @@ import {
   fetchAllTenantsFromSupabase,
   fetchSavedTenantEventFromSupabase,
   fetchTenantFromSupabase,
+  getSupabaseAdmin,
+  getPendingPlanUpgradeInSupabase,
   insertLandingInquiryInSupabase,
   isSupabaseConfigured,
+  requestPlanUpgradeInSupabase,
   saveTenantInSupabase,
   type SupabaseOwnerRow,
+  type SupabaseTenantRow,
 } from './server/supabaseStore.ts';
-import { customerActionAllowed, projectTenantNotifications, projectTenantState } from './server/customerAccess.ts';
+import { customerActionAllowed } from './server/customerAccess.ts';
+import { checkPlanAction, checkPlanResult, projectPlanNotifications, projectPlanState, summarizeBranchSales } from './server/planPolicy.ts';
+import { registerSuperadminRoutes } from './server/admin.ts';
 import { BUSINESS_TYPE_PRESETS, INITIAL_STATE } from './src/data/seed.ts';
 import type {
   AppNotification,
@@ -27,6 +33,7 @@ import {
   createIndependentBusinessState,
   findMemberByPhone,
   findCustomerMembershipsAcrossTenants,
+  generateCsvContent,
   switchBusinessTypeInState,
 } from './src/utils/loyaltyLogic.ts';
 import {
@@ -36,6 +43,7 @@ import {
 import {
   DEFAULT_BUSINESS_ID,
   createBusinessSlug,
+  isValidBusinessId,
   normalizeOwnerEmail,
   sanitizeBusinessId,
   validateLogoDataUrl,
@@ -45,6 +53,7 @@ import {
 } from './src/utils/ownerAuthLogic.ts';
 import { isValidHexColor, normalizeAccentColor } from './src/utils/paletteLogic.ts';
 import { verifyPassword } from './src/utils/auth.ts';
+import { getPlanDetails, isBusinessPlanId, planIncludes, type BusinessPlanId } from './src/utils/plans.ts';
 import {
   LANDING_PLANS,
   type LandingPlanId,
@@ -249,23 +258,6 @@ function extractBearerToken(req: express.Request): string | null {
   return match ? match[1].trim() : null;
 }
 
-function loadExpectedGoogleClientId(): string | null {
-  const fromEnv = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim();
-  if (fromEnv) return fromEnv;
-  try {
-    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    if (!fs.existsSync(configPath)) return null;
-    const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
-      oAuthClientId?: unknown;
-    };
-    return typeof raw.oAuthClientId === 'string' && raw.oAuthClientId.trim()
-      ? raw.oAuthClientId.trim()
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 interface VerifiedGoogleUser {
   sub: string;
   email: string;
@@ -279,8 +271,8 @@ async function verifyGoogleAccessToken(
   if (!accessToken || accessToken.length < 20) {
     return { ok: false, status: 401, error: 'Token de Google no válido.' };
   }
-  const expectedClientId = loadExpectedGoogleClientId();
-  if (!expectedClientId) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
     return {
       ok: false,
       status: 503,
@@ -288,54 +280,30 @@ async function verifyGoogleAccessToken(
     };
   }
   try {
-    const tokenInfoRes = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
-    );
-    if (!tokenInfoRes.ok) {
-      return { ok: false, status: 401, error: 'La autorización de Gmail venció o no es válida.' };
-    }
-    const tokenInfo = (await tokenInfoRes.json()) as {
-      aud?: string;
-      azp?: string;
-      expires_in?: string | number;
-      error?: string;
-    };
-    const audienceMatches =
-      tokenInfo.aud === expectedClientId || tokenInfo.azp === expectedClientId;
-    if (!audienceMatches) {
-      return { ok: false, status: 401, error: 'La sesión de Google no pertenece a esta aplicación.' };
-    }
-
-    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    if (!userRes.ok) {
+    const { data, error } = await supabase.auth.getUser(accessToken);
+    if (error || !data.user) {
       return { ok: false, status: 401, error: 'No se pudo obtener tu perfil de Gmail.' };
     }
-    const profile = (await userRes.json()) as {
-      sub?: string;
-      email?: string;
-      email_verified?: boolean | string;
-      name?: string;
-      picture?: string;
-    };
-    const emailVerified =
-      profile.email_verified === true || profile.email_verified === 'true';
+    const profile = data.user;
+    const identity = profile.identities?.find((entry) => entry.provider === 'google');
+    const identityData = identity?.identity_data as Record<string, unknown> | undefined;
     const email = typeof profile.email === 'string' ? normalizeOwnerEmail(profile.email) : '';
-    if (!profile.sub || !email || !emailVerified) {
+    const providerEmail = typeof identityData?.email === 'string' ? normalizeOwnerEmail(identityData.email) : '';
+    const emailVerified = identityData?.email_verified === true || identityData?.email_verified === 'true';
+    const sub = typeof identityData?.sub === 'string' ? identityData.sub : '';
+    if (profile.app_metadata.provider !== 'google' || !identity || !sub || !email || email !== providerEmail || !emailVerified || !profile.email_confirmed_at) {
       return { ok: false, status: 401, error: 'Tu cuenta de Gmail debe tener el correo verificado.' };
     }
-    const picture =
-      typeof profile.picture === 'string' && profile.picture.startsWith('https://')
-        ? profile.picture
-        : undefined;
+    const picture = typeof profile.user_metadata.avatar_url === 'string' && profile.user_metadata.avatar_url.startsWith('https://')
+      ? profile.user_metadata.avatar_url : undefined;
     return {
       ok: true,
       user: {
-        sub: profile.sub,
+        sub,
         email,
         name:
-          (typeof profile.name === 'string' && profile.name.trim()) ||
+          (typeof profile.user_metadata.full_name === 'string' && profile.user_metadata.full_name.trim()) ||
+          (typeof profile.user_metadata.name === 'string' && profile.user_metadata.name.trim()) ||
           email.split('@')[0] ||
           'Usuario',
         photoURL: picture,
@@ -343,6 +311,36 @@ async function verifyGoogleAccessToken(
     };
   } catch {
     return { ok: false, status: 502, error: 'No se pudo validar tu cuenta con Google.' };
+  }
+}
+
+async function verifyAdminAccessToken(
+  accessToken: string,
+): Promise<{ ok: true; user: { sub: string; email: string; name: string } } | { ok: false; error: string; status: number }> {
+  if (!accessToken || accessToken.length > 4096) {
+    return { ok: false, status: 401, error: 'Sesión de Supabase Auth no válida.' };
+  }
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return { ok: false, status: 503, error: 'Supabase Auth no está configurado en el servidor.' };
+  try {
+    const { data, error } = await supabase.auth.getUser(accessToken);
+    const user = data.user;
+    if (error || !user?.id || !user.email || !user.email_confirmed_at) {
+      return { ok: false, status: 401, error: 'Confirma tu correo y vuelve a iniciar sesión.' };
+    }
+    const email = normalizeOwnerEmail(user.email);
+    return {
+      ok: true,
+      user: {
+        sub: user.id,
+        email,
+        name: typeof user.user_metadata.full_name === 'string' && user.user_metadata.full_name.trim()
+          ? user.user_metadata.full_name.trim()
+          : email.split('@')[0] || 'Superadmin',
+      },
+    };
+  } catch {
+    return { ok: false, status: 502, error: 'No se pudo validar la sesión con Supabase Auth.' };
   }
 }
 
@@ -385,6 +383,7 @@ const VALID_BUSINESS_TYPES = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[
 function hydrateTenantState(
   businessId: string,
   raw: Partial<LoyaltyState> | null | undefined,
+  plan: BusinessPlanId = 'inicial',
 ): LoyaltyState {
   const safeId = sanitizeBusinessId(businessId);
   const baseTemplate =
@@ -408,6 +407,7 @@ function hydrateTenantState(
       config: {
         ...baseTemplate.config,
         businessId: safeId,
+        plan,
         accentColor: normalizeAccentColor(baseTemplate.config.accentColor),
       },
       notifications: [],
@@ -421,6 +421,7 @@ function hydrateTenantState(
       ...baseTemplate.config,
       ...raw.config,
       businessId: safeId,
+      plan,
       accentColor: normalizeAccentColor(raw.config.accentColor ?? baseTemplate.config.accentColor),
     },
     rewards: Array.isArray(raw.rewards) ? raw.rewards : baseTemplate.rewards,
@@ -453,7 +454,7 @@ function isValidAction(value: unknown): value is RealtimeAction {
 function sanitizeConfigPartial(partial: Partial<BusinessConfig>): Partial<BusinessConfig> {
   const cleaned: Partial<BusinessConfig> = {};
   for (const [key, value] of Object.entries(partial)) {
-    if (key === 'type' || key === 'customBusinessType' || key === 'businessId') {
+    if (key === 'type' || key === 'customBusinessType' || key === 'businessId' || key === 'plan') {
       continue;
     }
     if (key === 'logoUrl') {
@@ -524,20 +525,23 @@ async function startServer() {
   const persistedTenants = new Set<string>();
   let ownersRegistry: StoredOwnerAccount[] = [];
 
+  const cacheSupabaseTenant = (row: SupabaseTenantRow): PersistedEnvelope => {
+    const businessId = sanitizeBusinessId(row.business_id);
+    const cached = tenantStores.get(businessId);
+    if (persistedTenants.has(businessId) && cached && cached.version > row.version) return cached;
+    const envelope = { version: row.version, state: hydrateTenantState(businessId, row.state, row.plan) };
+    persistedTenants.add(businessId);
+    tenantStores.set(businessId, envelope);
+    return envelope;
+  };
+
   if (useSupabase) {
     try {
       const [remoteTenants, remoteOwners] = await Promise.all([
         fetchAllTenantsFromSupabase(),
         fetchAllOwnersFromSupabase(),
       ]);
-      for (const row of remoteTenants) {
-        const safeId = sanitizeBusinessId(row.business_id);
-        persistedTenants.add(safeId);
-        tenantStores.set(safeId, {
-          version: Math.max(1, Math.floor(row.version || 1)),
-          state: hydrateTenantState(safeId, row.state),
-        });
-      }
+      for (const row of remoteTenants) cacheSupabaseTenant(row);
       ownersRegistry = remoteOwners.map((row) => ({
         ownerId: row.owner_id,
         email: normalizeOwnerEmail(row.email),
@@ -579,9 +583,9 @@ async function startServer() {
       if (businessId === DEFAULT_BUSINESS_ID) {
         const envelope: PersistedEnvelope = {
           version: 1,
-          state: useSupabase
+          state: hydrateTenantState(businessId, useSupabase
             ? createIndependentBusinessState({ businessId, businessName: 'AuraPuntos', ownerName: 'Dueño', ownerEmail: '', businessType: 'Café' })
-            : hydrateTenantState(DEFAULT_BUSINESS_ID, INITIAL_STATE),
+            : INITIAL_STATE),
         };
         tenantStores.set(businessId, envelope);
         return envelope;
@@ -614,6 +618,15 @@ async function startServer() {
     }
   };
 
+  const refreshTenantStore = async (businessId: string): Promise<PersistedEnvelope | null> => {
+    if (!useSupabase) return loadTenantStore(businessId);
+    const row = await fetchTenantFromSupabase(businessId);
+    if (row) return cacheSupabaseTenant(row);
+    persistedTenants.delete(businessId);
+    tenantStores.delete(businessId);
+    return businessId === DEFAULT_BUSINESS_ID ? loadTenantStore(businessId) : null;
+  };
+
   const saveTenantStore = async (
     businessId: string,
     envelope: PersistedEnvelope,
@@ -623,16 +636,13 @@ async function startServer() {
     if (useSupabase) {
       const result = await saveTenantInSupabase(safeId, envelope.version, envelope.state, {
         expectedVersion: persistedTenants.has(safeId) ? envelope.version - 1 : null,
+        expectedPlan: envelope.state.config.plan ?? 'inicial',
         owner: options.owner ? ownerToRow(options.owner) : undefined,
         eventId: options.eventId,
         eventPayload: options.eventPayload,
       });
       if (result.status !== 'saved') {
-        const row = await fetchTenantFromSupabase(safeId);
-        if (row) {
-          persistedTenants.add(safeId);
-          tenantStores.set(safeId, { version: row.version, state: hydrateTenantState(safeId, row.state) });
-        }
+        await refreshTenantStore(safeId);
         return result;
       }
       persistedTenants.add(safeId);
@@ -859,8 +869,8 @@ async function startServer() {
       }
       client.send(JSON.stringify({
         ...payload,
-        state: projectTenantState(payload.state, viewer),
-        notifications: projectTenantNotifications(payload.notifications, viewer),
+        state: projectPlanState(payload.state, viewer),
+        notifications: projectPlanNotifications(payload.state, payload.notifications, viewer),
       }));
     }
   };
@@ -870,9 +880,13 @@ async function startServer() {
     action: RealtimeAction,
     eventId?: string,
     originClientId?: string,
+    customerMemberId?: string,
   ) => serializeWrite(sanitizeBusinessId(businessId), async () => {
     const safeId = sanitizeBusinessId(businessId);
-    let currentStore = loadTenantStore(safeId);
+    const [currentStore, previousEvent] = await Promise.all([
+      refreshTenantStore(safeId),
+      eventId && useSupabase ? fetchSavedTenantEventFromSupabase(safeId, eventId) : undefined,
+    ]);
     if (!currentStore) {
       return {
         ok: false,
@@ -883,18 +897,17 @@ async function startServer() {
       };
     }
 
-    const scopedEventKey = eventId ? `${safeId}:${eventId}` : undefined;
-    const previousEvent = eventId && useSupabase
-      ? await fetchSavedTenantEventFromSupabase(safeId, eventId)
-      : undefined;
-    if (previousEvent) {
-      const row = await fetchTenantFromSupabase(safeId);
-      if (row) {
-        currentStore = { version: row.version, state: hydrateTenantState(safeId, row.state) };
-        tenantStores.set(safeId, currentStore);
-        persistedTenants.add(safeId);
+    if (customerMemberId) {
+      const member = currentStore.state.members.find((item) => item.id === customerMemberId);
+      if (!member) {
+        return { ok: false, sessionInvalid: true, error: 'Tu tarjeta ya no está disponible.', version: currentStore.version, notifications: [] as AppNotification[] };
+      }
+      if (action.type === 'reservePromotion') {
+        action = { ...action, input: { memberId: member.id, memberName: member.name, phone: member.phone } };
       }
     }
+
+    const scopedEventKey = eventId ? `${safeId}:${eventId}` : undefined;
     if (previousEvent || (scopedEventKey && processedEventSet.has(scopedEventKey))) {
       return {
         ok: true,
@@ -929,6 +942,26 @@ async function startServer() {
           }
         : action;
 
+    const rejectPlanAction = (denial: { error: string; requiredPlan: BusinessPlanId }) => ({
+      ok: false, ...denial, businessId: safeId, ...currentStore, notifications: [] as AppNotification[],
+    });
+    const planDenial = checkPlanAction(currentStore.state, sanitizedAction);
+    if (planDenial) return rejectPlanAction(planDenial);
+
+    let saleRegister: LoyaltyState['registers'][number] | undefined;
+    if (sanitizedAction.type === 'awardPoints') {
+      const { amount, registerId } = sanitizedAction;
+      const activeRegisterId = registerId ?? currentStore.state.activeRegisterId;
+      saleRegister = currentStore.state.registers.find((register) => register.id === activeRegisterId && register.isOpen);
+      if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || (registerId && !saleRegister)) {
+        return { ok: false, error: 'Revisa el monto y confirma que la caja esté abierta.', businessId: safeId, ...currentStore, notifications: [] as AppNotification[] };
+      }
+      if (saleRegister && !getPlanDetails(currentStore.state.config.plan).features.branchMetrics &&
+        saleRegister.id !== currentStore.state.registers[0]?.id) {
+        return rejectPlanAction({ error: 'Registrar ventas en una caja adicional requiere el plan Multi-sucursal.', requiredPlan: 'multisucursal' });
+      }
+    }
+
     const result = executeRealtimeAction(currentStore.state, sanitizedAction);
     if (!result.ok) {
       return {
@@ -939,6 +972,14 @@ async function startServer() {
         state: currentStore.state,
         notifications: [] as AppNotification[],
       };
+    }
+
+    const limitDenial = checkPlanResult(currentStore.state, result.nextState);
+    if (limitDenial) return rejectPlanAction(limitDenial);
+    if (saleRegister) {
+      const newSale = result.nextState.transactions[0];
+      const { id, branchId } = saleRegister;
+      result.nextState.transactions = [{ ...newSale, registerId: id, branchId }, ...result.nextState.transactions.slice(1)];
     }
 
     const nextStore: PersistedEnvelope = {
@@ -984,14 +1025,121 @@ async function startServer() {
   // Ensure default tenant exists in cache
   loadTenantStore(DEFAULT_BUSINESS_ID);
 
+  registerSuperadminRoutes(app, {
+    verifyAdminAccessToken,
+    onPlanChanged: (businessId) => serializeWrite(businessId, async () => {
+      const store = await refreshTenantStore(businessId);
+      if (store) broadcastToBusiness(businessId, { type: 'event', businessId, ...store, notifications: [] });
+    }),
+  });
+
+  const readOwnerTenant = async (req: express.Request, res: express.Response) => {
+    const session = getValidOwnerSession(extractBearerToken(req));
+    if (!session) {
+      res.status(401).json({ ok: false, error: 'Inicia sesión como dueño para continuar.' });
+      return null;
+    }
+    const store = await refreshTenantStore(session.businessId);
+    if (!store) {
+      res.status(404).json({ ok: false, error: 'Negocio no encontrado.' });
+      return null;
+    }
+    return { session, store, details: getPlanDetails(store.state.config.plan) };
+  };
+
+  app.get('/api/plan', asyncRoute(async (req, res) => {
+    const requested = req.query.businessId;
+    if (requested !== undefined && !isValidBusinessId(requested)) {
+      res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
+      return;
+    }
+    const businessId = sanitizeBusinessId(typeof requested === 'string' ? requested : undefined);
+    const store = await refreshTenantStore(businessId);
+    if (!store) {
+      res.status(404).json({ ok: false, error: 'Negocio no encontrado.' });
+      return;
+    }
+    res.json({ ok: true, ...getPlanDetails(store.state.config.plan) });
+  }));
+
+  app.get('/api/owner/plan', asyncRoute(async (req, res) => {
+    const tenant = await readOwnerTenant(req, res);
+    if (!tenant) return;
+    const pendingRequest = useSupabase ? await getPendingPlanUpgradeInSupabase(tenant.session.businessId) : null;
+    res.json({ ok: true, ...tenant.details, pendingRequest });
+  }));
+
+  app.post('/api/owner/plan-request', asyncRoute(async (req, res) => {
+    const tenant = await readOwnerTenant(req, res);
+    if (!tenant) return;
+    const requestedPlan: unknown = req.body?.plan;
+    if (!isBusinessPlanId(requestedPlan) || planIncludes(tenant.details.plan, requestedPlan)) {
+      res.status(400).json({ ok: false, error: 'Elige un plan superior al que tienes ahora.' });
+      return;
+    }
+    if (!useSupabase || tenant.session.ownerId === 'owner-env') {
+      res.status(503).json({ ok: false, error: 'Registra un negocio para solicitar un cambio de plan.' });
+      return;
+    }
+    const pendingRequest = await requestPlanUpgradeInSupabase(tenant.session.businessId, tenant.session.ownerId, requestedPlan);
+    if (!pendingRequest) {
+      res.status(409).json({ ok: false, error: 'El plan ya cambió. Actualiza el panel e inténtalo de nuevo.' });
+      return;
+    }
+    res.json({ ok: true, ...tenant.details, pendingRequest });
+  }));
+
+  app.get('/api/owner/export/customers.csv', asyncRoute(async (req, res) => {
+    const tenant = await readOwnerTenant(req, res);
+    if (!tenant) return;
+    if (!tenant.details.features.csv) {
+      res.status(403).json({ ok: false, error: 'La exportación CSV requiere el plan Multi-sucursal.', requiredPlan: 'multisucursal' });
+      return;
+    }
+    res.type('text/csv').attachment('clientes-aurapuntos.csv').send(generateCsvContent(tenant.store.state.members));
+  }));
+
+  app.get('/api/owner/branch-metrics', asyncRoute(async (req, res) => {
+    const tenant = await readOwnerTenant(req, res);
+    if (!tenant) return;
+    if (!tenant.details.features.branchMetrics) {
+      res.status(403).json({ ok: false, error: 'Las métricas por sucursal requieren el plan Multi-sucursal.', requiredPlan: 'multisucursal' });
+      return;
+    }
+    const { branches, transactions } = tenant.store.state;
+    res.json({ ok: true, ...summarizeBranchSales(branches, transactions) });
+  }));
+
+  app.get('/api/owner/export/branch-metrics.csv', asyncRoute(async (req, res) => {
+    const tenant = await readOwnerTenant(req, res);
+    if (!tenant) return;
+    if (!tenant.details.features.csv) {
+      res.status(403).json({ ok: false, error: 'La exportación CSV requiere el plan Multi-sucursal.', requiredPlan: 'multisucursal' });
+      return;
+    }
+    const report = summarizeBranchSales(tenant.store.state.branches, tenant.store.state.transactions);
+    const escape = (value: string | number) => {
+      const raw = String(value);
+      const safe = /^[\s\uFEFF]*[=+\-@]/u.test(raw) ? `'${raw}` : raw;
+      return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+    };
+    const rows = report.branches.map((branch) => [branch.branchId, branch.name, branch.sales, branch.spend.toFixed(2), branch.points]);
+    if (report.unassignedSales > 0) rows.push(['', 'Sin sucursal asignada', report.unassignedSales, '0.00', 0]);
+    const csv = [['Sucursal ID', 'Sucursal', 'Ventas', 'Importe (S/)', 'Puntos'], ...rows]
+      .map((row) => row.map(escape).join(',')).join('\n');
+    res.type('text/csv').attachment('metricas-sucursales-aurapuntos.csv').send(csv);
+  }));
+
   // Owner authentication routes
   app.get('/api/owner/status', (req, res) => {
     const cfg = getDefaultOwnerAuthConfig();
     const session = getValidOwnerSession(extractBearerToken(req));
-    const requestedBusinessId =
-      typeof req.query.businessId === 'string' && req.query.businessId.trim()
-        ? sanitizeBusinessId(req.query.businessId)
-        : DEFAULT_BUSINESS_ID;
+    if (req.query.businessId !== undefined && !isValidBusinessId(req.query.businessId)) {
+      res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
+      return;
+    }
+    const requestedBusinessId = typeof req.query.businessId === 'string' && req.query.businessId.trim()
+      ? sanitizeBusinessId(req.query.businessId) : DEFAULT_BUSINESS_ID;
 
     res.json({
       configured: cfg.configured,
@@ -1059,6 +1207,11 @@ async function startServer() {
       return;
     }
 
+    if (check.logoUrl) {
+      res.status(403).json({ ok: false, error: 'Empieza con el plan Inicial. Podrás subir tu logo con el plan Negocio.', requiredPlan: 'negocio' });
+      return;
+    }
+
     const envCreds = getEnvOwnerCredentials();
     const emailTaken =
       ownersRegistry.some((o) => o.email === check.email) ||
@@ -1085,7 +1238,6 @@ async function startServer() {
       ownerName: check.ownerName,
       ownerEmail: check.email,
       ownerRole: check.ownerRole,
-      logoUrl: check.logoUrl,
       accentColor: check.accentColor,
       businessType: chosenType,
       customBusinessType: check.customBusinessType,
@@ -1124,7 +1276,7 @@ async function startServer() {
       token: session.token,
       businessId,
       version: newEnvelope.version,
-      state: projectTenantState(newEnvelope.state, { role: 'owner' }),
+      state: projectPlanState(newEnvelope.state, { role: 'owner' }),
       owner: {
         email: session.email,
         name: session.ownerName,
@@ -1173,7 +1325,7 @@ async function startServer() {
       return;
     }
 
-    const defaultStore = loadTenantStore(DEFAULT_BUSINESS_ID)!;
+    const defaultStore = (await refreshTenantStore(DEFAULT_BUSINESS_ID))!;
     const chosenType = check.businessType as BusinessType;
     const adaptedState = switchBusinessTypeInState(defaultStore.state, chosenType);
     const nextState: LoyaltyState = {
@@ -1225,7 +1377,7 @@ async function startServer() {
       token: session.token,
       businessId: DEFAULT_BUSINESS_ID,
       version: nextEnvelope.version,
-      state: projectTenantState(nextEnvelope.state, { role: 'owner' }),
+      state: projectPlanState(nextEnvelope.state, { role: 'owner' }),
       owner: {
         email: session.email,
         name: session.ownerName,
@@ -1235,7 +1387,7 @@ async function startServer() {
     });
   }))));
 
-  app.post('/api/owner/login', (req, res) => {
+  app.post('/api/owner/login', asyncRoute(async (req, res) => {
     const ip = getClientIp(req);
     if (isRateLimited(ip)) {
       res.status(429).json({
@@ -1297,7 +1449,7 @@ async function startServer() {
         return;
       }
 
-      const tenantStore = loadTenantStore(matchedStored.businessId);
+      const tenantStore = await refreshTenantStore(matchedStored.businessId);
       if (!tenantStore) {
         res.status(404).json({
           ok: false,
@@ -1320,7 +1472,7 @@ async function startServer() {
         token: session.token,
         businessId: session.businessId,
         version: tenantStore.version,
-        state: projectTenantState(tenantStore.state, { role: 'owner' }),
+        state: projectPlanState(tenantStore.state, { role: 'owner' }),
         owner: {
           email: session.email,
           name: session.ownerName,
@@ -1340,7 +1492,7 @@ async function startServer() {
       const passwordMatches = timingSafeStringEqual(password, envCreds.password);
 
       if (emailMatches && passwordMatches) {
-        const defaultStore = loadTenantStore(DEFAULT_BUSINESS_ID)!;
+        const defaultStore = (await refreshTenantStore(DEFAULT_BUSINESS_ID))!;
         loginAttempts.delete(ip);
         const session = createOwnerSession({
           ownerId: 'owner-env',
@@ -1354,7 +1506,7 @@ async function startServer() {
           token: session.token,
           businessId: DEFAULT_BUSINESS_ID,
           version: defaultStore.version,
-          state: projectTenantState(defaultStore.state, { role: 'owner' }),
+          state: projectPlanState(defaultStore.state, { role: 'owner' }),
           owner: {
             email: session.email,
             name: session.ownerName,
@@ -1371,9 +1523,9 @@ async function startServer() {
       ok: false,
       error: 'Correo o contraseña incorrectos.',
     });
-  });
+  }));
 
-  app.post('/api/owner/google-login', async (req, res) => {
+  app.post('/api/owner/google-login', asyncRoute(async (req, res) => {
     const accessToken = extractBearerToken(req);
     const verified = await verifyGoogleAccessToken(accessToken ?? '');
     if (!verified.ok) {
@@ -1382,11 +1534,17 @@ async function startServer() {
     }
 
     const { user } = verified;
-    const matchedStored = ownersRegistry.find(
-      (o) =>
-        (o.googleSub && timingSafeStringEqual(o.googleSub, user.sub)) ||
-        (o.email && timingSafeStringEqual(o.email, user.email)),
-    );
+    const ownerByEmail = ownersRegistry.find((owner) => owner.email === user.email);
+    const matchedStored = ownersRegistry.find((owner) =>
+      owner.authProvider === 'google' && owner.googleSub === user.sub,
+    ) ?? (ownerByEmail?.authProvider === 'google' && !ownerByEmail.googleSub ? ownerByEmail : undefined);
+
+    if (!matchedStored && (ownerByEmail || getEnvOwnerCredentials()?.email === user.email)) {
+      res.status(409).json({ ok: false, error: ownerByEmail?.authProvider === 'google'
+        ? 'Ingresa con la cuenta de Google que usaste al registrar tu negocio.'
+        : 'Este correo ya está registrado. Ingresa con tu correo y contraseña.' });
+      return;
+    }
 
     if (!matchedStored) {
       res.json({
@@ -1402,7 +1560,7 @@ async function startServer() {
       return;
     }
 
-    const tenantStore = loadTenantStore(matchedStored.businessId);
+    const tenantStore = await refreshTenantStore(matchedStored.businessId);
     if (!tenantStore) {
       res.status(404).json({
         ok: false,
@@ -1424,7 +1582,7 @@ async function startServer() {
       token: session.token,
       businessId: session.businessId,
       version: tenantStore.version,
-      state: projectTenantState(tenantStore.state, { role: 'owner' }),
+      state: projectPlanState(tenantStore.state, { role: 'owner' }),
       owner: {
         email: session.email,
         name: session.ownerName,
@@ -1432,7 +1590,7 @@ async function startServer() {
         businessId: session.businessId,
       },
     });
-  });
+  }));
 
   app.post('/api/owner/google-register', asyncRoute((req, res) => serializeWrite('owner-registration', async () => {
     const accessToken = extractBearerToken(req);
@@ -1448,7 +1606,7 @@ async function startServer() {
         (o.googleSub && timingSafeStringEqual(o.googleSub, user.sub)) ||
         (o.email && timingSafeStringEqual(o.email, user.email)),
     );
-    if (existingOwner) {
+    if (existingOwner || getEnvOwnerCredentials()?.email === user.email) {
       res.status(409).json({
         ok: false,
         error: 'Ya existe un negocio registrado con esta cuenta de Gmail. Inicia sesión.',
@@ -1490,6 +1648,11 @@ async function startServer() {
       return;
     }
 
+    if (check.logoUrl) {
+      res.status(403).json({ ok: false, error: 'Empieza con el plan Inicial. Podrás subir tu logo con el plan Negocio.', requiredPlan: 'negocio' });
+      return;
+    }
+
     const qrBaseUrl = typeof body?.qrBaseUrl === 'string' ? body.qrBaseUrl.trim() : '';
     const businessId = generateUniqueBusinessId(check.businessName);
     const chosenType = check.businessType as BusinessType;
@@ -1499,7 +1662,6 @@ async function startServer() {
       ownerName: check.ownerName,
       ownerEmail: user.email,
       ownerRole: check.ownerRole,
-      logoUrl: check.logoUrl,
       accentColor: check.accentColor,
       businessType: chosenType,
       customBusinessType:
@@ -1537,7 +1699,7 @@ async function startServer() {
       token: session.token,
       businessId,
       version: newEnvelope.version,
-      state: projectTenantState(newEnvelope.state, { role: 'owner' }),
+      state: projectPlanState(newEnvelope.state, { role: 'owner' }),
       owner: {
         email: session.email,
         name: session.ownerName,
@@ -1554,7 +1716,7 @@ async function startServer() {
     memberName: member.name,
     cardCode: member.code,
     version: store.version,
-    state: projectTenantState(store.state, { role: 'customer', memberId: member.id }),
+    state: projectPlanState(store.state, { role: 'customer', memberId: member.id }),
   });
 
   app.post('/api/customer/login', asyncRoute(async (req, res) => {
@@ -1564,12 +1726,16 @@ async function startServer() {
       return;
     }
     const { businessId: requested, phone, password } = req.body ?? {};
+    if (requested !== undefined && !isValidBusinessId(requested)) {
+      res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
+      return;
+    }
     if (typeof phone !== 'string' || phone.length > 40 || typeof password !== 'string' || password.length > 128) {
       res.status(400).json({ ok: false, error: 'Revisa el celular y la contraseña.' });
       return;
     }
     const businessId = sanitizeBusinessId(typeof requested === 'string' ? requested : undefined);
-    const store = loadTenantStore(businessId);
+    const store = await refreshTenantStore(businessId);
     const member = store && findMemberByPhone(store.state.members, phone);
     if (!store || !member || !(await verifyPassword(password, member.passwordHash))) {
       recordFailedLogin(ip);
@@ -1587,24 +1753,47 @@ async function startServer() {
       return;
     }
     const { user } = verified;
+    if (req.body?.businessId !== undefined && !isValidBusinessId(req.body.businessId)) {
+      res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
+      return;
+    }
     const businessId = sanitizeBusinessId(typeof req.body?.businessId === 'string' ? req.body.businessId : undefined);
     if (!isCustomerBusiness(businessId)) {
       res.status(404).json({ ok: false, error: 'Negocio no encontrado.' });
       return;
     }
     await serializeWrite(businessId, async () => {
-      const store = loadTenantStore(businessId);
+      const store = await refreshTenantStore(businessId);
       if (!store) {
         res.status(404).json({ ok: false, error: 'Negocio no encontrado.' });
         return;
       }
-      const existing = store.state.members.find((member) => normalizeOwnerEmail(member.email ?? '') === user.email);
+      const existing = store.state.members.find((member) => member.googleAuth && member.googleSub === user.sub)
+        ?? store.state.members.find((member) => normalizeOwnerEmail(member.email ?? '') === user.email);
       if (existing) {
-        if (!existing.googleAuth) {
+        if (!existing.googleAuth || (existing.googleSub && existing.googleSub !== user.sub)) {
           res.status(409).json({ ok: false, error: 'Esta cuenta se registró con celular. Entra con tu celular y contraseña.' });
           return;
         }
-        res.json({ ...customerLoginResponse(businessId, store, existing), isNew: false });
+        if (existing.googleSub) {
+          res.json({ ...customerLoginResponse(businessId, store, existing), isNew: false });
+          return;
+        }
+        const boundMember = { ...existing, googleSub: user.sub };
+        const nextStore = {
+          version: store.version + 1,
+          state: { ...store.state, members: store.state.members.map((member) => member.id === existing.id ? boundMember : member) },
+        };
+        const saved = await saveTenantStore(businessId, nextStore);
+        if (saved.status !== 'saved') {
+          res.status(409).json({ ok: false, error: CONFLICT_ERROR });
+          return;
+        }
+        res.json({ ...customerLoginResponse(businessId, nextStore, boundMember), isNew: false });
+        return;
+      }
+      if (!getPlanDetails(store.state.config.plan).features.customerGoogle) {
+        res.status(403).json({ ok: false, error: 'El registro de clientes con Google está disponible desde el plan Negocio.', requiredPlan: 'negocio' });
         return;
       }
       const result = executeRealtimeAction(store.state, {
@@ -1616,6 +1805,7 @@ async function startServer() {
         res.status(400).json({ ok: false, error: result.error ?? 'No se pudo crear tu cuenta.' });
         return;
       }
+      member.googleSub = user.sub;
       const nextStore = { version: store.version + 1, state: result.nextState };
       const saved = await saveTenantStore(businessId, nextStore);
       if (saved.status !== 'saved') {
@@ -1774,26 +1964,55 @@ async function startServer() {
   });
 
   // REST API routes (multi-tenant scoped)
+  app.get('/api/auth/config', (_req, res) => {
+    const url = process.env.SUPABASE_URL?.trim();
+    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY?.trim() || process.env.SUPABASE_ANON_KEY?.trim();
+    const isPublishable = Boolean(publishableKey?.startsWith('sb_publishable_'));
+    const isLegacyAnonKey = (() => {
+      if (!publishableKey) return false;
+      try {
+        const payload = publishableKey.split('.')[1];
+        if (!payload) return false;
+        const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { role?: unknown };
+        return claims.role === 'anon';
+      } catch {
+        return false;
+      }
+    })();
+    if (!url || !publishableKey || (!isPublishable && !isLegacyAnonKey)) {
+      res.status(503).json({ error: 'Supabase Auth no está configurado.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      url,
+      publishableKey,
+      googleEnabled: process.env.SUPABASE_GOOGLE_AUTH_ENABLED?.trim().toLowerCase() === 'true',
+    });
+  });
+
   app.get('/api/health', (_req, res) => {
     const defaultStore = loadTenantStore(DEFAULT_BUSINESS_ID);
     res.json({ ok: true, version: defaultStore?.version ?? 1 });
   });
 
-  app.get('/api/state', (req, res) => {
+  app.get('/api/state', asyncRoute(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const token = extractBearerToken(req);
     const session = getValidOwnerSession(token) ?? getCustomerSession(token);
-    const explicitQuery =
-      typeof req.query.businessId === 'string' && req.query.businessId.trim()
-        ? sanitizeBusinessId(req.query.businessId)
-        : null;
+    if (req.query.businessId !== undefined && !isValidBusinessId(req.query.businessId)) {
+      res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
+      return;
+    }
+    const explicitQuery = typeof req.query.businessId === 'string' && req.query.businessId.trim()
+      ? sanitizeBusinessId(req.query.businessId) : null;
 
     if (token && (!session || (explicitQuery && explicitQuery !== session.businessId))) {
       res.status(session ? 403 : 401).json({ ok: false, error: 'Inicia sesión en este negocio.' });
       return;
     }
     const targetBusinessId = explicitQuery ?? session?.businessId ?? DEFAULT_BUSINESS_ID;
-    const store = loadTenantStore(targetBusinessId);
+    const store = await refreshTenantStore(targetBusinessId);
     if (!store) {
       res.status(404).json({ ok: false, error: 'Negocio no encontrado.' });
       return;
@@ -1802,14 +2021,18 @@ async function startServer() {
     res.json({
       businessId: targetBusinessId,
       version: store.version,
-      state: projectTenantState(store.state, getViewer(token, targetBusinessId)),
+      state: projectPlanState(store.state, getViewer(token, targetBusinessId)),
     });
-  });
+  }));
 
   app.post('/api/action', asyncRoute(async (req, res) => {
     const body = req.body as { businessId?: unknown; action?: unknown; eventId?: unknown; originClientId?: unknown } | null;
     if (!body || !isValidAction(body.action)) {
       res.status(400).json({ ok: false, error: 'Acción no válida.' });
+      return;
+    }
+    if (body.businessId !== undefined && !isValidBusinessId(body.businessId)) {
+      res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
       return;
     }
 
@@ -1839,16 +2062,6 @@ async function startServer() {
       return;
     }
 
-    const store = loadTenantStore(businessId);
-    if (!store) {
-      res.status(404).json({ ok: false, error: 'Negocio no encontrado.' });
-      return;
-    }
-    const customerMember = customer && store.state.members.find((member) => member.id === customer.memberId);
-    if (customer && !customerMember) {
-      res.status(401).json({ ok: false, error: 'Tu tarjeta ya no está disponible.' });
-      return;
-    }
     if (action.type === 'registerMember') {
       if (!action.input || (!owner && !/^[a-f0-9]{32}\$[a-f0-9]{64}$/i.test(action.input.passwordHash ?? ''))) {
         res.status(400).json({ ok: false, error: 'Crea una contraseña para tu tarjeta.' });
@@ -1856,18 +2069,19 @@ async function startServer() {
       }
       action = { ...action, input: { ...action.input, googleAuth: false } };
     }
-    if (customerMember && action.type === 'reservePromotion') {
-      action = { ...action, input: { memberId: customerMember.id, memberName: customerMember.name, phone: customerMember.phone } };
-    }
 
     const rawEvent = typeof body.eventId === 'string' && body.eventId.length <= 120 ? body.eventId : undefined;
     const principal = owner?.ownerId ?? customer?.memberId ?? (action.type === 'registerMember' ? action.input.passwordHash : 'guest');
     const eventId = rawEvent ? crypto.createHash('sha256').update(JSON.stringify([principal, action.type, rawEvent])).digest('hex') : undefined;
     const originClientId = typeof body.originClientId === 'string' && body.originClientId.length <= 120 ? body.originClientId : undefined;
-    const outcome = await applyActionForBusiness(businessId, action, eventId, originClientId);
+    const outcome = await applyActionForBusiness(businessId, action, eventId, originClientId, customer?.memberId);
+    if ('notFound' in outcome && outcome.notFound || 'sessionInvalid' in outcome && outcome.sessionInvalid) {
+      res.status(outcome.notFound ? 404 : 401).json({ ok: false, error: outcome.error });
+      return;
+    }
 
     let viewer = getViewer(token, businessId);
-    let payload = outcome.payload;
+    let payload = 'payload' in outcome ? outcome.payload : undefined;
     if (outcome.ok && !owner && action.type === 'registerMember') {
       const member = outcome.state?.members.find((item) => item.id === payload?.memberId);
       if (!member || !member.passwordHash || member.passwordHash !== action.input.passwordHash) {
@@ -1878,14 +2092,15 @@ async function startServer() {
       payload = { ...payload, token: createCustomerToken(businessId, member.id) };
     }
     res.set('Cache-Control', 'no-store');
-    res.status(outcome.ok ? 200 : ('conflict' in outcome && outcome.conflict) ? 409 : 400).json({
+    const requiredPlan = 'requiredPlan' in outcome ? outcome.requiredPlan : undefined;
+    res.status(outcome.ok ? 200 : requiredPlan ? 403 : ('conflict' in outcome && outcome.conflict) ? 409 : 400).json({
       ...outcome,
-      error: !owner && !outcome.ok && (action.type === 'registerMember' || action.type === 'updateMember')
+      error: !requiredPlan && !owner && !outcome.ok && (action.type === 'registerMember' || action.type === 'updateMember')
         ? 'No se pudieron guardar esos datos. Revisa el celular y el correo. Si ya tienes cuenta, inicia sesión.'
         : outcome.error,
       payload,
-      state: outcome.state ? projectTenantState(outcome.state, viewer) : undefined,
-      notifications: projectTenantNotifications(outcome.notifications, viewer),
+      state: outcome.state ? projectPlanState(outcome.state, viewer) : undefined,
+      notifications: outcome.state ? projectPlanNotifications(outcome.state, outcome.notifications, viewer) : [],
     });
   }));
 
@@ -1928,7 +2143,7 @@ async function startServer() {
             type: 'init',
             businessId: meta.businessId,
             version: store.version,
-            state: projectTenantState(store.state, viewer),
+            state: projectPlanState(store.state, viewer),
           }));
         }
       } catch {
