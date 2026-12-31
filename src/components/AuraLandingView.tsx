@@ -260,7 +260,7 @@ export function AuraLandingView({
     return () => {
       isCurrentCapture = false;
     };
-  }, [selectedIndustry]);
+  }, [previewSample]);
 
   const handleSelectIndustry = (preset: PreviewIndustryPreset) => {
     setSelectedIndustryId(preset.id);
