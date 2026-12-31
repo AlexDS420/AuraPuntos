@@ -943,7 +943,7 @@ async function startServer() {
           }
         : action;
 
-    const rejectPlanAction = (denial: { error: string; requiredPlan: BusinessPlanId }) => ({
+    const rejectPlanAction = (denial: { error: string; requiredPlan?: BusinessPlanId }) => ({
       ok: false, ...denial, businessId: safeId, ...currentStore, notifications: [] as AppNotification[],
     });
     const planDenial = checkPlanAction(currentStore.state, sanitizedAction);

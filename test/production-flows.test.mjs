@@ -96,7 +96,7 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(updatedOwnerLogin.businessId, other.businessId);
   const plan = await api('/api/owner/plan', { token: owner.token });
   assert.equal(plan.plan, 'inicial');
-  assert.equal(plan.limits.members, 150);
+  assert.equal(plan.limits.members, 50);
   await lookup(id, other.token, 403);
   await api('/api/state?businessId=invalid%2Ftenant', { status: 400 });
   await action('invalid/tenant', undefined, {
@@ -168,7 +168,13 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal((await api('/api/owner/plan', { token: owner.token })).plan, 'negocio');
   assert.equal((await api('/api/owner/plan', { token: other.token })).plan, 'inicial');
   await post('/api/customer/google-auth', { businessId: id }, customerGoogle, 201);
+  await setPlan('inicial', 'negocio');
+  const existingGoogleCustomer = await post('/api/customer/google-auth', { businessId: id }, customerGoogle);
+  assert.equal(existingGoogleCustomer.isNew, false);
+  await post('/api/customer/google-auth', { businessId: id }, ownerGoogle, 403);
+  await setPlan('negocio', 'inicial');
   await action(id, owner.token, promo);
+  await action(id, owner.token, { type: 'createPromo', input: { title: 'Cupo libre QA', rewardName: 'Café', totalQuota: null } }, 403);
   const upgradeMulti = await post('/api/owner/plan-request', { plan: 'multisucursal' }, owner.token);
   await api(`/api/admin/requests/${upgradeMulti.pendingRequest.id}`, {
     method: 'PATCH', data: { decision: 'reject' }, token: admin.token,
@@ -177,6 +183,7 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(afterRejection.requests.find((item) => item.id === upgradeMulti.pendingRequest.id)?.status, 'rejected');
   await post('/api/owner/plan-request', { plan: 'multisucursal' }, owner.token);
   await setPlan('multisucursal', 'negocio');
+  await action(id, owner.token, { type: 'createPromo', input: { title: 'Cupo libre QA', rewardName: 'Café', totalQuota: null } });
   await action(id, owner.token, branch);
   assert.match(await api('/api/owner/export/customers.csv', { token: owner.token, csv: true }), /Cliente QA/);
   assert.match(await api('/api/owner/export/branch-metrics.csv', { token: owner.token, csv: true }), /Sucursal QA/);
@@ -187,11 +194,12 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   const afterRestart = await post('/api/owner/google-login', {}, ownerGoogle);
   assert.equal(afterRestart.state.config.plan, 'multisucursal');
   assert.equal(afterRestart.state.branches.length, 2);
-  assert.equal(afterRestart.state.promotions.length, 1);
+  assert.equal(afterRestart.state.promotions.length, 2);
+  assert.equal(afterRestart.state.promotions.find(({ title }) => title === 'Cupo libre QA').totalQuota, null);
   assert.equal(afterRestart.state.members.length, 2);
   assert.equal((await lookup(other.businessId)).state.promotions.length, 0);
   const persisted = await fixture.db.query('select count(*)::int as changes from public.aurapuntos_plan_history where business_id = $1', [id]);
-  assert.equal(persisted.rows[0].changes, 2);
+  assert.equal(persisted.rows[0].changes, 4);
 });
 
 test('Google devuelve indisponibilidad cuando Supabase Auth no está configurado', async (t) => {

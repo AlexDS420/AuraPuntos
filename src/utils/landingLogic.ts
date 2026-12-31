@@ -36,9 +36,9 @@ export const LANDING_PLANS: LandingPlan[] = [
     ctaLabel: 'Crear cuenta gratis',
     features: [
       '1 sucursal y 1 caja protegida con clave',
-      'Hasta 150 tarjetas digitales con QR',
+      'Hasta 50 clientes con tarjeta digital QR individual',
       '4 premios iniciales según tu giro',
-      'Aspecto Dark y Color con tu paleta',
+      'Modo Dark y paleta de colores personalizada',
     ],
   },
   {
@@ -51,9 +51,10 @@ export const LANDING_PLANS: LandingPlan[] = [
     ctaLabel: 'Solicitar plan Negocio',
     featured: true,
     features: [
+      'Todo lo de Inicial: 4 premios, modo Dark, paleta personalizada, 1 sucursal y 1 caja',
       'Clientes y movimientos ilimitados',
       'Promociones con cupo limitado y reserva QR',
-      'Google para clientes, contacto por WhatsApp y logo propio',
+      'Acceso de clientes con Google, contacto por WhatsApp y logo propio',
       'Alertas en tiempo real en caja y celular',
     ],
   },
@@ -66,10 +67,12 @@ export const LANDING_PLANS: LandingPlan[] = [
     annualTotalPen: 1690,
     ctaLabel: 'Solicitar demo guiada',
     features: [
+      'Todo lo de Negocio: 4 premios iniciales, clientes y movimientos ilimitados',
+      'Promociones con cupo ilimitado y reserva QR',
+      'Google para clientes, WhatsApp y logo propio; alertas en caja y celular',
       'Sucursales y cajas ilimitadas con clave',
       'Perfiles de equipo por cajero con PIN',
-      'Exportación CSV y métricas por sucursal',
-      'Acompañamiento en puesta en marcha',
+      'Exportación CSV, métricas por sucursal y acompañamiento en la puesta en marcha',
     ],
   },
 ];

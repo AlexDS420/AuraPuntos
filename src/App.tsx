@@ -763,7 +763,7 @@ export default function App() {
       rewardName: string;
       description?: string;
       imageUrl?: string;
-      totalQuota: number;
+      totalQuota: number | null;
     }) => {
       const res = await commitAction({ type: 'createPromo', input });
       if (!res.ok) return { ok: false, error: res.error };

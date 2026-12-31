@@ -592,7 +592,7 @@ export function CustomerAuthSheet({
         <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
           {role === 'customer' ? (
             <>
-              {googleEnabled && allowGoogleRegistration && <>
+              {googleEnabled && (mode === 'login' || allowGoogleRegistration) && <>
               <GoogleSignInButton
                 enabled
                 label={mode === 'register' ? 'Registrarme con Gmail' : 'Ingresar con Gmail'}

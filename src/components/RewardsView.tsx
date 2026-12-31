@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Gift, Pencil, Plus, Trash2 } from 'lucide-react';
 import { LoyaltyState } from '../types/loyalty';
 import { calculateRewardBudget, formatCurrency } from '../utils/loyaltyLogic';
+import { getPlanDetails } from '../utils/plans';
 import { ScrollReveal } from './ScrollReveal';
 import { ThreeUIAnimatedText } from './ThreeUIButtonContent';
 
@@ -21,6 +22,8 @@ export function RewardsView({
   onDeleteReward,
 }: RewardsViewProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const rewardLimit = getPlanDetails(state.config.plan).limits.rewards;
+  const atRewardLimit = rewardLimit !== null && state.rewards.length >= rewardLimit;
 
   return (
     <div className="space-y-5">
@@ -40,12 +43,15 @@ export function RewardsView({
         <button
           type="button"
           onClick={onOpenNewRewardSheet}
+          disabled={atRewardLimit}
+          title={atRewardLimit ? `Este plan permite hasta ${rewardLimit} premios.` : undefined}
           className="glass-tinted inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <ThreeUIAnimatedText text="Nuevo" />
         </button>
       </div>
+      {atRewardLimit && <p className="text-sm text-zinc-700">Este plan permite hasta {rewardLimit} premios. Elimina uno para agregar otro.</p>}
 
       {/* Reward Cards Grid — Solid Content Layer */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

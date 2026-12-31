@@ -62,13 +62,14 @@ export function PromotionsView({
     state.config.businessId,
   );
 
-  const sharePromoWhatsApp = (promoId: string, title: string, remaining: number) => {
+  const sharePromoWhatsApp = (promoId: string, title: string, remaining: number, unlimited: boolean) => {
     const url = buildPromoUrl(
       state.config.qrBaseUrl,
       promoId,
       state.config.businessId,
     );
-    const text = `🎁 ¡${title} en ${state.config.name}! Quedan ${remaining} cupos disponibles. Reserva el tuyo aquí: ${url}`;
+    const quotaText = unlimited ? 'Hay cupos ilimitados' : `Quedan ${remaining} cupos disponibles`;
+    const text = `🎁 ¡${title} en ${state.config.name}! ${quotaText}. Reserva el tuyo aquí: ${url}`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
@@ -135,9 +136,10 @@ export function PromotionsView({
                   activePromos.map((promo) => {
                     const remaining = getPromotionRemaining(promo);
                     const used = promo.reservedCount + promo.redeemedCount;
-                    const progressPct = Math.min(
+                    const unlimited = promo.totalQuota === null;
+                    const progressPct = unlimited ? 0 : Math.min(
                       100,
-                      promo.totalQuota > 0 ? Math.round((used / promo.totalQuota) * 100) : 0,
+                      promo.totalQuota !== null && promo.totalQuota > 0 ? Math.round((used / promo.totalQuota) * 100) : 0,
                     );
                     const promoUrl = buildPromoUrl(
                       state.config.qrBaseUrl,
@@ -179,16 +181,13 @@ export function PromotionsView({
                             </div>
 
                             <p className="text-[12.5px] text-[#5c5c61] tabular-nums">
-                              Quedan {remaining} de {promo.totalQuota} · {promo.reservedCount}{' '}
+                              {unlimited ? 'Cupo ilimitado' : `Quedan ${remaining} de ${promo.totalQuota}`} · {promo.reservedCount}{' '}
                               reservaron · {promo.redeemedCount} ya lo retiraron
                             </p>
 
-                            <div className="h-1.5 max-w-[260px] overflow-hidden rounded-full bg-black/[0.08]">
-                              <div
-                                className="brand-bar h-full rounded-full transition-all duration-300"
-                                style={{ width: `${progressPct}%` }}
-                              />
-                            </div>
+                            {!unlimited && <div className="h-1.5 max-w-[260px] overflow-hidden rounded-full bg-black/[0.08]">
+                              <div className="brand-bar h-full rounded-full transition-all duration-300" style={{ width: `${progressPct}%` }} />
+                            </div>}
                           </div>
                         </div>
 
@@ -204,7 +203,7 @@ export function PromotionsView({
 
                           <button
                             type="button"
-                            onClick={() => sharePromoWhatsApp(promo.id, promo.title, remaining)}
+                            onClick={() => sharePromoWhatsApp(promo.id, promo.title, remaining, unlimited)}
                             className="threeui-btn threeui-btn--active inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold"
                           >
                             <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -239,8 +238,8 @@ export function PromotionsView({
                             {promo.title}
                           </p>
                           <p className="text-[12px] text-[#5c5c61] tabular-nums">
-                            {promo.redeemedCount} retiraron · {promo.reservedCount} reservaron de{' '}
-                            {promo.totalQuota}
+                            {promo.redeemedCount} retiraron · {promo.reservedCount} reservaron
+                            {promo.totalQuota !== null ? ` de ${promo.totalQuota}` : ' · Cupo ilimitado'}
                           </p>
                         </div>
                         <button

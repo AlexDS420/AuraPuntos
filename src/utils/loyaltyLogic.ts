@@ -1264,6 +1264,7 @@ export function createIndependentBusinessState(
 // ============================================================
 
 export function getPromotionRemaining(promo: LimitedPromotion): number {
+  if (promo.totalQuota === null) return Number.POSITIVE_INFINITY;
   return Math.max(0, promo.totalQuota - promo.reservedCount - promo.redeemedCount);
 }
 
@@ -1274,13 +1275,13 @@ export function createLimitedPromotion(
     rewardName: string;
     description?: string;
     imageUrl?: string;
-    totalQuota: number;
+    totalQuota: number | null;
   },
   nowIso = new Date().toISOString(),
 ): { nextState: LoyaltyState; promo?: LimitedPromotion; error?: string } {
   const title = input.title.trim();
   const rewardName = input.rewardName.trim();
-  const totalQuota = Math.round(input.totalQuota);
+  const totalQuota = input.totalQuota === null ? null : Math.round(input.totalQuota);
 
   if (title.length < 3) {
     return { nextState: state, error: 'Escribe un título claro para la promoción.' };
@@ -1288,7 +1289,7 @@ export function createLimitedPromotion(
   if (rewardName.length < 2) {
     return { nextState: state, error: 'Indica qué regalo incluye el cupo.' };
   }
-  if (!Number.isFinite(totalQuota) || totalQuota < 1) {
+  if (totalQuota !== null && (!Number.isFinite(totalQuota) || totalQuota < 1)) {
     return { nextState: state, error: 'El cupo total debe ser al menos 1.' };
   }
 

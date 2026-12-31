@@ -215,7 +215,7 @@ export interface LimitedPromotion {
   rewardName: string;
   description?: string;
   imageUrl?: string;
-  totalQuota: number;
+  totalQuota: number | null;
   reservedCount: number;
   redeemedCount: number;
   active: boolean;

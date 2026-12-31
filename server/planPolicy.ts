@@ -5,14 +5,15 @@ import { projectTenantNotifications, projectTenantState, type TenantViewer } fro
 
 interface PlanDenial {
   error: string;
-  requiredPlan: Exclude<BusinessPlanId, 'inicial'>;
+  requiredPlan?: Exclude<BusinessPlanId, 'inicial'>;
 }
 
 export function checkPlanAction(state: LoyaltyState, action: RealtimeAction): PlanDenial | undefined {
-  const { limits, features } = getPlanDetails(state.config.plan);
+  const details = getPlanDetails(state.config.plan);
+  const { limits, features } = details;
 
   if (action.type === 'registerMember' && limits.members !== null && state.members.length >= limits.members) {
-    return { error: 'Alcanzaste las 150 tarjetas del plan Inicial. Solicita el plan Negocio para registrar más clientes.', requiredPlan: 'negocio' };
+    return { error: 'Alcanzaste las 50 tarjetas del plan Inicial. Solicita el plan Negocio para registrar más clientes.', requiredPlan: 'negocio' };
   }
   if (!features.whatsApp && (action.type === 'registerMember' && action.input?.whatsappOptIn ||
     action.type === 'updateMember' && action.updates?.whatsappOptIn &&
@@ -25,6 +26,9 @@ export function checkPlanAction(state: LoyaltyState, action: RealtimeAction): Pl
   if (!features.promotions && (action.type === 'createPromo' || action.type === 'reservePromotion' ||
     (action.type === 'togglePromoActive' && action.active))) {
     return { error: 'Las promociones con reserva requieren el plan Negocio.', requiredPlan: 'negocio' };
+  }
+  if (action.type === 'createPromo' && action.input.totalQuota === null && details.plan !== 'multisucursal') {
+    return { error: 'El cupo ilimitado por promoción requiere el plan Multi-sucursal.', requiredPlan: 'multisucursal' };
   }
   if (!features.team && (action.type === 'addStaff' || action.type === 'updateStaffPin')) {
     return { error: 'Los perfiles de equipo con PIN requieren el plan Multi-sucursal.', requiredPlan: 'multisucursal' };
@@ -47,15 +51,15 @@ export function checkPlanAction(state: LoyaltyState, action: RealtimeAction): Pl
 
 export function checkPlanResult(current: LoyaltyState, next: LoyaltyState): PlanDenial | undefined {
   const { limits } = getPlanDetails(current.config.plan);
-  // Accounts previously on a larger plan can edit or remove existing rewards.
+  // Keep pre-existing rows intact after a downgrade, but don't allow adding more.
   if (limits.rewards !== null && next.rewards.length > Math.max(limits.rewards, current.rewards.length)) {
-    return { error: 'El plan Inicial permite hasta cuatro premios. Solicita el plan Negocio para agregar más.', requiredPlan: 'negocio' };
+    return { error: 'Cada plan permite hasta cuatro premios. Elimina uno antes de agregar otro.' };
   }
   return undefined;
 }
 
 export function projectPlanState(state: LoyaltyState, viewer?: TenantViewer): LoyaltyState {
-  const { plan, features } = getPlanDetails(state.config.plan);
+  const { plan, limits, features } = getPlanDetails(state.config.plan);
   const projected = projectTenantState(state, viewer);
   return {
     ...projected,
@@ -64,8 +68,14 @@ export function projectPlanState(state: LoyaltyState, viewer?: TenantViewer): Lo
       plan,
       logoUrl: features.customLogo ? projected.config.logoUrl : undefined,
     },
-    members: projected.members.map(({ googleSub: _googleSub, ...member }) => member),
-    promotions: features.promotions || viewer?.role === 'owner' ? projected.promotions : [],
+    members: (limits.members === null ? projected.members : projected.members.slice(0, limits.members))
+      .map(({ googleSub: _googleSub, ...member }) => member),
+    rewards: limits.rewards === null ? projected.rewards : projected.rewards.slice(0, limits.rewards),
+    branches: limits.branches === null ? projected.branches : projected.branches.slice(0, limits.branches),
+    registers: limits.registers === null ? projected.registers : projected.registers.slice(0, limits.registers),
+    staffMembers: features.team ? projected.staffMembers : [],
+    promotions: features.promotions ? projected.promotions : [],
+    promoReservations: features.promotions ? projected.promoReservations : [],
     notifications: features.liveAlerts ? projected.notifications : [],
   };
 }

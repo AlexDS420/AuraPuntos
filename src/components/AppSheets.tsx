@@ -84,7 +84,7 @@ interface AppSheetsProps {
     rewardName: string;
     description?: string;
     imageUrl?: string;
-    totalQuota: number;
+    totalQuota: number | null;
   }) => Promise<{ ok: boolean; error?: string }>;
   onAddBranch: (input: {
     name: string;
@@ -154,6 +154,7 @@ export function AppSheets({
   const [promoTitle, setPromoTitle] = useState('');
   const [promoRewardName, setPromoRewardName] = useState('');
   const [promoQuota, setPromoQuota] = useState('30');
+  const [promoUnlimitedQuota, setPromoUnlimitedQuota] = useState(false);
   const [promoImageUrl, setPromoImageUrl] = useState('');
   const [branchAddress, setBranchAddress] = useState('');
   const [regPassword, setRegPassword] = useState('');
@@ -224,6 +225,7 @@ export function AppSheets({
       setPromoRewardName('');
       setDescription('');
       setPromoQuota('30');
+      setPromoUnlimitedQuota(false);
       setPromoImageUrl('');
     } else if (sheet.type === 'newBranch') {
       setName('');
@@ -1226,7 +1228,9 @@ export function AppSheets({
               rewardName: promoRewardName,
               description,
               imageUrl: promoImageUrl || undefined,
-              totalQuota: Number(promoQuota) || 0,
+              totalQuota: promoUnlimitedQuota && state.config.plan === 'multisucursal'
+                ? null
+                : Number(promoQuota) || 0,
             });
             setSubmittingSheet(false);
             if (!res.ok) {
@@ -1344,12 +1348,27 @@ export function AppSheets({
                 min={1}
                 max={500}
                 value={promoQuota}
+                disabled={promoUnlimitedQuota && state.config.plan === 'multisucursal'}
                 onChange={(e) => {
                   setPromoQuota(e.target.value);
                   setDirty(true);
                 }}
-                className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[15px] font-bold tabular-nums"
+                className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[15px] font-bold tabular-nums disabled:opacity-50"
               />
+              {state.config.plan === 'multisucursal' && (
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[#3a3a3c]">
+                  <input
+                    type="checkbox"
+                    checked={promoUnlimitedQuota}
+                    onChange={(event) => {
+                      setPromoUnlimitedQuota(event.target.checked);
+                      setDirty(true);
+                    }}
+                    className="h-4 w-4 accent-[#b91431]"
+                  />
+                  Sin límite de reservas
+                </label>
+              )}
             </div>
           </div>
 

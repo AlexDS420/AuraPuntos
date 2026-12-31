@@ -30,6 +30,8 @@ function PromotionMediaBanner({
 
   const statusText = isReserved
     ? 'Cupo reservado'
+    : promo.totalQuota === null
+    ? 'Cupo ilimitado'
     : remaining <= 0
     ? 'Agotado'
     : remaining === 1
@@ -146,6 +148,7 @@ export function CustomerPromotionsSection({
 
   const countLabel =
     promotions.length === 1 ? '1 activa' : `${promotions.length} activas`;
+  const allUnlimited = promotions.every((promo) => promo.totalQuota === null);
 
   return (
     <section
@@ -167,7 +170,7 @@ export function CustomerPromotionsSection({
           </p>
         </div>
         <p className="shrink-0 text-[12.5px] font-medium text-[#5c5c61] tabular-nums">
-          Cupos limitados · {countLabel}
+          {allUnlimited ? 'Cupos ilimitados' : 'Cupos con reserva'} · {countLabel}
         </p>
       </div>
 
@@ -175,9 +178,10 @@ export function CustomerPromotionsSection({
       <div className={gridClass}>
         {promotions.map((promo) => {
           const remaining = getPromotionRemaining(promo);
-          const total = Math.max(1, promo.totalQuota);
-          const used = Math.min(total, promo.reservedCount + promo.redeemedCount);
-          const claimedPercent = Math.round((used / total) * 100);
+          const unlimited = promo.totalQuota === null;
+          const total = promo.totalQuota === null ? 0 : Math.max(1, promo.totalQuota);
+          const used = unlimited ? 0 : Math.min(total, promo.reservedCount + promo.redeemedCount);
+          const claimedPercent = unlimited ? 0 : Math.round((used / total) * 100);
           const soldOut = remaining <= 0;
 
           const reservation =
@@ -227,13 +231,15 @@ export function CustomerPromotionsSection({
                   <div className="space-y-2 border-t border-black/[0.07] pt-3.5">
                     <div className="flex items-center justify-between gap-2 text-[12.5px] tabular-nums">
                       <span className="font-semibold text-[#111113]">
-                        {soldOut
+                        {unlimited
+                          ? 'Cupo ilimitado'
+                          : soldOut
                           ? 'Sin cupos disponibles'
                           : `Quedan ${remaining} de ${promo.totalQuota} cupos`}
                       </span>
-                      <span className="text-[#5c5c61]">{claimedPercent}% reclamados</span>
+                      {!unlimited && <span className="text-[#5c5c61]">{claimedPercent}% reclamados</span>}
                     </div>
-                    <div
+                    {!unlimited && <div
                       className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.075]"
                       role="progressbar"
                       aria-valuenow={claimedPercent}
@@ -247,7 +253,7 @@ export function CustomerPromotionsSection({
                           width: `${soldOut ? 100 : Math.max(4, claimedPercent)}%`,
                         }}
                       />
-                    </div>
+                    </div>}
                   </div>
 
                   {/* Unboxed reservation readout inside card (no nested bordered card!) */}

@@ -28,8 +28,8 @@ export function getPlanDetails(plan: BusinessPlanId = 'inicial') {
   return {
     plan,
     limits: {
-      members: business ? null : 150,
-      rewards: business ? null : 4,
+      members: business ? null : 50,
+      rewards: 4,
       branches: multipleBranches ? null : 1,
       registers: multipleBranches ? null : 1,
     },

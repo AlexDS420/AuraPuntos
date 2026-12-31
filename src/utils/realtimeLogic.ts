@@ -88,7 +88,7 @@ export type RealtimeAction =
         rewardName: string;
         description?: string;
         imageUrl?: string;
-        totalQuota: number;
+        totalQuota: number | null;
       };
     }
   | { type: 'togglePromoActive'; promoId: string; active: boolean }
