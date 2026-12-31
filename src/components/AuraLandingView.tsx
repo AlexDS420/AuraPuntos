@@ -1,10 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { toPng } from 'html-to-image';
 import {
   ArrowRight,
   ArrowUpRight,
+  BadgePercent,
   Check,
   CheckCircle2,
-  Lock,
+  Pause,
+  Play,
   ShieldCheck,
   Store,
   Zap,
@@ -24,6 +27,7 @@ import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { LiquidCard } from './LiquidCard';
 import { LiquidGlassDefs } from './LiquidGlassDefs';
 import { ThreeUIAnimatedText, ThreeUISparkleIcon } from './ThreeUIButtonContent';
+import { CashierView } from './CashierView';
 
 const HERO_COUNTER_IMAGE = '/src/assets/images/hero_aurapuntos_counter_1798652013153.jpg';
 const RUBRO_CAFE_IMAGE = '/src/assets/images/rubro_cafeteria_bar_1798652012082.jpg';
@@ -99,6 +103,11 @@ export function AuraLandingView({
   const [billingCycle, setBillingCycle] = useState<LandingBillingCycle>('annual');
   const [heroImgError, setHeroImgError] = useState(false);
   const [failedRubroIds, setFailedRubroIds] = useState<Record<string, boolean>>({});
+  const [productCardScreenshot, setProductCardScreenshot] = useState<string | null>(null);
+  const [cashierScreenshot, setCashierScreenshot] = useState<string | null>(null);
+  const [promoPaused, setPromoPaused] = useState(false);
+  const productCardCaptureRef = useRef<HTMLDivElement>(null);
+  const cashierCaptureRef = useRef<HTMLDivElement>(null);
 
   // Contact / Lead Form State
   const [leadName, setLeadName] = useState('');
@@ -156,13 +165,71 @@ export function AuraLandingView({
     return {
       config: {
         ...base.config,
+        name: selectedIndustry.businessName,
         accentColor: previewAccent,
         aspectMode: previewAspect,
       },
       member,
       rewards: base.rewards,
+      state: {
+        ...reg.nextState,
+        config: {
+          ...base.config,
+          name: selectedIndustry.businessName,
+          accentColor: previewAccent,
+          aspectMode: previewAspect,
+        },
+        members: [member],
+        activeMemberId: member.id,
+        branches: reg.nextState.branches.map((branch) => ({ ...branch, isOpen: true })),
+        registers: reg.nextState.registers.map((register) => ({
+          ...register,
+          hasPassword: true,
+          passwordHash: 'demo-capture-only',
+          isOpen: true,
+        })),
+      },
     };
   }, [selectedIndustry, previewAccent, previewAspect]);
+
+  useEffect(() => {
+    const cardNode = productCardCaptureRef.current;
+    const cashierNode = cashierCaptureRef.current;
+    if (!cardNode || !cashierNode) return;
+
+    let isCurrentCapture = true;
+    const captureCard = async () => {
+      try {
+        if ('fonts' in document) await document.fonts.ready;
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
+        const captureOptions = {
+          pixelRatio: 2,
+          waitForFonts: true,
+          backgroundColor: '#f2f2f7',
+        } as const;
+        const [cardImage, cashierImage] = await Promise.all([
+          toPng(cardNode, captureOptions),
+          toPng(cashierNode, captureOptions),
+        ]);
+        if (isCurrentCapture) {
+          setProductCardScreenshot(cardImage);
+          setCashierScreenshot(cashierImage);
+        }
+      } catch {
+        if (isCurrentCapture) {
+          setProductCardScreenshot(null);
+          setCashierScreenshot(null);
+        }
+      }
+    };
+
+    void captureCard();
+    return () => {
+      isCurrentCapture = false;
+    };
+  }, [selectedIndustry]);
 
   const handleSelectIndustry = (preset: PreviewIndustryPreset) => {
     setSelectedIndustryId(preset.id);
@@ -247,6 +314,24 @@ export function AuraLandingView({
 
       {/* Strict 3-Zone Top Bar matching AuraPuntos Signature Header */}
       <header className="pointer-events-none sticky top-0 z-40 bg-gradient-to-b from-[#f2f2f7]/95 via-[#f2f2f7]/80 to-transparent px-3 pb-2 pt-[max(0.45rem,env(safe-area-inset-top))] backdrop-blur-[2px] sm:px-6 sm:pt-3">
+        <div className="landing-promo-banner pointer-events-auto mx-auto mb-2 max-w-[1120px]" aria-label="Promoción del plan Negocio">
+          <span className="sr-only">Promoción del plan Negocio: S/ 66 al mes con facturación anual.</span>
+          <div className="landing-promo-marquee" aria-hidden="true">
+            <div className="landing-promo-track" style={{ animationPlayState: promoPaused ? 'paused' : 'running' }}>
+              <span>Promoción Negocio · S/ 66 al mes con facturación anual · Clientes y movimientos ilimitados</span>
+              <span>Promoción Negocio · S/ 66 al mes con facturación anual · Clientes y movimientos ilimitados</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="landing-promo-toggle"
+            aria-label={promoPaused ? 'Reanudar animación de promoción' : 'Pausar animación de promoción'}
+            aria-pressed={promoPaused}
+            onClick={() => setPromoPaused((paused) => !paused)}
+          >
+            {promoPaused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
+          </button>
+        </div>
         <div className="threeui-header-bar pointer-events-auto mx-auto flex h-[50px] max-w-[1120px] items-center justify-between gap-8 rounded-full px-4 sm:h-[58px] sm:px-5">
           {/* Zone 1: Single-element Brand wordmark */}
           <a
@@ -304,11 +389,10 @@ export function AuraLandingView({
                 Fidelización digital para negocios físicos
               </p>
               <h1 className="max-w-[17ch] text-[clamp(2.2rem,4.1vw,3.45rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[#111113]">
-                Haz que cada cliente vuelva sin tarjetas de papel.
+                Tus clientes vuelven por el premio.
               </h1>
               <p className="max-w-[52ch] text-[15.5px] leading-relaxed text-[#5c5c61] sm:text-[16.5px]">
-                Activa tarjetas digitales con código QR en mostrador, protege cada caja con
-                contraseña por sucursal y convierte compras casuales en clientes frecuentes.
+                Cambia las tarjetas de papel por un programa de puntos con QR. Suma desde caja, muestra cuánto falta para el premio y convierte una visita en la próxima.
               </p>
             </div>
 
@@ -423,11 +507,13 @@ export function AuraLandingView({
                 />
               </div>
 
-              <LiquidCard
-                config={previewSample.config}
-                member={previewSample.member}
-                rewards={previewSample.rewards}
-              />
+              <div ref={productCardCaptureRef} className="landing-card-capture">
+                <LiquidCard
+                  config={previewSample.config}
+                  member={previewSample.member}
+                  rewards={previewSample.rewards}
+                />
+              </div>
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span className="text-[11.5px] font-medium text-[#5c5c61]">
@@ -481,15 +567,34 @@ export function AuraLandingView({
             {/* 01. Wide capability */}
             <article className="surface-content flex flex-col justify-between rounded-[24px] p-6 lg:col-span-7">
               <div>
-                <p className="font-mono text-[12px] font-semibold text-[#5c5c61]">01.</p>
+                <p className="font-mono text-[12px] font-semibold text-[#5c5c61]">01 · Tarjeta del cliente</p>
                 <h3 className="mt-1.5 text-[20px] font-bold tracking-[-0.02em] text-[#111113]">
                   Tarjeta QR e historial de puntos
                 </h3>
                 <p className="mt-2 max-w-[54ch] text-[14px] leading-relaxed text-[#5c5c61]">
-                  Tus clientes ingresan con su celular y contraseña, ven sus puntos y solicitan premios.
-                  Con el plan Negocio también pueden registrarse con Google.
+                  Cada cliente ve sus puntos, visitas y avance al próximo premio desde el celular. El QR identifica su tarjeta dentro de tu negocio.
                 </p>
               </div>
+
+              <figure className="landing-product-shot mt-5" aria-label="Captura de la tarjeta digital de un cliente">
+                {productCardScreenshot ? (
+                  <img
+                    src={productCardScreenshot}
+                    alt={`Vista de demostración de la tarjeta digital de ${selectedIndustry.businessName}, con puntos y avance al premio`}
+                    className="landing-product-shot-image"
+                  />
+                ) : (
+                  <div className="landing-product-shot-placeholder" aria-hidden="true">
+                    <LiquidCard
+                      config={previewSample.config}
+                      member={previewSample.member}
+                      rewards={previewSample.rewards}
+                      compact
+                    />
+                  </div>
+                )}
+                <figcaption>Vista de ejemplo del cliente · {selectedIndustry.businessName}</figcaption>
+              </figure>
 
               <dl className="mt-6 grid grid-cols-1 divide-y divide-black/[0.07] border-t border-black/[0.07] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                 <div className="py-3 sm:pr-4">
@@ -526,24 +631,31 @@ export function AuraLandingView({
                 </p>
               </div>
 
-              <div className="mt-6 space-y-2 border-t border-black/[0.07] pt-4 text-[13px]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 font-medium text-[#111113]">
-                    <Lock className="h-3.5 w-3.5 text-[#5c5c61]" aria-hidden="true" />
-                    Caja Principal · Miraflores
-                  </span>
-                  <span className="font-mono text-[12px] font-semibold text-[#111113]">
-                    Abierta con clave
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 font-medium text-[#5c5c61]">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#5c5c61]" aria-hidden="true" />
-                    Caja Terraza · Barranco
-                  </span>
-                  <span className="font-mono text-[12px] text-[#5c5c61]">Protegida</span>
-                </div>
-              </div>
+              <figure className="landing-product-shot mt-5" aria-label="Captura de demostración de la vista de caja">
+                {cashierScreenshot ? (
+                  <img
+                    src={cashierScreenshot}
+                    alt="Vista de demostración de caja con búsqueda de cliente, suma de puntos y movimientos recientes"
+                    className="landing-product-shot-image"
+                  />
+                ) : (
+                  <div className="landing-product-shot-placeholder" aria-hidden="true">
+                    <CashierView
+                      state={previewSample.state}
+                      unlockedRegisterId={previewSample.state.registers[0]?.id ?? null}
+                      onUnlockRegister={async () => ({ ok: true })}
+                      onOpenSetRegisterPassword={() => undefined}
+                      onLock={() => undefined}
+                      onAwardPoints={async () => ({ ok: true })}
+                      onResolveRedemption={() => undefined}
+                      onToggleDoublePoints={() => undefined}
+                      onOpenLedger={() => undefined}
+                      onSelectTransaction={() => undefined}
+                    />
+                  </div>
+                )}
+                <figcaption>Vista de ejemplo del negocio · Caja y puntos</figcaption>
+              </figure>
             </article>
 
             {/* 03. Narrow capability */}
@@ -685,44 +797,6 @@ export function AuraLandingView({
             </div>
           </div>
 
-          {/* Attributable Proof adjacent to How It Works */}
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {[
-              {
-                metric: '+38% clientes recurrentes en 90 días',
-                quote:
-                  'Pasamos de repartir cartoncitos que la gente perdía a registrar más de 240 clientes directos desde caja en nuestro primer trimestre.',
-                author: 'Valeria Mendoza',
-                role: 'Dueña de Café Origen · Miraflores',
-              },
-              {
-                metric: '+2.4 visitas extra por socio al mes',
-                quote:
-                  'Las cajas con clave ordenaron a todo el equipo en dos locales y los clientes vuelven antes cuando ven cuánto les falta para su corte gratis.',
-                author: 'Diego Paredes',
-                role: 'Fundador de Navaja & Co. · Barranco',
-              },
-            ].map((story) => (
-              <figure
-                key={story.author}
-                className="surface-content flex flex-col justify-between rounded-[24px] p-6"
-              >
-                <div>
-                  <p className="text-[17px] font-bold tracking-[-0.02em] text-[#111113] tabular-nums">
-                    {story.metric}
-                  </p>
-                  <blockquote className="mt-3 text-[14.5px] leading-relaxed text-[#3a3a3c]">
-                    «{story.quote}»
-                  </blockquote>
-                </div>
-                <figcaption className="mt-5 border-t border-black/[0.07] pt-3.5 text-[12.5px] text-[#5c5c61]">
-                  <span className="font-semibold text-[#111113]">{story.author}</span>
-                  <span aria-hidden="true"> · </span>
-                  <span>{story.role}</span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
         </section>
 
         {/* ============================================================
@@ -771,8 +845,9 @@ export function AuraLandingView({
                         {plan.name}
                       </h3>
                       {isFeatured && (
-                        <span className="font-mono text-[11.5px] font-semibold text-white/75">
-                          Más elegido
+                        <span className="landing-promo-badge">
+                          <BadgePercent className="h-3.5 w-3.5" aria-hidden="true" />
+                          Promoción
                         </span>
                       )}
                     </div>
@@ -848,6 +923,42 @@ export function AuraLandingView({
                 </article>
               );
             })}
+          </div>
+        </section>
+
+        <section id="landing-preguntas" className="scroll-mt-[84px] grid grid-cols-1 gap-7 border-t border-black/[0.08] pt-9 md:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <p className="text-[12.5px] font-medium text-[#5c5c61]">Preguntas frecuentes</p>
+            <h2 className="mt-1 text-[24px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111113] sm:text-[30px]">
+              Lo esencial antes de empezar.
+            </h2>
+          </div>
+          <div className="divide-y divide-black/[0.08]">
+            {[
+              {
+                question: '¿Qué es una tarjeta digital con QR?',
+                answer: 'Es la tarjeta de fidelización de un cliente. Guarda sus puntos y visitas en el programa de ese negocio y permite consultar cuánto le falta para su próximo premio.',
+              },
+              {
+                question: '¿Mis clientes deben descargar una aplicación?',
+                answer: 'No. Pueden abrir su tarjeta desde el navegador del celular con el enlace o QR del negocio.',
+              },
+              {
+                question: '¿La información de cada negocio se mezcla?',
+                answer: 'No. Clientes, premios, movimientos y configuración se guardan asociados a su negocio y se mantienen separados de los demás.',
+              },
+              {
+                question: '¿Puedo pasarme a un plan superior después?',
+                answer: 'Sí. Envía una solicitud del plan que necesitas y se habilitarán sus funciones para tu negocio.',
+              },
+            ].map((item) => (
+              <details key={item.question} className="landing-faq-item py-4">
+                <summary className="cursor-pointer text-[15px] font-semibold text-[#111113] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e6192e]">
+                  {item.question}
+                </summary>
+                <p className="mt-2 max-w-[66ch] text-[14px] leading-relaxed text-[#5c5c61]">{item.answer}</p>
+              </details>
+            ))}
           </div>
         </section>
 
@@ -1123,6 +1234,23 @@ export function AuraLandingView({
           </div>
         </footer>
       </main>
+
+      <div className="landing-capture-stage" aria-hidden="true" inert>
+        <div ref={cashierCaptureRef}>
+          <CashierView
+            state={previewSample.state}
+            unlockedRegisterId={previewSample.state.registers[0]?.id ?? null}
+            onUnlockRegister={async () => ({ ok: true })}
+            onOpenSetRegisterPassword={() => undefined}
+            onLock={() => undefined}
+            onAwardPoints={async () => ({ ok: true })}
+            onResolveRedemption={() => undefined}
+            onToggleDoublePoints={() => undefined}
+            onOpenLedger={() => undefined}
+            onSelectTransaction={() => undefined}
+          />
+        </div>
+      </div>
     </div>
   );
 }
