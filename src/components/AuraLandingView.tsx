@@ -29,12 +29,43 @@ import { LiquidGlassDefs } from './LiquidGlassDefs';
 import { ThreeUIAnimatedText, ThreeUISparkleIcon } from './ThreeUIButtonContent';
 import { CashierView } from './CashierView';
 
-const HERO_COUNTER_IMAGE = '/src/assets/images/hero_aurapuntos_counter_1798652013153.jpg';
-const RUBRO_CAFE_IMAGE = '/src/assets/images/rubro_cafeteria_bar_1798652012082.jpg';
-const RUBRO_BARBER_IMAGE = '/src/assets/images/rubro_barberia_salon_1798652012680.jpg';
-const RUBRO_BAKERY_IMAGE = '/src/assets/images/rubro_panaderia_boutique_1798652013274.jpg';
+import HERO_COUNTER_IMAGE from '../assets/images/hero_aurapuntos_counter_1798652013153.jpg';
+import RUBRO_CAFE_IMAGE from '../assets/images/rubro_cafeteria_bar_1798652012082.jpg';
+import RUBRO_BARBER_IMAGE from '../assets/images/rubro_barberia_salon_1798652012680.jpg';
+import RUBRO_BAKERY_IMAGE from '../assets/images/rubro_panaderia_boutique_1798652013274.jpg';
+import REWARD_CAPPUCCINO_IMAGE from '../assets/images/reward_cappuccino_1798573003601.jpg';
+import REWARD_COLD_BREW_IMAGE from '../assets/images/reward_cold_brew_1798573005061.jpg';
+import REWARD_CAKE_IMAGE from '../assets/images/reward_coffee_cake_1798573005216.jpg';
+import REWARD_BRUNCH_IMAGE from '../assets/images/reward_brunch_two_1798573005274.jpg';
 
 const BUSINESS_TYPES = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[];
+
+const REWARD_EXAMPLES = [
+  {
+    name: 'Un café de la casa',
+    detail: 'Ideal para celebrar una visita frecuente.',
+    image: REWARD_CAPPUCCINO_IMAGE,
+    alt: 'Capuchino con arte latte servido en una taza blanca',
+  },
+  {
+    name: 'Cold brew de temporada',
+    detail: 'Un premio fresco para los días de calor.',
+    image: REWARD_COLD_BREW_IMAGE,
+    alt: 'Cold brew con leche en vaso de vidrio',
+  },
+  {
+    name: 'Porción de torta',
+    detail: 'Convierte un antojo en la próxima visita.',
+    image: REWARD_CAKE_IMAGE,
+    alt: 'Porción de torta artesanal acompañada de café',
+  },
+  {
+    name: 'Brunch para compartir',
+    detail: 'Un premio especial para tus mejores clientes.',
+    image: REWARD_BRUNCH_IMAGE,
+    alt: 'Brunch con croissants y bebidas en una mesa de cafetería',
+  },
+];
 
 interface PreviewIndustryPreset {
   id: string;
@@ -350,7 +381,9 @@ export function AuraLandingView({
             className="hidden items-center gap-7 md:flex"
           >
             {[
+              { href: '#landing-premios', label: 'Premios' },
               { href: '#landing-capacidades', label: 'Sistema' },
+              { href: '#landing-recorrido', label: 'Vistas' },
               { href: '#landing-flujo', label: 'Cómo funciona' },
               { href: '#landing-planes', label: 'Planes' },
               { href: '#landing-contacto', label: 'Contacto' },
@@ -544,10 +577,39 @@ export function AuraLandingView({
           </div>
         </section>
 
+        <section id="landing-premios" className="scroll-mt-[128px] space-y-7" aria-labelledby="landing-premios-title">
+          <div className="flex flex-col gap-3 border-b border-black/[0.08] pb-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[12.5px] font-medium text-[#5c5c61]">La razón para volver</p>
+              <h2 id="landing-premios-title" className="mt-1 max-w-[22ch] text-[25px] font-bold leading-[1.12] tracking-[-0.03em] text-[#111113] sm:text-[34px]">
+                Cada visita acerca a tus clientes a algo que sí quieren.
+              </h2>
+            </div>
+            <p className="max-w-[36ch] text-[14px] leading-relaxed text-[#5c5c61]">
+              Define premios simples para tu negocio y deja que cada persona vea su avance desde el celular.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {REWARD_EXAMPLES.map((reward, index) => (
+              <article key={reward.name} className={`landing-reward-editorial ${index === 1 ? 'sm:translate-y-5' : ''}`}>
+                <div className="landing-reward-editorial-image-wrap">
+                  <img src={reward.image} alt={reward.alt} loading="lazy" className="landing-reward-editorial-image" />
+                  <span className="landing-reward-index">0{index + 1}</span>
+                </div>
+                <div className="pt-3">
+                  <h3 className="text-[16px] font-bold tracking-[-0.02em] text-[#111113]">{reward.name}</h3>
+                  <p className="mt-1 text-[13px] leading-relaxed text-[#5c5c61]">{reward.detail}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
         {/* ============================================================
             CAPABILITIES: Asymmetric 12-Col Bento Grid (Zero Cards Inside Cards Chaos)
             ============================================================ */}
-        <section id="landing-capacidades" className="scroll-mt-[84px] space-y-6">
+        <section id="landing-capacidades" className="scroll-mt-[128px] space-y-6">
           <div className="flex flex-col gap-2 border-b border-black/[0.08] pb-4 md:flex-row md:items-end md:justify-between">
             <div className="space-y-1">
               <p className="text-[12.5px] font-medium text-[#5c5c61]">
@@ -752,10 +814,49 @@ export function AuraLandingView({
           </div>
         </section>
 
+        <section id="landing-recorrido" className="landing-journey-breakout scroll-mt-[128px]" aria-labelledby="landing-journey-title">
+          <div className="mx-auto max-w-[1120px] px-4 py-14 sm:px-6 sm:py-20">
+            <div className="grid grid-cols-1 items-end gap-5 md:grid-cols-[1fr_auto]">
+              <div>
+                <p className="text-[12.5px] font-semibold text-white/65">Del mostrador al celular</p>
+                <h2 id="landing-journey-title" className="mt-2 max-w-[19ch] text-[28px] font-bold leading-[1.08] tracking-[-0.035em] text-white sm:text-[40px]">
+                  El cliente entiende sus puntos. Tú ves cada movimiento.
+                </h2>
+              </div>
+              <p className="max-w-[35ch] text-[14px] leading-relaxed text-white/70">
+                AuraPuntos conecta la atención diaria con una tarjeta digital y un panel de caja fácil de seguir.
+              </p>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <figure className="landing-journey-shot lg:col-span-5">
+                <div className="landing-journey-shot-frame">
+                  {productCardScreenshot ? (
+                    <img src={productCardScreenshot} alt={`Captura real de la tarjeta digital de ${selectedIndustry.businessName}, con saldo de puntos y premio próximo`} loading="lazy" />
+                  ) : (
+                    <div className="landing-journey-shot-fallback"><LiquidCard config={previewSample.config} member={previewSample.member} rewards={previewSample.rewards} compact /></div>
+                  )}
+                </div>
+                <figcaption><span>01</span> La tarjeta digital del cliente</figcaption>
+              </figure>
+              <figure className="landing-journey-shot lg:col-span-7">
+                <div className="landing-journey-shot-frame landing-journey-shot-cashier">
+                  {cashierScreenshot ? (
+                    <img src={cashierScreenshot} alt="Captura real del panel de caja de AuraPuntos, con el registro del cliente y sus movimientos" loading="lazy" />
+                  ) : (
+                    <div className="landing-journey-shot-fallback"><CashierView state={previewSample.state} unlockedRegisterId={previewSample.state.registers[0]?.id ?? null} onUnlockRegister={async () => ({ ok: true })} onOpenSetRegisterPassword={() => undefined} onLock={() => undefined} onAwardPoints={async () => ({ ok: true })} onResolveRedemption={() => undefined} onToggleDoublePoints={() => undefined} onOpenLedger={() => undefined} onSelectTransaction={() => undefined} /></div>
+                  )}
+                </div>
+                <figcaption><span>02</span> La caja registra y actualiza los puntos</figcaption>
+              </figure>
+            </div>
+          </div>
+        </section>
+
         {/* ============================================================
             HOW IT WORKS + CLAIM-TO-PROOF ADJACENCY
             ============================================================ */}
-        <section id="landing-flujo" className="scroll-mt-[84px] space-y-10">
+        <section id="landing-flujo" className="scroll-mt-[128px] space-y-10">
           <div className="border-t border-black/[0.08] pt-10">
             <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -802,7 +903,7 @@ export function AuraLandingView({
         {/* ============================================================
             PRICING PLANS
             ============================================================ */}
-        <section id="landing-planes" className="scroll-mt-[84px] space-y-6">
+        <section id="landing-planes" className="scroll-mt-[128px] space-y-6">
           <div className="flex flex-col gap-4 border-b border-black/[0.08] pb-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-[12.5px] font-medium text-[#5c5c61]">Planes y precios</p>
@@ -926,7 +1027,7 @@ export function AuraLandingView({
           </div>
         </section>
 
-        <section id="landing-preguntas" className="scroll-mt-[84px] grid grid-cols-1 gap-7 border-t border-black/[0.08] pt-9 md:grid-cols-[0.8fr_1.2fr]">
+        <section id="landing-preguntas" className="scroll-mt-[128px] grid grid-cols-1 gap-7 border-t border-black/[0.08] pt-9 md:grid-cols-[0.8fr_1.2fr]">
           <div>
             <p className="text-[12.5px] font-medium text-[#5c5c61]">Preguntas frecuentes</p>
             <h2 className="mt-1 text-[24px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111113] sm:text-[30px]">
