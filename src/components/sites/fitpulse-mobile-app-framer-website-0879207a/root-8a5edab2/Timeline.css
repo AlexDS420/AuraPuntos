@@ -1,7 +1,8 @@
 .aura-landing .ap-timeline {
   --sky-track: #c7eeff 18%, #9bd6fd 45%, #96bbef 82%;
   padding-block: 200px;
-  background: linear-gradient(var(--canvas), var(--sky-track), var(--canvas));
+  background: var(--grain, none), linear-gradient(var(--canvas), var(--sky-track), var(--canvas));
+  background-blend-mode: soft-light;
 }
 
 .aura-landing .ap-timeline .ap-intro { margin-bottom: 120px; }

@@ -17,6 +17,32 @@
 }
 
 .aura-landing {
+  --ap-hand-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.webp");
+  --ap-frame-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/frame.webp");
+  --ap-sky-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.webp");
+  --ap-aurora-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/aurora.webp");
+}
+@supports (background-image: image-set(url("image.avif") type("image/avif"))) {
+  .aura-landing {
+    --ap-hand-image: image-set(
+      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.avif") type("image/avif"),
+      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.webp") type("image/webp")
+    );
+    --ap-frame-image: image-set(
+      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/frame.avif") type("image/avif"),
+      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/frame.webp") type("image/webp")
+    );
+    --ap-sky-image: image-set(
+      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.avif") type("image/avif"),
+      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.webp") type("image/webp")
+    );
+    --ap-aurora-image: image-set(
+      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/aurora.avif") type("image/avif"),
+      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/aurora.webp") type("image/webp")
+    );
+  }
+}
+.aura-landing {
   color-scheme: light;
   --canvas: #f4f8fd;
   --panel: #fff;
@@ -50,18 +76,54 @@
 }
 .aura-landing[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #061421;
-  --panel: #102638;
-  --soft: #19384f;
+  --canvas: #082f49;
+  --panel: #0d3b5a;
+  --soft: #175070;
   --ink: #f3f9ff;
-  --muted: #b3cada;
+  --muted: #c3dbee;
   --line: #abcded38;
   --brand: #8adfff;
   --action: #0663bf;
-  --glass: rgb(10 38 58 / 77%);
+  --glass: rgb(7 42 71 / 76%);
   --rim: #e5f7ff73;
   --glint: #cbebff32;
   --shade: #0004;
+  --grain: url('./grain.svg');
+  background-image: var(--grain), radial-gradient(ellipse 78% 43% at 54% 51%,#0b4060,transparent);
+  background-size: 168px 168px, 100% 1460px;
+  background-blend-mode: soft-light, normal;
+}
+
+/* The same sky surrounds the public page and the owner access screens. */
+.aura-landing .ap-hero, .aura-landing.ap-access {
+  background: radial-gradient(ellipse 76% 62% at 102% 32%,#e1fffe, transparent 77%),
+              radial-gradient(ellipse 65% 65% at 0 50%, #7ec3fd, transparent 84%),
+              linear-gradient(160deg,#e1f3ff,#acd8fe 45%,var(--canvas));
+}
+.ap-hero::before, .ap-access::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--ap-sky-image) center bottom / cover no-repeat;
+  mix-blend-mode: screen; opacity: .95;
+}
+.aura-landing[data-theme=dark] .ap-hero, .aura-landing.ap-access[data-theme=dark] {
+  background:
+    var(--grain) repeat,
+    linear-gradient(transparent 49%, var(--canvas) 96%),
+    radial-gradient(ellipse 51% 65% at 104% 33%,#b4d4d8 0%,#139cce 46%,transparent 82%),
+    radial-gradient(ellipse 84% 67% at 46% 53%,#0a79b8 0%,#094c89 48%,transparent 88%),
+    linear-gradient(135deg,#061f3a,#075681 64%,var(--canvas));
+  background-blend-mode: soft-light, normal, normal, normal, normal;
+}
+[data-theme=dark] .ap-hero::before, .ap-access[data-theme=dark]::before {
+  background-size: 105% 48%; background-position: center 76%; opacity: .24;
+  mix-blend-mode: screen; filter: blur(4px);
+  mask-image: linear-gradient(transparent 48%, black 61%, transparent 72%);
+}
+.aura-landing[data-theme=dark] .ap-footer::before {
+  background-image: var(--grain);
+  background-size: 168px;
+  mask-image: none;
+  opacity: .15;
 }
 .aura-landing :where(button, summary, a, select) { cursor: pointer; touch-action: manipulation; }
 .aura-landing :where(button, a, summary, input, select):focus-visible {

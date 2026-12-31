@@ -2,16 +2,10 @@ import { useRef, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Store } from 'lucide-react';
 import './Industries.css';
 
-type Industry = {
-  id: string;
-  imageUrl: string;
-  imageAlt: string;
-  businessName: string;
-  label: string;
-};
+import type { PREVIEW_INDUSTRIES } from './catalog';
 
 type IndustriesProps = {
-  items: Industry[];
+  items: typeof PREVIEW_INDUSTRIES;
   onChoose: (id: string) => void;
 };
 
@@ -21,7 +15,8 @@ const rewards: Record<string, string> = {
   panaderia: 'Convierte las compras de cada mañana en un croissant de regalo.',
 };
 
-export function Industries({ items, onChoose }: IndustriesProps) {
+export function Industries({ items: industries, onChoose }: IndustriesProps) {
+  const items = industries.filter(item => item.imageUrl);
   const [{ index, direction }, setSlide] = useState({ index: 1, direction: 0 });
   const touch = useRef<{ x: number; y: number } | null>(null);
   const count = items.length;
@@ -71,13 +66,13 @@ export function Industries({ items, onChoose }: IndustriesProps) {
                 data-position={position}
                 data-enter={direction !== 0 && direction === position}
                 onClick={() => onChoose(item.id)}
-                aria-label={`Ver la tarjeta de ${item.businessName}, ${item.label}`}
+                aria-label={`Ver la tarjeta de ${item.businessName}, ${item.businessType}`}
               >
                 <img src={item.imageUrl} alt={item.imageAlt} width="428" height="620" loading="lazy" />
                 <span className="ap-industry-open"><ArrowUpRight aria-hidden="true" /></span>
                 <span className="ap-industry-reward">{rewards[item.id] ?? 'Premia a tus clientes por volver.'}</span>
                 <span className="ap-industry-name">{item.businessName}</span>
-                <span className="ap-industry-label">{item.label}</span>
+                <span className="ap-industry-label">{item.businessType}</span>
               </button>
             );
           })}

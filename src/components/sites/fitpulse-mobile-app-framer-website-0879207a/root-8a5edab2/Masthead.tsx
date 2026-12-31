@@ -10,8 +10,8 @@ const links = [
   ['Contacto', 'landing-contacto'],
 ] as const;
 
-export function Wordmark() {
-  return <a className="ap-wordmark" href="#top" aria-label="AuraPuntos, inicio">
+export function Wordmark({ onHome, disabled }: { onHome?: () => void; disabled?: boolean }) {
+  const brand = <>
     <span className="ap-mark" aria-hidden="true">
       <svg viewBox="0 0 32 32" fill="currentColor">
         <path d="M14 4c1.4 6.1 3.1 8.3 10 10-6.9 1.8-8.6 3.9-10 10-1.5-6.1-3.2-8.2-10-10 6.8-1.7 8.5-3.9 10-10Z"/>
@@ -19,13 +19,23 @@ export function Wordmark() {
       </svg>
     </span>
     <span className="ap-name">AuraPuntos</span>
-  </a>;
+  </>;
+  return onHome
+    ? <button className="ap-wordmark" type="button" disabled={disabled} onClick={onHome} aria-label="AuraPuntos, inicio">{brand}</button>
+    : <a className="ap-wordmark" href="#top" aria-label="AuraPuntos, inicio">{brand}</a>;
 }
 
 interface NavigationProps {
   theme: 'light' | 'dark';
   onLogin: () => void;
   onThemeChange: () => void;
+}
+
+export function ThemeSwitch({ theme, onThemeChange }: Pick<NavigationProps, 'theme' | 'onThemeChange'>) {
+  const label = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+  return <button type="button" className="ap-theme" aria-label={label} title={label} onClick={onThemeChange}>
+    {theme === 'dark' ? <Sun aria-hidden="true"/> : <Moon aria-hidden="true"/>}
+  </button>;
 }
 
 export function Masthead({ theme, onLogin, onThemeChange }: NavigationProps) {
@@ -81,7 +91,6 @@ export function Masthead({ theme, onLogin, onThemeChange }: NavigationProps) {
     };
   }, [expanded]);
 
-  const toggleLabel = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
   return <>
     <a href="#ap-content" className="ap-skip">Saltar al contenido</a>
     <header ref={header} className="ap-nav" data-open={expanded} data-compact={compact}
@@ -89,9 +98,7 @@ export function Masthead({ theme, onLogin, onThemeChange }: NavigationProps) {
         if ((event.target as Element).closest('a')) setExpanded(false);
       }}>
       <div className="ap-home"><Wordmark /></div>
-      <button type="button" className="ap-theme" aria-label={toggleLabel} title={toggleLabel} onClick={onThemeChange}>
-        {theme === 'dark' ? <Sun aria-hidden="true"/> : <Moon aria-hidden="true"/>}
-      </button>
+      <ThemeSwitch theme={theme} onThemeChange={onThemeChange} />
       <button type="button" className="ap-toggle" ref={trigger} aria-label={expanded ? 'Cerrar menú' : 'Abrir menú'}
         aria-controls="ap-links" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? <X aria-hidden="true"/> : <Menu aria-hidden="true"/>}

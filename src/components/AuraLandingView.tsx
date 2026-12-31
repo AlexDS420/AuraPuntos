@@ -33,13 +33,13 @@ function showSection(id: string, block: ScrollLogicalPosition = 'start') {
 }
 
 interface AuraLandingViewProps {
-  onOpenOwnerRegister: () => void;
-  onOpenOwnerLogin: () => void;
+  onOpenOwnerRegister: (businessType: BusinessType) => void;
+  onOpenOwnerLogin: (businessType: BusinessType) => void;
 }
 
 export function AuraLandingView({
-  onOpenOwnerRegister,
-  onOpenOwnerLogin,
+  onOpenOwnerRegister: openRegistration,
+  onOpenOwnerLogin: openLogin,
 }: AuraLandingViewProps) {
   const root = useRef<HTMLDivElement>(null);
   useSectionReveal(root);
@@ -59,6 +59,8 @@ export function AuraLandingView({
   const [leadEmail, setLeadEmail] = useState('');
   const [leadPhone, setLeadPhone] = useState('');
   const [leadBusinessType, setLeadBusinessType] = useState<BusinessType>('Café');
+  const onOpenOwnerRegister = () => openRegistration(leadBusinessType);
+  const onOpenOwnerLogin = () => openLogin(leadBusinessType);
   const [leadPlan, setLeadPlan] = useState<LandingPlanId>('negocio');
   const [leadNotes, setLeadNotes] = useState('');
   const [leadError, setLeadError] = useState<string | null>(null);
@@ -187,6 +189,11 @@ export function AuraLandingView({
     setLeadBusinessType(preset.businessType);
   };
 
+  const previewIndustry = (id: string) => {
+    handleSelectIndustry(id);
+    showSection('ap-card-example', 'center');
+  };
+
   const handleSelectPlan = (planId: LandingPlanId) => {
     if (planId === 'inicial') {
       onOpenOwnerRegister();
@@ -262,7 +269,7 @@ export function AuraLandingView({
           setCycle('annual');
           requestAnimationFrame(() => showSection('ap-plan-negocio'));
         }} />
-        <Intro />
+        <Intro onChoose={previewIndustry} />
         <Features onRegister={onOpenOwnerRegister} />
         <Journey sample={previewSample.state} card={productCardScreenshot} cashier={cashierScreenshot} />
         <Timeline />
@@ -281,10 +288,7 @@ export function AuraLandingView({
         <Invitation onRegister={onOpenOwnerRegister} onLogin={onOpenOwnerLogin} />
         <Pricing onSelect={handleSelectPlan} audience={audience} setAudience={setAudience}
           cycle={cycle} setCycle={setCycle} />
-        <Industries items={PREVIEW_INDUSTRIES} onChoose={id => {
-          handleSelectIndustry(id);
-          showSection('ap-card-example', 'center');
-        }} />
+        <Industries items={PREVIEW_INDUSTRIES} onChoose={previewIndustry} />
         <Rewards />
         <FAQ />
         <Gallery />

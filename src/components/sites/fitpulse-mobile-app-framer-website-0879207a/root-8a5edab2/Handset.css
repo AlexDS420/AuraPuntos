@@ -3,7 +3,7 @@
   width: 100%;
   aspect-ratio: 1440 / 945;
   container-type: inline-size;
-  background: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.avif") center / 100% 100% no-repeat;
+  background: var(--ap-hand-image) center / 100% 100% no-repeat;
 }
 .ap-display {
   position: absolute;
@@ -13,6 +13,8 @@
   height: 73.1%;
   transform-origin: top left;
   transform: skew(-3.55deg,-.57deg);
+  border-radius: 3.2cqw;
+  overflow: hidden;
   clip-path: url(#ap-screen);
   padding: 2.85cqw .96cqw 0;
   --ink: #0b2d47;

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Gift, Palette, QrCode, Smartphone, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Gift, Palette, QrCode, Smartphone, Star } from 'lucide-react';
 import type { AppAspectMode, LoyaltyState } from '../../../../types/loyalty';
+import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
+import { BUSINESS_ICONS } from '../../../LiquidCard';
 import { DASHBOARD_PALETTES } from '../../../../utils/paletteLogic';
 import { PREVIEW_INDUSTRIES, REWARD_EXAMPLES } from './catalog';
 import './Journey.css';
@@ -13,7 +15,7 @@ const pages = [
   ['Canje', 'El cliente elige su premio y el equipo confirma la entrega en caja.'],
 ];
 const steps = [
-  ['Elige un negocio', 'Prueba el programa de una cafetería, una barbería o una panadería.'],
+  ['Elige un negocio', 'Elige tu giro para probar las reglas de puntos y los premios sugeridos.'],
   ['Prueba tu paleta', 'El color que elijas aparecerá en los detalles de la tarjeta.'],
   ['Cambia el aspecto', 'Compara los modos Dark y Color con la misma paleta.'],
   ['Revisa tu tarjeta', 'Así verá tu cliente sus puntos y el avance hacia su próximo premio.'],
@@ -64,8 +66,14 @@ interface Demo {
 function PhoneScreen({ sample, card, index }: Pick<Demo, 'sample' | 'card'> & { index: number }) {
   const { members: [member], rewards, config } = sample;
   const next = rewards.find(reward => reward.pointsCost > member.points) ?? rewards[rewards.length - 1];
-  const photo = PREVIEW_INDUSTRIES.find(item => item.businessType === config.type)?.imageUrl;
-  const picture = (i: number) => config.type === 'Café' ? REWARD_EXAMPLES[i]?.image : photo;
+  const industry = PREVIEW_INDUSTRIES.find(item => item.businessType === config.type);
+  const Icon = BUSINESS_ICONS[industry?.icon ?? 'store'];
+  const cover = (name: string, photo?: string) => (
+    <div className="ap-cover" style={{backgroundColor: config.accentColor}}>
+      {photo ? <img src={photo} alt="" loading="lazy"/> : <Icon aria-hidden="true" />}
+      <span>{name}</span>
+    </div>
+  );
   return <div className="ap-device">
     <div className="ap-screen">
       <small>{config.name}</small>
@@ -74,10 +82,12 @@ function PhoneScreen({ sample, card, index }: Pick<Demo, 'sample' | 'card'> & { 
         {card ? <div className="landing-journey-shot-frame"><img src={card} alt={'Tarjeta de ' + config.name} /></div>
           : <div className="ap-balance"><Star/> {member.points} puntos</div>}
         <div className="ap-stats"><span><b>{member.points}</b>Puntos</span><span><b>{member.visits}</b>Visitas</span></div>
-        <div className="ap-cover"><img src={photo} alt="" loading="lazy"/><span>{config.name}</span></div>
+        {cover(config.name, industry?.imageUrl)}
       </>}
       {index === 1 && <>{rewards.map((reward, i) => <div className="ap-sample-perk" key={reward.id}>
-        <img src={picture(i)} alt="" loading="lazy" />
+        {config.type === 'Café' && REWARD_EXAMPLES[i]
+          ? <img src={REWARD_EXAMPLES[i].image} alt="" loading="lazy" />
+          : <span className="ap-perk-level" aria-hidden="true">{i + 1}</span>}
         <span>{reward.name}<small>{reward.pointsCost} puntos</small></span>
       </div>)}</>}
       {index === 3 && <>
@@ -88,7 +98,7 @@ function PhoneScreen({ sample, card, index }: Pick<Demo, 'sample' | 'card'> & { 
         <p>{member.points >= next.pointsCost ? '¡Puedes canjearlo!' : 'Te faltan ' + (next.pointsCost - member.points) + ' puntos'}</p>
       </>}
       {index === 4 && <>
-        <div className="ap-cover"><img src={picture(0)} alt="" loading="lazy"/><span>{rewards[0].name}</span></div>
+        {cover(rewards[0].name, config.type === 'Café' ? REWARD_EXAMPLES[0].image : undefined)}
         <div className="ap-balance"><QrCode/> {rewards[0].pointsCost} puntos</div>
         <p>Ejemplo de canje en caja</p>
       </>}
@@ -145,11 +155,23 @@ interface CustomizerProps {
 
 export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onAspect, children }: CustomizerProps) {
   const { active, panels, choose } = usePanels(steps.length);
+  const example = PREVIEW_INDUSTRIES.find(item => item.id === industry) ?? PREVIEW_INDUSTRIES[0];
+  const preset = BUSINESS_TYPE_PRESETS[example.businessType];
+  const industryPicker = (label: string) => (
+    <select className="ap-industry-picker" aria-label={label} value={industry}
+      onChange={event => onChoose(event.target.value)}>
+      {PREVIEW_INDUSTRIES.map(item => <option key={item.id} value={item.id}>{item.businessType}</option>)}
+    </select>
+  );
   const controls = [
-    <div className="ap-business-choices" role="group" aria-label="Ejemplo de negocio">
-      {PREVIEW_INDUSTRIES.map(item => <button key={item.id} type="button" onClick={() => onChoose(item.id)} aria-pressed={industry === item.id}>
-        <img loading="lazy" src={item.imageUrl} alt=""/><span>{item.businessName}</span>{industry === item.id && <Check/>}
-      </button>)}
+    <div className="ap-business-choices">
+      {industryPicker('Giro del negocio de ejemplo')}
+      <p><Star aria-hidden="true" />1 punto por cada S/ {preset.spendPerPoint}</p>
+      <ul aria-label="Premios sugeridos">
+        {preset.rewards.map(reward => <li key={reward.name}>
+          {reward.name}<span>{reward.pointsCost} puntos</span>
+        </li>)}
+      </ul>
     </div>,
     <div className="ap-swatches" role="group" aria-label="Colores de marca">
       {DASHBOARD_PALETTES.slice(0, 6).map(color => <button key={color.hex} type="button" onClick={() => onAccent(color.hex)}
@@ -178,8 +200,8 @@ export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onA
           <div className="ap-preview-window">
             <h3>{title}</h3>
             {i === 0 ? controls[0] : <>
-              {i === 3 ? children : <div className="ap-style-sample" style={{background: aspect === 'dark' ? '#1b1b1d' : accent}}>
-                <Star fill={accent} style={{background: "white", borderRadius: 16, padding: 8}} />{PREVIEW_INDUSTRIES.find(item => item.id === industry)?.businessName}
+              {i === 3 ? <>{industryPicker('Giro de la tarjeta')}{children}</> : <div className="ap-style-sample" style={{background: aspect === 'dark' ? '#1b1b1d' : accent}}>
+                <Star fill={accent} style={{background: "white", borderRadius: 16, padding: 8}} />{example.businessName}
               </div>}
               {i < 3 ? controls[i] : <>{controls[1]}{controls[2]}<a href="#landing-recorrido">Ver el recorrido actualizado</a></>}
             </>}

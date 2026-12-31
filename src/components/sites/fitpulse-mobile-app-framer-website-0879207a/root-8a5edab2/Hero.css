@@ -1,21 +1,7 @@
 .ap-hero {
   position: relative; isolation: isolate; overflow: hidden; padding-top: calc(env(safe-area-inset-top, 0px) + 122px);
   text-align: center;
-  background: radial-gradient(ellipse 76% 62% at 102% 32%,#e1fffe, transparent 77%),
-              radial-gradient(ellipse 65% 65% at 0 50%, #7ec3fd, transparent 84%),
-              linear-gradient(160deg,#e1f3ff,#acd8fe 45%,var(--canvas));
 }
-.aura-landing[data-theme=dark] .ap-hero {
-  background: radial-gradient(ellipse at 92% 42%,#1188a9,transparent 52%),
-              radial-gradient(ellipse at 32% 50%,#075cb0,transparent 56%),
-              linear-gradient(145deg,#071932,#074271 55%,var(--canvas));
-}
-.ap-hero::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.avif") center bottom / cover no-repeat;
-  mix-blend-mode: screen; opacity: .95;
-}
-[data-theme=dark] .ap-hero::before { opacity: .3; mix-blend-mode: soft-light; }
 .ap-hero-copy { width: min(996px,100% - 60px); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 22px; }
 .ap-promotion {
   display: inline-flex; align-items: center; padding-left: 14px; height: 34px;
@@ -40,38 +26,100 @@
 .ap-actions .ap-button { min-height: 48px; padding: 12px 26px; }
 .ap-actions .ap-button.secondary {
   background: var(--glass); box-shadow: var(--glass-shadow);
+  transition-property: transform;
   -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
 }
 .ap-actions .ap-button.secondary:hover { color: var(--brand); }
-.ap-hero-copy > *, .ap-stage { animation: ap-rise .55s cubic-bezier(.22,1,.36,1) backwards; }
-.ap-hero-copy > :nth-child(2) { animation-delay: .06s; }
-.ap-hero-copy > :nth-child(3) { animation-delay: .12s; }
-.ap-hero-copy > :nth-child(4) { animation-delay: .18s; }
-@keyframes ap-rise { from { opacity: 0; translate: 0 14px; } }
 .ap-stage {
   position: relative; width: clamp(980px,100%,1440px); left: 50%; transform: translateX(-50%);
-  margin-top: 48px; container-type: inline-size; animation-delay: .24s;
+  margin-top: 48px; container-type: inline-size; pointer-events: none;
+  --reveal-end: 400px;
+}
+.ap-stage-glow {
+  position: absolute; width: 60%; aspect-ratio: 1; left: 20%; top: -22%;
+  background: radial-gradient(closest-side, var(--lime), transparent);
+  opacity: .3;
+}
+.ap-stage-arc {
+  position: absolute; width: 72%; left: 14%; top: 39%; color: var(--brand);
+  mask-image: linear-gradient(140deg, transparent 28%, #000 75%);
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.ap-stage-arc circle { color: var(--on-action); }
+.ap-stage-arc path { opacity: .84; }
+@media (prefers-reduced-motion: no-preference) {
+  .ap-hero-copy > :not(.ap-promotion), .ap-stage > .ap-hand {
+    animation: ap-hero-enter 1.4s cubic-bezier(.13,.6,.25,1) backwards;
+  }
+  .ap-hero-copy > .ap-actions:focus-within { animation-duration: 0s; }
+  .ap-stage > .ap-hand { animation-delay: .15s; }
+  @keyframes ap-hero-enter { from { opacity: 0; } }
+
+  .ap-stage .ap-widget { animation: ap-hero-deal 1s linear calc(-1s * var(--deal-progress, 0)) both paused; }
+  .ap-stage .ap-stage-glow { animation: ap-hero-glow 1s linear calc(-1s * var(--glow-progress, 0)) both paused; }
+  @supports (animation-timeline: scroll(root block)) and (animation-range: 40px 400px) {
+    .ap-stage :is(.ap-widget, .ap-stage-glow) {
+      animation: ap-hero-deal auto linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 40px var(--reveal-end);
+    }
+    .ap-stage .ap-stage-glow {
+      animation-name: ap-hero-glow;
+      animation-range: 0px 70dvh;
+    }
+  }
+  @keyframes ap-hero-deal {
+    from { opacity: 0; transform: translateX(var(--travel)) scale(.92) rotate(var(--lean)); }
+    to { opacity: 1; transform: translateX(0) scale(1) rotate(var(--lean)); }
+  }
+  @keyframes ap-hero-glow {
+    from { opacity: .3; transform: translateY(0) scale(1); }
+    to { opacity: 1; transform: translateY(min(180px, 13cqw)) scale(1.1); }
+  }
 }
 .ap-hero::after {
   content: ""; position: absolute; bottom: 0; inset-inline: 0; height: 18%;
   background: linear-gradient(transparent,var(--canvas) 96%); pointer-events: none;
 }
 .ap-widget {
+  --travel: 176px; --lean: -3deg;
+  transform: rotate(var(--lean));
   position: absolute; display: flex; align-items: center; gap: 14px;
   padding: 18px 22px; border-radius: 26px;
   background: var(--glass); box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
   font: 430 clamp(14px,1.28cqw,18px)/1.25 "Aura Text", sans-serif; text-align: left;
 }
-.ap-widget small { font-size: .83em; color: var(--muted); display: block; }
+.ap-widget small { font-size: max(12px,.83em); color: var(--muted); display: block; }
 .ap-widget strong { display: block; font-weight: 560; }
-.ap-credit { top: 7%; right: 63%; padding-bottom: 36px; }
+.ap-stamps, .ap-cappuccino { flex-direction: column; align-items: flex-start; gap: 4px; }
+.ap-stamps { top: 10%; right: 65%; }
+.ap-stamps strong { font-size: 1.58em; letter-spacing: -.035em; }
+.ap-stamps > div { display: flex; gap: .36em; margin-top: .68em; }
+.ap-stamps svg { padding: .43em; width: 2em; height: 2em; background: var(--action); color: var(--on-action); border-radius: 50%; }
+.ap-cappuccino, .ap-goal { --travel: -176px; }
+.ap-cappuccino {
+  --lean: 3deg; left: 71%; top: 6%; width: 10.4em; aspect-ratio: .9; overflow: hidden;
+  justify-content: flex-end; color: var(--on-action); background: var(--action); isolation: isolate;
+}
+.ap-cappuccino img, .ap-cappuccino::before { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; object-fit: cover; }
+.ap-cappuccino::before { content: ""; z-index: 0; background: linear-gradient(transparent 20%, #081f34eb); }
+.ap-cappuccino strong, .ap-cappuccino span { position: relative; }
+.ap-cappuccino span { font-size: .85em; }
+.ap-credit { --lean: 2deg; top: 42%; right: 70%; padding-bottom: 36px; }
 .ap-credit svg { width: 30px; height: 30px; color: var(--brand); }
 .ap-credit strong { font-size: 1.48em; letter-spacing: -.03em; }
 .ap-credit-line { position: absolute; left: 22px; right: 22px; bottom: 18px; border-radius: 9px; height: 6px; background: linear-gradient(to right,var(--brand) 90%,var(--line) 90%); }
-.ap-goal { top: 24%; left: 67%; }
+.ap-goal { --lean: -2deg; top: 36%; left: 70%; }
 .ap-goal > div { border-radius: 50%; padding: 12px; color: var(--on-action); background: var(--action); }
 .ap-goal strong { margin-bottom: 4px; }
+@media (max-width: 1199px) {
+  .ap-stage { --reveal-end: 360px; }
+  .ap-widget { --travel: 140px; }
+  .ap-cappuccino, .ap-goal { --travel: -140px; }
+  .ap-stamps { display: none; }
+  .ap-credit { top: 11%; right: 64%; }
+}
 @media (max-width: 900px) {
   .ap-hero { padding-top: calc(100px + env(safe-area-inset-top,0px)); }
   .ap-hero-copy { width: calc(100% - 32px); gap: 18px; }
@@ -83,6 +131,12 @@
   .ap-credit-line { bottom: 12px; left: 16px; right: 16px; height: 4px; }
   .ap-goal > div { padding: 8px; }
 }
+@media (max-width: 809px) {
+  .ap-stage { --reveal-end: 300px; }
+  .ap-credit { --travel: 96px; right: 63%; }
+  .ap-goal { --travel: -96px; top: 24%; left: 67%; }
+  .ap-cappuccino, .ap-stage-arc { display: none; }
+}
 @media (min-width: 621px) and (max-width: 740px) {
   .ap-widget { font-size: 13px; padding-inline: 12px; }
   .ap-goal { left: auto; right: calc(50% - 47vw); }
@@ -93,9 +147,9 @@
   .ap-hero-copy p { font-size: 16px; line-height: 1.5; }
   .ap-stage { width: clamp(825px,215vw,985px); margin-top: 32px; }
   .ap-widget { font-size: 12px; }
-  .ap-credit { top: 41%; right: auto; left: calc(50% - min(46vw,225px)); }
+  .ap-credit { --lean: -2deg; top: 60%; right: auto; left: calc(50% - min(46vw,225px)); }
   .ap-credit svg { width: 21px; height: 21px; }
-  .ap-goal { left: auto; right: calc(50% - min(46vw,225px)); top: 62%; }
+  .ap-goal { --lean: 3deg; left: auto; right: calc(50% - min(46vw,225px)); top: 39%; }
   .ap-goal svg { width: 18px; height: 18px; }
   .ap-actions { width: 100%; gap: 10px; }
   .ap-actions .ap-button { padding-inline: 18px; font-size: 14px; }
@@ -115,7 +169,7 @@
 
 .ap-invite {
   isolation: isolate; position: relative; overflow: hidden; min-height: 680px; margin-block: 80px;
-  border-radius: 30px; background: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/aurora.avif") center/cover, linear-gradient(#035995,#0174aa,#072c4b);
+  border-radius: 30px; background: var(--ap-aurora-image) center/cover, linear-gradient(#035995,#0174aa,#072c4b);
   display: flex; flex-direction: column; align-items: center; gap: 32px; padding: 48px 40px 0; color: white;
 }
 .ap-invite h2 { max-width: 500px; text-align: center; text-shadow: 0 2px 18px #6b356952; }

@@ -87,7 +87,7 @@
 .ap-industry:is(:hover, :focus-visible) img { transform: scale(1.04); }
 .ap-industry:is(:hover, :focus-visible) .ap-industry-open {
   background-color: white;
-  color: var(--ink);
+  color: #081f34;
 }
 .ap-industry-reward {
   font: 500 20px/28px var(--heading);

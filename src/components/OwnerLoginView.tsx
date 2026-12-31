@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck, Store } from 'lucide-react';
-import { BUSINESS_TYPE_PRESETS, GLASS_BACKDROP_IMAGE } from '../data/seed';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { BUSINESS_TYPE_PRESETS } from '../data/seed';
 import { BusinessType, LoyaltyState } from '../types/loyalty';
 import { signInWithGoogleAccount } from '../services/googleAuth';
 import {
@@ -16,19 +16,18 @@ import {
   validateOwnerRegisterStep1,
   validateOwnerRegisterStep2,
 } from '../utils/ownerAuthLogic';
-import { DEFAULT_ACCENT_COLOR, buildAccentCssVariables } from '../utils/paletteLogic';
-import { GlassSegmentedControl } from './GlassSegmentedControl';
+import { DEFAULT_ACCENT_COLOR } from '../utils/paletteLogic';
 import { GoogleSignInButton, useGoogleAuthEnabled } from './GoogleSignInButton';
-import { LiquidGlassDefs } from './LiquidGlassDefs';
 import {
   ConnectedGoogleProfile,
   OwnerCustomizeFields,
   OwnerRegisterStep,
 } from './OwnerCustomizeFields';
-import {
-  ThreeUIAnimatedText,
-  ThreeUISparkleIcon,
-} from './ThreeUIButtonContent';
+import './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/foundation.css';
+import { ThemeSwitch, Wordmark } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Masthead';
+import { useLandingTheme } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/useLandingTheme';
+import { OwnerPassPreview } from './OwnerPassPreview';
+import './OwnerLoginView.css';
 
 const BUSINESS_TYPES = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[];
 
@@ -37,7 +36,7 @@ type OwnerAuthTab = 'login' | 'register';
 interface OwnerLoginViewProps {
   businessName: string;
   businessLogoUrl?: string;
-  accentColor?: string;
+  initialBusinessType?: BusinessType;
   initialTab?: OwnerAuthTab;
   status: OwnerAuthStatus | null;
   statusLoading: boolean;
@@ -57,7 +56,7 @@ interface OwnerLoginViewProps {
 export function OwnerLoginView({
   businessName,
   businessLogoUrl,
-  accentColor,
+  initialBusinessType = 'Café',
   initialTab = 'login',
   status,
   statusLoading,
@@ -71,14 +70,15 @@ export function OwnerLoginView({
   const [registerStep, setRegisterStep] = useState<OwnerRegisterStep>(1);
   const [googleProfile, setGoogleProfile] = useState<ConnectedGoogleProfile | null>(null);
   const [email, setEmail] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [regBusinessName, setRegBusinessName] = useState('');
-  const [regLogoUrl, setRegLogoUrl] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [regOwnerName, setRegOwnerName] = useState('');
   const [regOwnerRole, setRegOwnerRole] = useState('Dueño');
   const [regAccentColor, setRegAccentColor] = useState(DEFAULT_ACCENT_COLOR);
-  const [businessType, setBusinessType] = useState<BusinessType>('Café');
+  const [businessType, setBusinessType] = useState<BusinessType>(initialBusinessType);
   const [customBusinessType, setCustomBusinessType] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -101,9 +101,30 @@ export function OwnerLoginView({
   const isRegisterTab = authTab === 'register';
   const requireEmail = Boolean(status?.requireEmail ?? true);
 
-  const previewAccentVars = buildAccentCssVariables(
-    isRegisterTab ? regAccentColor : accentColor,
-  ) as React.CSSProperties;
+  const { theme, toggleTheme } = useLandingTheme();
+  const busy = submitting || googleLoading;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const errorMessage = useRef<HTMLParagraphElement>(null);
+  const lastStep = useRef(registerStep);
+
+  useEffect(() => {
+    if (lastStep.current !== registerStep && isRegisterTab) {
+      heading.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    lastStep.current = registerStep;
+  }, [registerStep, isRegisterTab]);
+
+  useEffect(() => {
+    if (error) errorMessage.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
+
+  function chooseTab(next: OwnerAuthTab) {
+    if (next === authTab || busy) return;
+    setAuthTab(next);
+    setShowPassword(false);
+    setError(null);
+  }
 
   const handleGoogleLogin = async () => {
     if (googleLoading || submitting) return;
@@ -197,7 +218,6 @@ export function OwnerLoginView({
         ownerName: regOwnerName,
         ownerRole: regOwnerRole,
         accentColor: regAccentColor,
-        logoUrl: regLogoUrl,
       });
       if (!check2.ok) {
         setError(check2.error ?? 'Completa el nombre de tu local y tu perfil.');
@@ -229,7 +249,6 @@ export function OwnerLoginView({
         businessType,
         customBusinessType,
         accentColor: regAccentColor,
-        logoUrl: regLogoUrl,
         googleAuthenticated: usingGoogle,
         allowedBusinessTypes: BUSINESS_TYPES,
       });
@@ -252,7 +271,6 @@ export function OwnerLoginView({
                 ? check.customBusinessType
                 : undefined,
             accentColor: check.accentColor,
-            logoUrl: check.logoUrl,
             qrBaseUrl,
           })
         : await registerOwnerBusiness({
@@ -268,7 +286,6 @@ export function OwnerLoginView({
                 ? check.customBusinessType
                 : undefined,
             accentColor: check.accentColor,
-            logoUrl: check.logoUrl,
             qrBaseUrl,
           });
       setSubmitting(false);
@@ -287,7 +304,7 @@ export function OwnerLoginView({
       return;
     }
 
-    const check = validateOwnerLoginInput({ email, password, requireEmail });
+    const check = validateOwnerLoginInput({ email: loginEmail, password: loginPassword, requireEmail });
     if (!check.ok) {
       setError(check.error ?? 'Revisa tus credenciales.');
       return;
@@ -295,7 +312,7 @@ export function OwnerLoginView({
     setSubmitting(true);
     const res = await loginOwner({
       email: check.email || undefined,
-      password,
+      password: loginPassword,
     });
     setSubmitting(false);
     if (!res.ok || !res.token) {
@@ -312,364 +329,143 @@ export function OwnerLoginView({
     });
   };
 
+  const title = statusLoading ? 'Verificando acceso' : isRegisterTab ? 'Registra tu negocio' : 'Inicia sesión';
+  const namedBusiness = businessName.trim() && businessName !== 'AuraPuntos';
+  const loginDescription = namedBusiness ? `Panel de ${businessName}` : 'Accede al panel de tu negocio.';
+
   return (
-    <div className="relative flex min-h-screen flex-col" style={previewAccentVars}>
-      <LiquidGlassDefs />
-
-      <div className="ambient-canvas" aria-hidden="true">
-        <img src={GLASS_BACKDROP_IMAGE} alt="" className="ambient-canvas-img" />
-      </div>
-
-      {/* Floating Header Bar */}
-      <header className="pointer-events-none sticky top-0 z-30 px-3 pt-[max(0.55rem,env(safe-area-inset-top))] sm:px-6 sm:pt-4">
-        <div className="threeui-header-bar pointer-events-auto mx-auto flex h-[50px] max-w-[1180px] items-center justify-between gap-3 rounded-full px-4 sm:h-[58px] sm:px-5">
-          <div
-            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[16px] font-bold tracking-[-0.03em] sm:text-[17px]"
-            style={{ color: 'var(--brand-fill-ink)' }}
-          >
-            <ThreeUISparkleIcon lit className="h-[18px] w-[18px] sm:h-[20px] sm:w-[20px]" />
-            <ThreeUIAnimatedText text="AuraPuntos" />
-          </div>
-
-          {onBackToLanding && (
-            <button
-              type="button"
-              onClick={onBackToLanding}
-              className="brand-header-ctrl inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-semibold transition-all sm:min-h-[38px] sm:px-4 sm:text-[13px]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Portada
-            </button>
-          )}
-        </div>
+    <div className="aura-landing ap-access" data-theme={theme} data-register={isRegisterTab} id="top">
+      <header className="ap-access-header">
+        <Wordmark onHome={onBackToLanding} disabled={busy} />
+        <ThemeSwitch theme={theme} onThemeChange={toggleTheme} />
+        {onBackToLanding && (
+          <button type="button" className="ap-access-home" disabled={busy} onClick={onBackToLanding}>
+            <ArrowLeft size={17} aria-hidden="true" /> Portada
+          </button>
+        )}
       </header>
 
-      {/* Centered Auth Card */}
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
-        <section
-          aria-labelledby="owner-auth-title"
-          className={`surface-content w-full rounded-[28px] p-6 sm:p-8 ${
-            isRegisterTab ? 'max-w-[600px]' : 'max-w-[440px]'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className="brand-icon-box flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl"
-              style={{
-                border: '1px solid var(--brand-fill-edge)',
-                boxShadow: '0 8px 20px -8px var(--accent-glow-58)',
-              }}
-            >
-              {isRegisterTab ? (
-                regLogoUrl ? (
-                  <img
-                    src={regLogoUrl}
-                    alt="Logo del nuevo local"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                )
-              ) : businessLogoUrl ? (
-                <img
-                  src={businessLogoUrl}
-                  alt={businessName}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <Lock className="h-5 w-5" aria-hidden="true" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-[12px] font-semibold text-[#5c5c61]">
-                {isRegisterTab
-                  ? regBusinessName.trim() || 'Nuevo negocio independiente'
-                  : `${businessName} · Panel del dueño`}
-              </p>
-              <h1
-                id="owner-auth-title"
-                className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-[#111113] sm:text-[24px]"
-              >
-                {statusLoading
-                  ? 'Verificando acceso'
-                  : isRegisterTab
-                  ? 'Registra tu negocio'
-                  : 'Inicia sesión'}
-              </h1>
+      <main className="ap-access-main">
+        <OwnerPassPreview
+          businessType={isRegisterTab ? businessType : initialBusinessType}
+          name={isRegisterTab ? regBusinessName : ''}
+          color={isRegisterTab && registerStep > 1 ? regAccentColor : undefined}
+        />
+        <section className="ap-auth-sheet" aria-labelledby="owner-auth-title">
+          <div className="ap-auth-heading">
+            {!isRegisterTab && businessLogoUrl && <img src={businessLogoUrl} alt="" />}
+            <div>
+              <h1 id="owner-auth-title" tabIndex={-1} ref={heading}>{title}</h1>
+              {!isRegisterTab && !statusLoading && <p>{loginDescription}</p>}
             </div>
           </div>
 
-          {!statusLoading && !statusError && (
-            <div className="mt-5">
-              <GlassSegmentedControl
-                ariaLabel="Acceso de dueño"
-                fullWidth
-                size="sm"
-                value={authTab}
-                onChange={(next) => {
-                  setAuthTab(next);
-                  if (next === 'register') setRegisterStep(1);
-                  setError(null);
-                }}
-                options={[
-                  { id: 'login', label: 'Iniciar sesión' },
-                  { id: 'register', label: 'Crear mi negocio' },
-                ]}
-              />
-            </div>
-          )}
-
           {statusLoading ? (
-            <div className="mt-6 space-y-3" aria-busy="true" aria-label="Cargando acceso">
-              <div className="h-4 w-4/5 animate-pulse rounded-full bg-black/[0.06]" />
-              <div className="h-12 w-full animate-pulse rounded-[14px] bg-black/[0.06]" />
-              <div className="h-12 w-full animate-pulse rounded-[14px] bg-black/[0.06]" />
-              <div className="h-12 w-full animate-pulse rounded-[16px] bg-black/[0.08]" />
+            <div className="ap-auth-loading" role="status" aria-label="Cargando acceso" aria-busy="true">
+              <span /><span /><span />
             </div>
           ) : statusError ? (
-            <div className="mt-6 space-y-4">
-              <p
-                role="alert"
-                className="rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-800"
-              >
-                {statusError}
-              </p>
-              <button
-                type="button"
-                onClick={onRetryStatus}
-                className="glass-tinted inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[16px] px-5 text-[14px] font-semibold"
-              >
-                Reintentar
-              </button>
-            </div>
+            <>
+              <p role="alert" className="ap-auth-error">{statusError}</p>
+              <button type="button" className="ap-auth-next" onClick={onRetryStatus}>Reintentar</button>
+            </>
           ) : (
             <>
-              <p className="mt-3 text-[14px] leading-relaxed text-[#5c5c61]">
-                {isRegisterTab
-                  ? registerStep === 1
-                    ? 'Paso 1 de 3 · Elige el tipo de negocio para adaptar tus premios.'
-                    : registerStep === 2
-                    ? 'Paso 2 de 3 · Personaliza tu logo, paleta de color y perfil.'
-                    : googleEnabled ? 'Paso 3 de 3 · Conecta Gmail o crea el acceso con correo y contraseña.' : 'Paso 3 de 3 · Crea el acceso con correo y contraseña.'
-                  : 'Ingresa con el correo y contraseña de tu negocio.'}
-              </p>
+              <div className="ap-auth-choice" role="group" aria-label="Acceso de dueño">
+                <button type="button" aria-pressed={!isRegisterTab} disabled={busy} onClick={() => chooseTab('login')}>Iniciar sesión</button>
+                <button type="button" aria-pressed={isRegisterTab} disabled={busy} onClick={() => chooseTab('register')}>Crear mi negocio</button>
+              </div>
 
-              <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
-                {isRegisterTab ? (
-                  <OwnerCustomizeFields
-                    step={registerStep}
-                    onStepChange={(next) => {
-                      setRegisterStep(next);
-                      setError(null);
-                    }}
-                    businessName={regBusinessName}
-                    onChangeBusinessName={setRegBusinessName}
-                    logoUrl={regLogoUrl}
-                    onChangeLogoUrl={setRegLogoUrl}
-                    ownerName={regOwnerName}
-                    onChangeOwnerName={setRegOwnerName}
-                    ownerRole={regOwnerRole}
-                    onChangeOwnerRole={setRegOwnerRole}
-                    accentColor={regAccentColor}
-                    onChangeAccentColor={setRegAccentColor}
-                    businessType={businessType}
-                    onChangeBusinessType={setBusinessType}
-                    customBusinessType={customBusinessType}
-                    onChangeCustomBusinessType={setCustomBusinessType}
-                    email={email}
-                    onChangeEmail={setEmail}
-                    password={password}
-                    onChangePassword={setPassword}
-                    confirmPassword={confirmPassword}
-                    onChangeConfirmPassword={setConfirmPassword}
-                    googleProfile={googleProfile}
-                    onGoogleConnect={googleEnabled ? handleGoogleConnectForWizard : undefined}
-                    onGoogleDisconnect={() => {
-                      setGoogleProfile(null);
-                      setEmail('');
-                    }}
-                    googleLoading={googleLoading}
-                    onClearError={() => setError(null)}
-                  />
-                ) : (
-                  <>
-                    {googleEnabled && <>
-                      <GoogleSignInButton enabled label="Continuar con Gmail" onClick={handleGoogleLogin} loading={googleLoading} disabled={submitting} />
-                      <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6e6e73]">
-                        <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
-                        <span>o con correo y contraseña</span>
-                        <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
-                      </div>
-                    </>}
-
-                    {requireEmail && (
-                      <div>
-                        <label
-                          htmlFor="owner-email"
-                          className="block text-[12px] font-semibold text-[#3a3a3c]"
-                        >
-                          Correo electrónico
-                        </label>
-                        <div className="relative mt-1.5">
-                          <Mail
-                            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6e6e73]"
-                            aria-hidden="true"
-                          />
-                          <input
-                            id="owner-email"
-                            name="email"
-                            type="email"
-                            autoComplete="username"
-                            value={email}
-                            onChange={(e) => {
-                              setEmail(e.target.value);
-                              if (error) setError(null);
-                            }}
-                            placeholder="dueno@tunegocio.com"
-                            className="ios-input min-h-[48px] w-full rounded-[14px] pl-10 pr-4 text-[15px]"
-                            required
-                          />
+              <form onSubmit={handleSubmit} noValidate aria-busy={busy}>
+                <fieldset disabled={busy} className="ap-access-fields">
+                  {isRegisterTab ? (
+                    <OwnerCustomizeFields
+                      step={registerStep}
+                      onStepChange={(next) => {
+                        setRegisterStep(next);
+                        setError(null);
+                      }}
+                      businessName={regBusinessName}
+                      onChangeBusinessName={setRegBusinessName}
+                      ownerName={regOwnerName}
+                      onChangeOwnerName={setRegOwnerName}
+                      ownerRole={regOwnerRole}
+                      onChangeOwnerRole={setRegOwnerRole}
+                      accentColor={regAccentColor}
+                      onChangeAccentColor={setRegAccentColor}
+                      businessType={businessType}
+                      onChangeBusinessType={setBusinessType}
+                      customBusinessType={customBusinessType}
+                      onChangeCustomBusinessType={setCustomBusinessType}
+                      email={email}
+                      onChangeEmail={setEmail}
+                      password={password}
+                      onChangePassword={setPassword}
+                      confirmPassword={confirmPassword}
+                      onChangeConfirmPassword={setConfirmPassword}
+                      googleProfile={googleProfile}
+                      onGoogleConnect={googleEnabled ? handleGoogleConnectForWizard : undefined}
+                      onGoogleDisconnect={() => {
+                        setGoogleProfile(null);
+                        setEmail('');
+                      }}
+                      googleLoading={googleLoading}
+                      onClearError={() => setError(null)}
+                    />
+                  ) : (
+                    <>
+                      {googleEnabled && <>
+                        <GoogleSignInButton enabled label="Continuar con Gmail" onClick={handleGoogleLogin} loading={googleLoading} disabled={submitting} />
+                        <div className="ap-auth-or">o con tu correo</div>
+                      </>}
+                      {requireEmail && (
+                        <div className="ap-field">
+                          <label htmlFor="owner-email">Correo electrónico</label>
+                          <div className="ap-input">
+                            <Mail size={18} aria-hidden="true" />
+                            <input id="owner-email" name="email" type="email" autoComplete="username"
+                              value={loginEmail} onChange={e => { setLoginEmail(e.target.value); setError(null); }}
+                              placeholder="tu@negocio.com" required />
+                          </div>
+                        </div>
+                      )}
+                      <div className="ap-field">
+                        <label htmlFor="owner-password">Contraseña</label>
+                        <div className="ap-input">
+                          <Lock size={18} aria-hidden="true" />
+                          <input id="owner-password" name="password" type={showPassword ? 'text' : 'password'}
+                            autoComplete="current-password" value={loginPassword}
+                            onChange={e => { setLoginPassword(e.target.value); setError(null); }}
+                            placeholder="Tu contraseña" required />
+                          <button type="button" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                            onClick={() => setShowPassword(prev => !prev)}>
+                            {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                          </button>
                         </div>
                       </div>
-                    )}
+                    </>
+                  )}
+                  {error && <p ref={errorMessage} className="ap-auth-error" role="alert">{error}</p>}
 
-                    <div>
-                      <label
-                        htmlFor="owner-password"
-                        className="block text-[12px] font-semibold text-[#3a3a3c]"
-                      >
-                        Contraseña
-                      </label>
-                      <div className="relative mt-1.5">
-                        <Lock
-                          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6e6e73]"
-                          aria-hidden="true"
-                        />
-                        <input
-                          id="owner-password"
-                          name="password"
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          value={password}
-                          onChange={(e) => {
-                            setPassword(e.target.value);
-                            if (error) setError(null);
-                          }}
-                          placeholder="Tu contraseña"
-                          className="ios-input min-h-[48px] w-full rounded-[14px] pl-10 pr-12 text-[15px]"
-                          required
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                          className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#5c5c61] transition-colors hover:bg-black/[0.06] hover:text-[#111113]"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {error && (
-                  <p
-                    role="alert"
-                    className="rounded-[13px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800"
-                  >
-                    {error}
-                  </p>
-                )}
-
-                {isRegisterTab ? (
-                  <div className="flex items-center gap-2.5 pt-1">
-                    {registerStep > 1 && (
-                      <button
-                        key="owner-wizard-back"
-                        type="button"
-                        onClick={() => {
-                          setRegisterStep((prev) =>
-                            prev > 1 ? ((prev - 1) as OwnerRegisterStep) : 1,
-                          );
-                          setError(null);
-                        }}
-                        className="btn-secondary inline-flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] px-4 text-[14px] font-semibold text-[#111113]"
-                      >
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        Atrás
+                  <div className="ap-auth-actions">
+                    {isRegisterTab && registerStep > 1 && (
+                      <button type="button" className="ap-auth-back" onClick={() => {
+                        setRegisterStep(registerStep === 3 ? 2 : 1);
+                        setError(null);
+                      }}>
+                        <ArrowLeft size={17} aria-hidden="true" /> Atrás
                       </button>
                     )}
-
-                    {registerStep < 3 ? (
-                      <button
-                        key="owner-wizard-next"
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleNextStep();
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="glass-tinted inline-flex min-h-[50px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[16px] px-5 text-[15px] font-semibold"
-                      >
-                        <ThreeUIAnimatedText text="Continuar" />
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    ) : (
-                      <button
-                        key="owner-wizard-submit"
-                        type="submit"
-                        disabled={submitting || googleLoading}
-                        className="glass-tinted inline-flex min-h-[50px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[16px] px-5 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {submitting ? (
-                          <span>Creando negocio…</span>
-                        ) : (
-                          <>
-                            <Store className="h-4 w-4" aria-hidden="true" />
-                            <ThreeUIAnimatedText text="Crear mi negocio y entrar" />
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </>
-                        )}
-                      </button>
-                    )}
+                    <button type="submit" className="ap-auth-next" disabled={busy}>
+                      {isRegisterTab
+                        ? registerStep < 3 ? 'Continuar' : submitting ? 'Creando negocio…' : 'Crear y entrar'
+                        : submitting ? 'Entrando…' : 'Entrar al panel'}
+                      {!busy && <ArrowRight size={18} aria-hidden="true" />}
+                    </button>
                   </div>
-                ) : (
-                  <button
-                    key="owner-login-submit"
-                    type="submit"
-                    disabled={submitting || googleLoading}
-                    className="glass-tinted inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[16px] px-5 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {submitting ? (
-                      <span>Entrando…</span>
-                    ) : (
-                      <>
-                        <ThreeUIAnimatedText text="Entrar al panel" />
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </>
-                    )}
-                  </button>
-                )}
+                </fieldset>
               </form>
             </>
-          )}
-
-          {onBackToLanding && (
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2 border-t border-black/[0.08] pt-4">
-              <button
-                type="button"
-                onClick={onBackToLanding}
-                className="btn-inactive-hover inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-[#5c5c61]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Volver a la portada</span>
-              </button>
-            </div>
           )}
         </section>
       </main>

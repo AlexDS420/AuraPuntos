@@ -124,10 +124,11 @@ export function CustomerAuthSheet({
   const [ownerGoogleProfile, setOwnerGoogleProfile] = useState<ConnectedGoogleProfile | null>(null);
   const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
+  const [ownerLoginEmail, setOwnerLoginEmail] = useState('');
+  const [ownerLoginPassword, setOwnerLoginPassword] = useState('');
   const [ownerConfirmPassword, setOwnerConfirmPassword] = useState('');
   const [showOwnerPassword, setShowOwnerPassword] = useState(false);
   const [ownerBusinessName, setOwnerBusinessName] = useState('');
-  const [ownerLogoUrl, setOwnerLogoUrl] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [ownerRole, setOwnerRole] = useState('Dueño');
   const [ownerAccentColor, setOwnerAccentColor] = useState(DEFAULT_ACCENT_COLOR);
@@ -152,10 +153,11 @@ export function CustomerAuthSheet({
     setOwnerGoogleProfile(null);
     setOwnerEmail('');
     setOwnerPassword('');
+    setOwnerLoginEmail('');
+    setOwnerLoginPassword('');
     setOwnerConfirmPassword('');
     setShowOwnerPassword(false);
     setOwnerBusinessName('');
-    setOwnerLogoUrl('');
     setOwnerName('');
     setOwnerRole('Dueño');
     setOwnerAccentColor(DEFAULT_ACCENT_COLOR);
@@ -298,7 +300,6 @@ export function CustomerAuthSheet({
         ownerName,
         ownerRole,
         accentColor: ownerAccentColor,
-        logoUrl: ownerLogoUrl,
       });
       if (!check2.ok) {
         setError(check2.error ?? 'Completa el nombre de tu local y tu perfil.');
@@ -317,8 +318,8 @@ export function CustomerAuthSheet({
     if (role === 'owner') {
       if (ownerMode === 'login') {
         const check = validateOwnerLoginInput({
-          email: ownerEmail,
-          password: ownerPassword,
+          email: ownerLoginEmail,
+          password: ownerLoginPassword,
           requireEmail: true,
         });
         if (!check.ok) {
@@ -329,7 +330,7 @@ export function CustomerAuthSheet({
         try {
           const res = await loginOwner({
             email: check.email,
-            password: ownerPassword,
+            password: ownerLoginPassword,
           });
           if (!res.ok || !res.token) {
             setError(res.error ?? 'Correo o contraseña incorrectos.');
@@ -367,7 +368,6 @@ export function CustomerAuthSheet({
         businessType: ownerBusinessType,
         customBusinessType: ownerCustomBusinessType,
         accentColor: ownerAccentColor,
-        logoUrl: ownerLogoUrl,
         googleAuthenticated: usingGoogle,
         allowedBusinessTypes: BUSINESS_TYPES,
       });
@@ -392,7 +392,6 @@ export function CustomerAuthSheet({
                   ? check.customBusinessType
                   : undefined,
               accentColor: check.accentColor,
-              logoUrl: check.logoUrl,
               qrBaseUrl,
             })
           : await registerOwnerBusiness({
@@ -408,7 +407,6 @@ export function CustomerAuthSheet({
                   ? check.customBusinessType
                   : undefined,
               accentColor: check.accentColor,
-              logoUrl: check.logoUrl,
               qrBaseUrl,
             });
         if (!res.ok || !res.token || !res.businessId) {
@@ -504,9 +502,9 @@ export function CustomerAuthSheet({
         ? registerStep === 1
           ? 'Paso 1 de 3 · Elige el tipo de negocio.'
           : registerStep === 2
-          ? 'Paso 2 de 3 · Personaliza color, logo y perfil.'
-          : 'Paso 3 de 3 · Crea tu acceso con Gmail o correo.'
-        : 'Ingresa con Gmail o con el correo y contraseña de tu negocio.'
+          ? 'Paso 2 de 3 · Personaliza el color y tu perfil.'
+          : 'Paso 3 de 3 · Crea el acceso a tu negocio.'
+        : 'Accede al panel de tu negocio.'
       : mode === 'register'
       ? 'Regístrate con Gmail o con tu número de celular.'
       : 'Ingresa con tu cuenta de Gmail o tu número de celular.';
@@ -578,6 +576,8 @@ export function CustomerAuthSheet({
             size="sm"
             value={ownerMode}
             onChange={(next) => {
+              if (submitting || googleLoading) return;
+              setShowOwnerPassword(false);
               setOwnerMode(next);
               if (next === 'register') setRegisterStep(1);
               setError(null);
@@ -732,9 +732,9 @@ export function CustomerAuthSheet({
                     id="sheet-owner-email"
                     type="email"
                     autoComplete="username"
-                    value={ownerEmail}
+                    value={ownerLoginEmail}
                     onChange={(e) => {
-                      setOwnerEmail(e.target.value);
+                      setOwnerLoginEmail(e.target.value);
                       if (error) setError(null);
                     }}
                     placeholder="dueno@tunegocio.com"
@@ -756,9 +756,9 @@ export function CustomerAuthSheet({
                     id="sheet-owner-password"
                     type={showOwnerPassword ? 'text' : 'password'}
                     autoComplete="current-password"
-                    value={ownerPassword}
+                    value={ownerLoginPassword}
                     onChange={(e) => {
-                      setOwnerPassword(e.target.value);
+                      setOwnerLoginPassword(e.target.value);
                       if (error) setError(null);
                     }}
                     placeholder="••••••••"
@@ -784,6 +784,7 @@ export function CustomerAuthSheet({
                 <button
                   type="button"
                   onClick={() => {
+                    setShowOwnerPassword(false);
                     setOwnerMode('register');
                     setRegisterStep(1);
                     setError(null);
@@ -805,8 +806,6 @@ export function CustomerAuthSheet({
               }}
               businessName={ownerBusinessName}
               onChangeBusinessName={setOwnerBusinessName}
-              logoUrl={ownerLogoUrl}
-              onChangeLogoUrl={setOwnerLogoUrl}
               ownerName={ownerName}
               onChangeOwnerName={setOwnerName}
               ownerRole={ownerRole}
@@ -824,7 +823,7 @@ export function CustomerAuthSheet({
               confirmPassword={ownerConfirmPassword}
               onChangeConfirmPassword={setOwnerConfirmPassword}
               googleProfile={ownerGoogleProfile}
-                    onGoogleConnect={googleEnabled ? handleOwnerGoogleConnectForWizard : undefined}
+              onGoogleConnect={googleEnabled ? handleOwnerGoogleConnectForWizard : undefined}
               onGoogleDisconnect={() => {
                 setOwnerGoogleProfile(null);
                 setOwnerEmail('');

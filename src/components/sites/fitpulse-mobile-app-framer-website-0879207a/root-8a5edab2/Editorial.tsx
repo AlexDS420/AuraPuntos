@@ -1,32 +1,37 @@
-import {
-  ChartNoAxesColumn, Coffee, Croissant, IceCreamCone, Scissors, ShoppingBag,
-  Star, Store, Ticket, Utensils,
-} from 'lucide-react';
+import { ChartNoAxesColumn, Star, Ticket } from 'lucide-react';
+import { BUSINESS_ICONS } from '../../../LiquidCard';
 import { Handset } from './Handset';
-import { HERO_COUNTER_IMAGE, PREVIEW_INDUSTRIES, REWARD_EXAMPLES } from './catalog';
+import {
+  HERO_COUNTER_IMAGE, PREVIEW_INDUSTRIES, REWARD_EXAMPLES,
+  RUBRO_CAFE_IMAGE as cafe, RUBRO_BARBER_IMAGE as barber, RUBRO_BAKERY_IMAGE as bakery,
+} from './catalog';
 import './Editorial.css';
 
 const introduction = 'Con AuraPuntos, cada compra cuenta. Tú eliges los premios y tus clientes ven cuánto les falta para canjearlos.';
-const [cafe, barber, bakery] = PREVIEW_INDUSTRIES.map(item => item.imageUrl);
 const [latte, coldBrew, cake, brunch] = REWARD_EXAMPLES.map(item => item.image);
 const gallery = [
   [cake, barber], [coldBrew, bakery, brunch], [cafe], [latte], [HERO_COUNTER_IMAGE],
   [bakery], [brunch, barber, cake], [cafe, coldBrew],
 ];
 
-export function Intro() {
+export function Intro({ onChoose }: { onChoose: (id: string) => void }) {
   return <>
-    <div className="ap-wrap ap-local">
-      <span className="ap-tag"><Store aria-hidden="true" />Para negocios como el tuyo</span>
+    <section className="ap-wrap ap-local" aria-labelledby="ap-local-title">
+      <div className="ap-intro">
+        <h2 className="ap-title" id="ap-local-title">Para negocios como el tuyo</h2>
+        <p>Elige tu giro para ver una tarjeta con puntos y premios de ejemplo.</p>
+      </div>
       <ul>
-        <li><Coffee />Cafeterías</li>
-        <li><Scissors />Barberías</li>
-        <li><Croissant />Panaderías</li>
-        <li><IceCreamCone />Heladerías</li>
-        <li><Utensils />Restaurantes</li>
-        <li><ShoppingBag />Tiendas</li>
+        {PREVIEW_INDUSTRIES.map(({ id, icon, businessType }) => {
+          const Icon = BUSINESS_ICONS[icon];
+          return <li key={id}>
+            <button type="button" onClick={() => onChoose(id)}>
+              <Icon aria-hidden="true" />{businessType}
+            </button>
+          </li>;
+        })}
       </ul>
-    </div>
+    </section>
 
     <section className="ap-wrap ap-section ap-about" id="landing-nosotros" aria-labelledby="ap-about-title">
       <div className="ap-intro">

@@ -1,4 +1,6 @@
 import type { AppAspectMode, BusinessType } from '../../../../types/loyalty';
+import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
+import { DASHBOARD_PALETTES } from '../../../../utils/paletteLogic';
 import HERO_COUNTER_IMAGE from '../../../../assets/images/hero_aurapuntos_counter_1798652013153.jpg';
 import RUBRO_CAFE_IMAGE from '../../../../assets/images/rubro_cafeteria_bar_1798652012082.jpg';
 import RUBRO_BARBER_IMAGE from '../../../../assets/images/rubro_barberia_salon_1798652012680.jpg';
@@ -35,11 +37,8 @@ export const REWARD_EXAMPLES = [
   },
 ];
 
-interface PreviewIndustryPreset {
-  id: string;
-  label: string;
+interface FeaturedIndustry {
   businessName: string;
-  businessType: BusinessType;
   accentHex: string;
   aspectMode: AppAspectMode;
   memberName: string;
@@ -48,12 +47,9 @@ interface PreviewIndustryPreset {
   imageAlt: string;
 }
 
-export const PREVIEW_INDUSTRIES: PreviewIndustryPreset[] = [
-  {
-    id: 'cafe',
-    label: 'Café y Espresso',
+const featured: Partial<Record<BusinessType, FeaturedIndustry>> = {
+  Café: {
     businessName: 'Café Origen',
-    businessType: 'Café',
     accentHex: '#059669',
     aspectMode: 'color',
     memberName: 'Camila Torres',
@@ -61,11 +57,8 @@ export const PREVIEW_INDUSTRIES: PreviewIndustryPreset[] = [
     imageUrl: RUBRO_CAFE_IMAGE,
     imageAlt: 'Barra de café de especialidad preparando espresso y arte latte',
   },
-  {
-    id: 'barberia',
-    label: 'Barbería y Estudio',
+  Barbería: {
     businessName: 'Navaja & Co.',
-    businessType: 'Barbería',
     accentHex: '#e6192e',
     aspectMode: 'dark',
     memberName: 'Mateo Salcedo',
@@ -73,11 +66,8 @@ export const PREVIEW_INDUSTRIES: PreviewIndustryPreset[] = [
     imageUrl: RUBRO_BARBER_IMAGE,
     imageAlt: 'Estudio moderno de barbería con sillón minimalista e iluminación natural',
   },
-  {
-    id: 'panaderia',
-    label: 'Panadería y Boutique',
+  Panadería: {
     businessName: 'Panadería Aurora',
-    businessType: 'Panadería',
     accentHex: '#7c3aed',
     aspectMode: 'dark',
     memberName: 'Valeria Paredes',
@@ -85,5 +75,25 @@ export const PREVIEW_INDUSTRIES: PreviewIndustryPreset[] = [
     imageUrl: RUBRO_BAKERY_IMAGE,
     imageAlt: 'Mostrador artesanal con croissants dorados y pan de masa madre',
   },
-];
-export { HERO_COUNTER_IMAGE };
+};
+
+// Registration and the public demo share the same categories and rewards.
+const businessTypes = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[];
+export const PREVIEW_INDUSTRIES = businessTypes.map((businessType, index) => {
+  const preset = BUSINESS_TYPE_PRESETS[businessType];
+  const example = featured[businessType];
+  return {
+    id: businessType.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replaceAll(' ', '-'),
+    businessType,
+    icon: preset.icon,
+    businessName: example?.businessName ?? preset.defaultBusinessName,
+    memberName: example?.memberName ?? 'Camila Torres',
+    points: example?.points ?? Math.max(0, preset.rewards[0].pointsCost - 3),
+    accentHex: example?.accentHex ?? DASHBOARD_PALETTES[index % DASHBOARD_PALETTES.length].hex,
+    aspectMode: example?.aspectMode ?? 'color',
+    imageUrl: example?.imageUrl,
+    imageAlt: example?.imageAlt,
+  };
+});
+
+export { HERO_COUNTER_IMAGE, RUBRO_CAFE_IMAGE, RUBRO_BARBER_IMAGE, RUBRO_BAKERY_IMAGE };

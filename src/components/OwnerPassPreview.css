@@ -1,0 +1,46 @@
+.ap-pass { position: relative; container-type: inline-size; }
+.ap-pass-stack { width: 83%; aspect-ratio: 420/265; position: relative; margin: 16% auto 21%; }
+.ap-pass-front, .ap-pass-stack::before, .ap-pass-stack::after {
+  position: absolute; inset: 0; border-radius: 6cqw;
+  box-shadow: inset 1px 1px 1px #ffffffae, inset -1px -1px 2px #fff6,
+    0 20px 42px -12px #032c5e52, 0 1px 1px #00234642;
+}
+.ap-pass-stack::before, .ap-pass-stack::after { content: ""; }
+.ap-pass-stack::before { transform: translate(2%,-15%) rotate(10deg); background: linear-gradient(120deg,#d8f5ffcc,#7fc1fab0); }
+.ap-pass-stack::after { transform: translate(1%,-8%) rotate(2deg); background: linear-gradient(115deg, #0666af,#56d3fb); }
+.ap-pass-front {
+  transform: rotate(-6deg); overflow: hidden; padding: 5.4cqw; z-index: 1;
+  display: flex; flex-direction: column; color: #fff;
+  background:
+    radial-gradient(ellipse at 102% -18%, #c6fbff96, transparent 51%),
+    linear-gradient(144deg,color-mix(in srgb, var(--pass-color), #001836 68%),color-mix(in srgb, var(--pass-color), #012044 26%) 52%,color-mix(in srgb, var(--pass-color), #00142d 82%));
+}
+.ap-pass-front::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(179deg, #0017378c 12%, transparent 48%, #0115348c 75%);
+}
+.ap-pass-wave { position: absolute; inset: 0; width: 100%; stroke: #b9f5ff57; stroke-width: .75; mask-image: linear-gradient(transparent 12%, black 38%, black 60%, transparent 85%); }
+.ap-pass-brand, .ap-pass-score, .ap-pass-bar { position: relative; text-shadow: 0 1px 5px #00274b7a; }
+.ap-pass-brand, .ap-pass-ticket { display: flex; align-items: center; gap: 2.6cqw; }
+.ap-pass-brand i, .ap-pass-ticket i {
+  flex: none; display: grid; place-items: center; width: 9.2cqw; height: 9.2cqw; border-radius: 50%;
+  background: #00193230; border: 1px solid #fff6;
+}
+.ap-pass i svg { width: 56%; height: 56%; }
+.ap-pass-brand strong { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 510 4.7cqw/1.2 var(--heading); }
+.ap-pass-star { flex: none; width: 6cqw; height: 6cqw; filter: drop-shadow(0 0 9px #fff9); }
+.ap-pass-score { margin-top: auto; font-size: 3.6cqw; font-weight: 470; }
+.ap-pass-score span { font: 530 12cqw/1 var(--heading); letter-spacing: -.045em; }
+.ap-pass-bar { height: 1.2cqw; border-radius: 12px; margin-top: 2cqw; background: #ffffff35; }
+.ap-pass-bar span { display: block; height: 100%; border-radius: inherit; background: white; box-shadow: 0 0 8px #b4f9ff9c; }
+.ap-pass-ticket {
+  position: absolute; right: -6%; top: 87%; z-index: 2; transform: rotate(5deg); max-width: 84%;
+  background: var(--panel); box-shadow: var(--glass-shadow); padding: 2.6cqw 4cqw 2.6cqw 2.6cqw;
+  border-radius: 4cqw; text-align: left;
+}
+.ap-pass-ticket i { background: var(--action); color: var(--on-action); }
+.ap-pass-ticket small, .ap-pass-ticket strong { display: block; line-height: 1.35; }
+.ap-pass-ticket small { color: var(--muted); font-size: max(12px, 2.6cqw); }
+.ap-pass-ticket strong { font-size: max(13px,3.25cqw); font-weight: 520; }
+.ap-pass figcaption { text-align: center; font-size: 14px; color: var(--ink); }
+@media (max-width: 900px) { .ap-pass { display: none; } }

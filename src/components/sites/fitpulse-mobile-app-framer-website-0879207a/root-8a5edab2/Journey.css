@@ -47,7 +47,7 @@
 .ap-device {
   position: relative; height: min(560px,100%); aspect-ratio: 1; container-type: inline-size;
   filter: drop-shadow(0 14px 16px #04233d33);
-  background: url('/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/frame.avif') center / contain no-repeat;
+  background: var(--ap-frame-image) center / contain no-repeat;
 }
 .ap-screen {
   /* The illustrative phone keeps its own palette, independent of the landing theme. */
@@ -63,14 +63,17 @@
 .landing-journey-shot-frame img { display: block; width: 100%; height: auto; max-height: 31cqw; object-fit: contain; border-radius: 1.7cqw; }
 .ap-register-shot { width: fit-content; max-width: 100%; padding: clamp(14px,2vw,24px); border-radius: clamp(24px,calc(2vw + 10px),34px); box-shadow: 0 24px 52px -15px #04233d47; }
 .ap-register-shot img { width: auto; max-width: 100%; border-radius: 10px; max-height: 515px; }
-.ap-cover { position: relative; display: flex; align-items: end; flex: 1; padding: 2cqw; isolation: isolate; color: white; }
-.ap-cover img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; z-index: -1; border-radius: 3cqw; filter: brightness(.72); }
+.ap-cover { position: relative; display: flex; align-items: end; flex: 1; padding: 2cqw; isolation: isolate; color: white; border-radius: 3cqw; }
+.ap-cover::before { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; background: linear-gradient(transparent 34%, #03142ad9); }
+.ap-screen .ap-cover > svg { position: absolute; inset: 0 0 4cqw; width: 10cqw; height: 10cqw; margin: auto; }
+.ap-cover img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; z-index: -2; border-radius: inherit; }
 .ap-stats { display: flex; gap: 1cqw; }
 .ap-stats span, .ap-balance, .ap-sample-perk { display: flex; gap: 1.6cqw; background: white; padding: 1.8cqw; border-radius: 2cqw; align-items: center; font-size: 2.1cqw; }
 .ap-stats span { flex: 1; flex-direction: column; gap: 0; }
 .ap-stats span b { font-size: 4cqw; }
 .ap-sample-perk { flex: 1; }
 .ap-sample-perk img { width: 10cqw; height: 10cqw; border-radius: 1.4cqw; object-fit: cover; }
+.ap-perk-level { display: grid; place-items: center; flex: 0 0 8cqw; height: 8cqw; border-radius: 50%; background: #e4effa; font-size: 3cqw; color: #00588d; }
 .ap-sample-perk small { display: block; margin-top: 1cqw; color: #00588d; font-size: 2cqw; }
 .ap-slides figure:nth-child(4) .ap-screen { background: #082f49; color: white; text-align: center; }
 .ap-progress { margin: 5cqw auto; border-radius: 50%; padding: 2cqw; }
@@ -91,12 +94,13 @@
 .ap-preview-window { min-width: 0; grid-template-columns: minmax(0,1fr); width: 100%; max-width: 540px; background: var(--panel); border-radius: 32px; min-height: 488px; padding: 32px; display: grid; gap: 24px; align-content: center; text-align: center; box-shadow: 0 20px 52px #082f4924; }
 .ap-preview-window h3 { font: 500 24px/1.2 var(--heading); }
 .ap-preview-window a { display: grid; place-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; color: var(--brand); }
-.ap-business-choices { display: grid; gap: 12px; }
-.ap-business-choices button { display: flex; align-items: center; gap: 16px; padding: 8px; background: var(--soft); border-radius: 20px; font-weight: 400; }
-.ap-business-choices button[aria-pressed=true] { color: var(--brand); font-weight: 500; box-shadow: inset 0 0 0 2px currentColor; }
-.ap-business-choices button:hover { color: var(--brand); }
-.ap-business-choices img { height: 64px; width: 64px; border-radius: 12px; object-fit: cover; }
-.ap-business-choices svg { margin-left: auto; margin-right: 12px; }
+.ap-business-choices { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
+.ap-industry-picker { width: 100%; min-width: 0; min-height: 48px; padding: 8px 14px; border-radius: 16px; font-size: 16px; color: var(--ink); background: var(--soft); border: 1px solid var(--line); }
+.ap-industry-picker option { background: var(--panel); }
+.ap-business-choices p { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--brand); font-weight: 500; }
+.ap-business-choices p svg { width: 20px; height: 20px; }
+.ap-business-choices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; padding-block: 12px; border-top: 1px solid var(--line); }
+.ap-business-choices li span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ap-swatches,.ap-looks { display: flex; gap: 4px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .ap-swatches button { width: 44px; height: 44px; border: 5px solid var(--panel); border-radius: 50%; }
 .ap-swatches button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--panel), 0 0 0 2px var(--ink); }
@@ -137,8 +141,7 @@
   .ap-brand-slide:last-child { margin-top: 16px; }
   .ap-preview-window { padding: 24px 12px; border-radius: 20px; min-height: 0; gap: 20px; }
   .ap-swatches { row-gap: 10px; }
-  .ap-business-choices button { font-size: 14px; gap: 10px; }
-  .ap-business-choices img { width: 44px; height: 44px; }
+  .ap-business-choices { font-size: 14px; gap: 16px; }
   .landing-card-capture { padding: 6px; }
 }
 

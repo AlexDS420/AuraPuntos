@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Coffee, Gift, Pause, Play } from 'lucide-react';
 import { Handset, PhoneMask } from './Handset';
 import { LANDING_PLANS } from '../../../../utils/landingLogic';
+import cappuccino from '../../../../assets/images/reward_cappuccino_1798573003601.jpg';
 import './Hero.css';
 
 export type Actions = { onRegister: () => void; onLogin: () => void };
@@ -28,17 +29,75 @@ export function Hero({ onRegister, onPromo }: Pick<Actions,'onRegister'> & { onP
         <a className="ap-button secondary" href="#landing-recorrido"><Play size={12} fill="currentColor" aria-hidden="true"/>Ver demo</a>
       </div>
     </div>
-    <div className="ap-stage" role="img" aria-label="Ejemplo de Café Origen. Camila tiene 27 de 30 puntos, 4 visitas y le faltan 3 puntos para su capuchino.">
-      <Handset />
-      <div className="ap-widget ap-credit" aria-hidden="true">
-        <Gift/><div><small>Puntos de Camila</small><strong>27 de 30</strong></div>
-        <div className="ap-credit-line" />
-      </div>
-      <div className="ap-widget ap-goal" aria-hidden="true">
-        <div><Coffee/></div><span><strong>Tu próximo café</strong><small>Faltan 3 puntos</small></span>
-      </div>
-    </div>
+    <HeroStage />
   </section>;
+}
+
+function HeroStage() {
+  const stage = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || CSS.supports('(animation-timeline: scroll(root block)) and (animation-range: 40px 400px)')) return;
+
+    // Scrub the same keyframes in browsers without native scroll timelines.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    let end = 400;
+    let last = -1;
+    const update = () => {
+      frame = 0;
+      const haloEnd = innerHeight * .7;
+      const y = Math.min(Math.max(0, scrollY), Math.max(end, haloEnd));
+      if (last === y || reduced.matches) return;
+      last = y;
+      el.style.setProperty('--deal-progress', String(Math.min(1, Math.max(0, (y - 40) / (end - 40)))));
+      el.style.setProperty('--glow-progress', String(Math.min(1, y / haloEnd)));
+    };
+    const schedule = () => {
+      if (!frame && !reduced.matches) frame = requestAnimationFrame(update);
+    };
+    const measure = () => {
+      end = parseFloat(getComputedStyle(el).getPropertyValue('--reveal-end')) || 400;
+      last = -1;
+      schedule();
+    };
+    measure();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', measure);
+    reduced.addEventListener('change', measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', measure);
+      reduced.removeEventListener('change', measure);
+    };
+  }, []);
+
+  return <div ref={stage} className="ap-stage" role="img" aria-label="Ejemplo de Café Origen. Camila tiene 27 de 30 puntos, 4 visitas y le faltan 3 puntos para su capuchino.">
+    <div className="ap-stage-glow" aria-hidden="true" />
+    <svg className="ap-stage-arc" viewBox="0 0 900 380" fill="none" aria-hidden="true">
+      <path d="M8 367Q311 -95 883 100" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 6" strokeLinecap="round"/>
+      <circle cx="883" cy="100" r="4" fill="currentColor"/>
+    </svg>
+    <div className="ap-widget ap-stamps" aria-hidden="true">
+      <small>Café Origen</small>
+      <strong>4 visitas</strong>
+      <div><Coffee/><Coffee/><Coffee/><Coffee/></div>
+    </div>
+    <div className="ap-widget ap-cappuccino" aria-hidden="true">
+      <img src={cappuccino} alt=""/>
+      <strong>Capuchino</strong><span>30 puntos</span>
+    </div>
+    <Handset />
+    <div className="ap-widget ap-credit" aria-hidden="true">
+      <Gift/><div><small>Puntos de Camila</small><strong>27 de 30</strong></div>
+      <div className="ap-credit-line" />
+    </div>
+    <div className="ap-widget ap-goal" aria-hidden="true">
+      <div><Coffee/></div><span><strong>Tu próximo café</strong><small>Faltan 3 puntos</small></span>
+    </div>
+  </div>;
 }
 
 export function Invitation({ onLogin, onRegister }: Actions) {

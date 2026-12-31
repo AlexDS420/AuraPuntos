@@ -1,26 +1,32 @@
-.aura-landing .ap-local {
-  --tag-color: #ec8a13;
-  display: grid;
-  justify-items: center;
-  padding: 120px 0;
-  gap: 64px;
-}
+.aura-landing .ap-local { padding: 80px 0 48px; }
+.aura-landing .ap-local .ap-intro { max-width: 760px; margin-bottom: 40px; }
 .aura-landing .ap-local ul {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  column-gap: clamp(12px,3vw,48px);
+  width: min(100%, 1060px);
+  margin-inline: auto;
+}
+.ap-local li { display: flex; padding-block: 5px; border-bottom: 1px solid var(--line); }
+.ap-local button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: min(100%, 880px);
-  color: var(--muted);
-  font: 600 20px/32px var(--heading);
-  letter-spacing: -.025em;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  gap: 12px;
+  border-radius: 18px;
+  font: 460 18px/1.3 var(--heading);
+  text-align: left;
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+  transition: background-color .15s, box-shadow .15s, color .15s;
 }
-.aura-landing .ap-local li { display: flex; align-items: center; gap: 5px; }
-.aura-landing .ap-local li svg { width: 1.1em; height: 1.1em; }
-.aura-landing .ap-local li:nth-child(1) { font: 500 21px/32px Georgia, serif; }
-.aura-landing .ap-local li:nth-child(2) { font: 400 16px/32px var(--mono); letter-spacing: .04em; text-transform: uppercase; }
-.aura-landing .ap-local li:nth-child(3) { font-weight: 700; transform: skewX(-8deg); }
-.aura-landing .ap-local li:nth-child(4) { font-size: 16px; }
-.aura-landing .ap-local li:nth-child(5) { font-size: 16px; letter-spacing: .01em; text-transform: uppercase; }
+.ap-local svg { width: 23px; height: 23px; stroke-width: 1.7; flex-shrink: 0; color: var(--brand); }
+.ap-local button:is(:active, :focus-visible) { color: var(--brand); background: var(--soft); }
+@media (hover:hover) and (pointer:fine) {
+  .ap-local button:hover { color: var(--brand); background: var(--glass); box-shadow: var(--glass-shadow); }
+}
 .aura-landing .ap-about .ap-intro { --tag-color: #e9211e; max-width: 794px; }
 .aura-landing .ap-facts {
   display: grid;
@@ -177,9 +183,11 @@
 .aura-landing .ap-photo-strip :is(div:first-child, div:last-child) { margin-top: 150px; }
 .aura-landing .ap-photo-strip :is(div:first-child, div:last-child) img { height: 200px; }
 
+@media (max-width: 1020px) {
+  .aura-landing .ap-local ul { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .ap-local button { padding-inline: 6px; font-size: 16px; gap: 8px; }
+}
 @media (min-width: 810px) and (max-width: 1020px) {
-  .aura-landing .ap-local ul { flex-wrap: wrap; max-width: 570px; gap: 18px; padding-inline: 6px; }
-  .aura-landing .ap-local li { width: 30%; justify-content: center; }
   .aura-landing .ap-facts p { font-size: 17px; line-height: 23px; }
   .aura-landing .ap-fact-look::after { display: none; }
   .aura-landing .ap-results .ap-result-phone { padding-left: 47%; padding-right: 5%; }
@@ -190,9 +198,8 @@
   .aura-landing .ap-result-progress div::before { width: 250px; }
 }
 @media (max-width: 809px) {
-  .aura-landing .ap-local { padding: 80px 0 90px; gap: 32px; }
-  .aura-landing .ap-local ul { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; max-width: 500px; }
-  .aura-landing .ap-local li { justify-content: center; }
+  .aura-landing .ap-local { padding: 56px 0 24px; }
+  .aura-landing .ap-local .ap-intro { margin-bottom: 24px; }
   .aura-landing .ap-facts, .aura-landing .ap-results { display: flex; flex-direction: column; }
   .aura-landing .ap-facts > div { min-height: 420px; }
   .aura-landing .ap-facts .ap-fact-qr { min-height: 300px; }
@@ -213,9 +220,10 @@
   .aura-landing .ap-photo-strip { padding-block: 80px; }
   .aura-landing .ap-photo-strip div:nth-child(n + 3):nth-child(-n + 6) { display: none; }
 }
-@media (max-width: 365px) {
-  .aura-landing .ap-local ul li { font-size: 14px; }
-  .aura-landing .ap-local li svg { width: 16px; }
+@media (max-width: 660px) {
+  .aura-landing .ap-local ul { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ap-local button { padding-inline: 3px; font-size: clamp(13px, 4vw, 16px); min-height: 44px; }
+  .ap-local svg { width: 19px; height: 19px; }
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {

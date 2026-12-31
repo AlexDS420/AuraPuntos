@@ -102,6 +102,7 @@ export default function App() {
   const [customerAuthToken, setCustomerAuthToken] = useState<string | null>(null);
   const [ownerAuthToken, setOwnerAuthToken] = useState<string | null>(null);
   const [ownerLoginInitialTab, setOwnerLoginInitialTab] = useState<'login' | 'register'>('login');
+  const [initialBusinessType, setInitialBusinessType] = useState<BusinessType>('Café');
   const [ownerStatus, setOwnerStatus] = useState<OwnerAuthStatus | null>(null);
   const [ownerStatusLoading, setOwnerStatusLoading] = useState<boolean>(true);
   const [ownerStatusError, setOwnerStatusError] = useState<string | null>(null);
@@ -1105,12 +1106,14 @@ export default function App() {
     return (
       <div style={accentCssVars as React.CSSProperties}>
         <AuraLandingView
-          onOpenOwnerRegister={() => {
+          onOpenOwnerRegister={(type) => {
+            setInitialBusinessType(type);
             setOwnerLoginInitialTab('register');
             router.setEntryMode({ kind: 'staff' });
             window.scrollTo({ top: 0, behavior: 'auto' });
           }}
-          onOpenOwnerLogin={() => {
+          onOpenOwnerLogin={(type) => {
+            setInitialBusinessType(type);
             setOwnerLoginInitialTab('login');
             router.setEntryMode({ kind: 'staff' });
             window.scrollTo({ top: 0, behavior: 'auto' });
@@ -1208,7 +1211,7 @@ export default function App() {
         <OwnerLoginView
           businessName={state.config.name}
           businessLogoUrl={state.config.logoUrl}
-          accentColor={state.config.accentColor}
+          initialBusinessType={initialBusinessType}
           initialTab={ownerLoginInitialTab}
           status={ownerStatus}
           statusLoading={ownerStatusLoading}
