@@ -43,17 +43,19 @@ interface SettingsViewProps {
   state: LoyaltyState;
   ownerToken: string;
   initialTab?: SettingsTab;
+  onChangePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   onUpdateConfig: (partial: Partial<BusinessConfig>) => Promise<{ ok: boolean; error?: string }>;
   onApplySuggestedRewards: (businessType: BusinessType) => void;
   onCopyText: (text: string, label: string) => void;
 }
 
-type SettingsTab = 'brand' | 'qr' | 'plan';
+type SettingsTab = 'brand' | 'qr' | 'plan' | 'profile';
 
 export function SettingsView({
   state,
   ownerToken,
   initialTab = 'brand',
+  onChangePassword,
   onUpdateConfig,
   onApplySuggestedRewards,
   onCopyText,
@@ -65,6 +67,12 @@ export function SettingsView({
   const [savingBrand, setSavingBrand] = useState(false);
   const [brandError, setBrandError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Partial<Record<keyof BusinessConfig, string>>>({});
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const businessPreset =
@@ -163,7 +171,7 @@ export function SettingsView({
           </h1>
         </div>
 
-        <div className="sm:w-[290px]">
+        <div className="sm:w-[360px]">
           <GlassSegmentedControl
             ariaLabel="Secciones de ajustes"
             fullWidth
@@ -172,6 +180,7 @@ export function SettingsView({
             options={[
               { id: 'brand', label: 'Reglas' },
               { id: 'qr', label: 'Cartel QR' },
+              { id: 'profile', label: 'Mi perfil' },
               { id: 'plan', label: 'Plan' },
             ]}
           />
@@ -179,6 +188,73 @@ export function SettingsView({
       </div>
 
       {activeTab === 'plan' && <PlanSettings state={state} token={ownerToken} />}
+
+      {activeTab === 'profile' && (
+        <section className="surface-content mx-auto max-w-[680px] space-y-5 rounded-[24px] p-5 sm:p-6">
+          <div>
+            <h2 className="text-[18px] font-semibold text-[#111113]">Mi perfil</h2>
+            <p className="mt-1 text-[13px] text-[#5c5c61]">Actualiza la contraseña de acceso de tu cuenta.</p>
+          </div>
+          <div className="grid gap-3 rounded-[16px] bg-black/[0.035] p-4 text-[13px] sm:grid-cols-2">
+            <div>
+              <p className="text-[11px] font-semibold text-[#6e6e73]">Dueño</p>
+              <p className="mt-1 font-medium text-[#111113]">{state.config.ownerName || 'Dueño'}</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold text-[#6e6e73]">Negocio</p>
+              <p className="mt-1 font-medium text-[#111113]">{state.config.name}</p>
+            </div>
+          </div>
+          <form
+            className="space-y-4 border-t border-black/[0.08] pt-4"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setPasswordError(null);
+              setPasswordSuccess(false);
+              if (newPassword.length < 8 || newPassword.length > 128) {
+                setPasswordError('La nueva contraseña debe tener entre 8 y 128 caracteres.');
+                return;
+              }
+              if (newPassword !== confirmNewPassword) {
+                setPasswordError('Las contraseñas nuevas no coinciden.');
+                return;
+              }
+              setSavingPassword(true);
+              const result = await onChangePassword(currentPassword, newPassword);
+              setSavingPassword(false);
+              if (!result.ok) {
+                setPasswordError(result.error ?? 'No se pudo cambiar la contraseña.');
+                return;
+              }
+              setCurrentPassword('');
+              setNewPassword('');
+              setConfirmNewPassword('');
+              setPasswordSuccess(true);
+            }}
+          >
+            <p className="text-[12px] text-[#6e6e73]">Si tu cuenta se creó con Google y aún no tiene contraseña, deja este campo vacío.</p>
+            <div>
+              <label htmlFor="owner-current-password" className="block text-xs font-semibold text-[#3a3a3c]">Contraseña actual (si ya tienes una)</label>
+              <input id="owner-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="owner-new-password" className="block text-xs font-semibold text-[#3a3a3c]">Nueva contraseña</label>
+                <input id="owner-new-password" type="password" autoComplete="new-password" minLength={8} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" required />
+              </div>
+              <div>
+                <label htmlFor="owner-confirm-password" className="block text-xs font-semibold text-[#3a3a3c]">Repite la nueva contraseña</label>
+                <input id="owner-confirm-password" type="password" autoComplete="new-password" minLength={8} maxLength={128} value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" required />
+              </div>
+            </div>
+            {passwordError && <p role="alert" className="rounded-[13px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800">{passwordError}</p>}
+            {passwordSuccess && <p role="status" className="rounded-[13px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[13px] font-medium text-emerald-800">Contraseña actualizada correctamente.</p>}
+            <button type="submit" disabled={savingPassword} className="glass-tinted inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[14px] px-4 text-[14px] font-semibold disabled:opacity-60">
+              {savingPassword ? 'Guardando…' : 'Actualizar contraseña'}
+            </button>
+          </form>
+        </section>
+      )}
 
       {/* TAB 1: BRAND & RULES */}
       {activeTab === 'brand' && (

@@ -47,6 +47,7 @@ interface CustomerProfileSheetProps {
     avatarUrl?: string | null;
     whatsappOptIn: boolean;
   }) => Promise<{ ok: boolean; error?: string }>;
+  onChangePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function CustomerProfileSheet({
@@ -66,6 +67,7 @@ export function CustomerProfileSheet({
   onSwitchBusiness,
   onClose,
   onSave,
+  onChangePassword,
 }: CustomerProfileSheetProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState(member.name);
@@ -76,6 +78,12 @@ export function CustomerProfileSheet({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -85,6 +93,11 @@ export function CustomerProfileSheet({
     setAvatarUrl(member.avatarUrl ?? '');
     setWhatsappOptIn(member.whatsappOptIn);
     setError(null);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setPasswordError(null);
+    setPasswordSuccess(false);
   }, [open, member]);
 
   const resolvedMemberships = useMemo<CustomerBusinessMembership[]>(() => {
@@ -494,6 +507,59 @@ export function CustomerProfileSheet({
             <ThreeUIAnimatedText text={saving ? 'Guardando…' : 'Guardar cambios'} />
           </button>
         </form>
+
+        <section aria-label="Cambiar contraseña" className="space-y-3 border-t border-black/[0.08] pt-4">
+          <div>
+            <h3 className="text-[14px] font-semibold text-[#111113]">Contraseña de tu cuenta</h3>
+            <p className="mt-1 text-[11.5px] text-[#6e6e73]">Déjala vacía si todavía no habías creado una contraseña.</p>
+          </div>
+          <div>
+            <label htmlFor="customer-current-password" className="block text-xs font-semibold text-[#3a3a3c]">Contraseña actual</label>
+            <input id="customer-current-password" type="password" autoComplete="current-password" maxLength={64} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="customer-new-password" className="block text-xs font-semibold text-[#3a3a3c]">Nueva contraseña</label>
+              <input id="customer-new-password" type="password" autoComplete="new-password" minLength={4} maxLength={64} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" />
+            </div>
+            <div>
+              <label htmlFor="customer-confirm-password" className="block text-xs font-semibold text-[#3a3a3c]">Repite la nueva contraseña</label>
+              <input id="customer-confirm-password" type="password" autoComplete="new-password" minLength={4} maxLength={64} value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" />
+            </div>
+          </div>
+          {passwordError && <p role="alert" className="rounded-[13px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800">{passwordError}</p>}
+          {passwordSuccess && <p role="status" className="rounded-[13px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[13px] font-medium text-emerald-800">Contraseña actualizada correctamente.</p>}
+          <button
+            type="button"
+            disabled={savingPassword || !newPassword}
+            onClick={async () => {
+              setPasswordError(null);
+              setPasswordSuccess(false);
+              if (newPassword.length < 4 || newPassword.length > 64) {
+                setPasswordError('La nueva contraseña debe tener entre 4 y 64 caracteres.');
+                return;
+              }
+              if (newPassword !== confirmNewPassword) {
+                setPasswordError('Las contraseñas nuevas no coinciden.');
+                return;
+              }
+              setSavingPassword(true);
+              const result = await onChangePassword(currentPassword, newPassword);
+              setSavingPassword(false);
+              if (!result.ok) {
+                setPasswordError(result.error ?? 'No se pudo cambiar la contraseña.');
+                return;
+              }
+              setCurrentPassword('');
+              setNewPassword('');
+              setConfirmNewPassword('');
+              setPasswordSuccess(true);
+            }}
+            className="btn-secondary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-[14px] px-4 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {savingPassword ? 'Guardando…' : 'Actualizar contraseña'}
+          </button>
+        </section>
       </div>
     </BottomSheet>
   );

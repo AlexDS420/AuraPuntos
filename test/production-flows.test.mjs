@@ -88,6 +88,12 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   const other = await post('/api/owner/register', {
     ...signup, businessName: 'Segundo negocio', email: 'negocio-qa@example.test', password, confirmPassword: password,
   }, undefined, 201);
+  await post('/api/owner/password', { currentPassword: 'incorrecta', newPassword: 'NuevaClaveQA-2026!' }, other.token, 401);
+  const newOwnerPassword = 'NuevaClaveQA-2026!';
+  await post('/api/owner/password', { currentPassword: password, newPassword: newOwnerPassword }, other.token);
+  await post('/api/owner/login', { email: 'negocio-qa@example.test', password }, undefined, 401);
+  const updatedOwnerLogin = await post('/api/owner/login', { email: 'negocio-qa@example.test', password: newOwnerPassword });
+  assert.equal(updatedOwnerLogin.businessId, other.businessId);
   const plan = await api('/api/owner/plan', { token: owner.token });
   assert.equal(plan.plan, 'inicial');
   assert.equal(plan.limits.members, 150);
@@ -125,6 +131,25 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(wallet.state.transactions.filter(({ type }) => type === 'earn').length, 1);
   assert.equal(wallet.state.transactions.find(({ type }) => type === 'earn').amountSpent, 12.5);
   assert.equal((await lookup(id)).state.members.length, 0);
+  await post('/api/customer/password', {
+    businessId: other.businessId,
+    currentPassword: password,
+    newPasswordHash: hashPassword('ClienteNueva-2026!'),
+  }, wallet.token, 403);
+  await post('/api/customer/password', {
+    businessId: id,
+    currentPassword: 'incorrecta',
+    newPasswordHash: hashPassword('ClienteNueva-2026!'),
+  }, wallet.token, 401);
+  const newCustomerPassword = 'ClienteNueva-2026!';
+  await post('/api/customer/password', {
+    businessId: id,
+    currentPassword: password,
+    newPasswordHash: hashPassword(newCustomerPassword),
+  }, wallet.token);
+  await post('/api/customer/login', { businessId: id, phone: '999888777', password }, undefined, 401);
+  const updatedCustomerLogin = await post('/api/customer/login', { businessId: id, phone: '999888777', password: newCustomerPassword });
+  assert.equal(updatedCustomerLogin.memberId, memberId);
 
   const upgrade = await post('/api/owner/plan-request', { plan: 'negocio' }, owner.token);
   const duplicateUpgrade = await post('/api/owner/plan-request', { plan: 'negocio' }, owner.token);

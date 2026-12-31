@@ -76,6 +76,7 @@ interface CustomerWalletViewProps {
       whatsappOptIn: boolean;
     },
   ) => Promise<{ ok: boolean; error?: string }>;
+  onChangeOwnPassword?: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   onOwnerAuthenticated?: (payload: OwnerAuthSuccessPayload) => void;
   onReservePromotion: (
     promoId: string,
@@ -107,6 +108,7 @@ export function CustomerWalletView({
   onRegisterCustomer,
   onGoogleCustomerAuthenticated,
   onUpdateOwnProfile,
+  onChangeOwnPassword,
   onOwnerAuthenticated,
   onReservePromotion,
   onCopyText,
@@ -1357,6 +1359,7 @@ export function CustomerWalletView({
           onSwitchBusiness={onSwitchBusiness}
           onClose={() => setProfileSheetOpen(false)}
           onSave={(updates) => onUpdateOwnProfile(member.id, updates)}
+          onChangePassword={onChangeOwnPassword ?? (async () => ({ ok: false, error: 'No se pudo cambiar la contraseña.' }))}
         />
       )}
     </div>

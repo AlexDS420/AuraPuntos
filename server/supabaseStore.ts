@@ -115,6 +115,20 @@ export function fetchAllOwnersFromSupabase(): Promise<SupabaseOwnerRow[]> {
   return fetchAllRowsFromSupabase('aurapuntos_owners', OWNER_COLUMNS, 'owner_id');
 }
 
+export async function updateOwnerPasswordInSupabase(
+  ownerId: string,
+  businessId: string,
+  passwordHash: string,
+): Promise<boolean> {
+  const { data, error } = await requireSupabaseAdmin().rpc('aurapuntos_change_owner_password', {
+    p_owner_id: ownerId,
+    p_business_id: businessId,
+    p_password_hash: passwordHash,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
 export async function fetchTenantFromSupabase(businessId: string): Promise<SupabaseTenantRow | null> {
   const { data, error } = await requireSupabaseAdmin()
     .from('aurapuntos_tenants')

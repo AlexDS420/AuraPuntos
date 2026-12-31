@@ -38,6 +38,8 @@ import {
   fetchOwnerStatus,
   loginCustomer,
   logoutOwner,
+  changeCustomerPassword,
+  changeOwnerPassword,
 } from './services/ownerAuth';
 import { signOutGoogleAccount } from './services/googleAuth';
 import { useAppRouter } from './hooks/useAppRouter';
@@ -582,6 +584,22 @@ export default function App() {
       return { ok: true };
     },
     [commitAction, showToast],
+  );
+
+  const handleChangeCustomerPassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (!customerAuthToken) return { ok: false, error: 'Tu sesión venció. Inicia sesión nuevamente.' };
+      const newPasswordHash = await hashPassword(newPassword);
+      return changeCustomerPassword(customerAuthToken, router.businessId, currentPassword, newPasswordHash);
+    },
+    [customerAuthToken, router.businessId],
+  );
+
+  const handleChangeOwnerPassword = useCallback(
+    (currentPassword: string, newPassword: string) => ownerAuthToken
+      ? changeOwnerPassword(ownerAuthToken, currentPassword, newPassword)
+      : Promise.resolve({ ok: false, error: 'Tu sesión venció. Inicia sesión nuevamente.' }),
+    [ownerAuthToken],
   );
 
   const handleSwitchCustomerBusiness = useCallback(
@@ -1135,6 +1153,7 @@ export default function App() {
           onRegisterCustomer={handleRegisterCustomer}
           onGoogleCustomerAuthenticated={handleGoogleCustomerAuthenticated}
           onUpdateOwnProfile={handleUpdateOwnProfile}
+          onChangeOwnPassword={handleChangeCustomerPassword}
           onOwnerAuthenticated={handleOwnerAuthenticated}
           onReservePromotion={handleReservePromotion}
           onCopyText={handleCopyText}
@@ -1442,6 +1461,7 @@ export default function App() {
             <SettingsView
               state={state}
               ownerToken={ownerAuthToken}
+              onChangePassword={handleChangeOwnerPassword}
               initialTab={showPlanSettings ? 'plan' : 'brand'}
               onUpdateConfig={handleUpdateConfig}
               onApplySuggestedRewards={handleApplySuggestedRewards}

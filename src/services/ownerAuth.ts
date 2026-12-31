@@ -236,6 +236,49 @@ export async function loginOwner(input: {
   }
 }
 
+export async function changeOwnerPassword(
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/owner/password', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const body = await res.json() as { ok?: boolean; error?: string };
+    return res.ok && body.ok ? { ok: true } : { ok: false, error: body.error ?? 'No se pudo cambiar la contraseña.' };
+  } catch {
+    return { ok: false, error: 'No se pudo conectar con el servidor. Intenta nuevamente.' };
+  }
+}
+
+export async function changeCustomerPassword(
+  token: string,
+  businessId: string,
+  currentPassword: string,
+  newPasswordHash: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/customer/password', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ businessId, currentPassword, newPasswordHash }),
+    });
+    const body = await res.json() as { ok?: boolean; error?: string };
+    return res.ok && body.ok ? { ok: true } : { ok: false, error: body.error ?? 'No se pudo cambiar la contraseña.' };
+  } catch {
+    return { ok: false, error: 'No se pudo conectar con el servidor. Intenta nuevamente.' };
+  }
+}
+
 export async function logoutOwner(token?: string | null): Promise<void> {
   if (!token) return;
   try {

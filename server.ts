@@ -16,6 +16,7 @@ import {
   isSupabaseConfigured,
   requestPlanUpgradeInSupabase,
   saveTenantInSupabase,
+  updateOwnerPasswordInSupabase,
   type SupabaseOwnerRow,
   type SupabaseTenantRow,
 } from './server/supabaseStore.ts';
@@ -1525,6 +1526,72 @@ async function startServer() {
     });
   }));
 
+  app.post('/api/owner/password', asyncRoute(async (req, res) => {
+    const session = getValidOwnerSession(extractBearerToken(req));
+    if (!session) {
+      res.status(401).json({ ok: false, error: 'Tu sesión venció. Inicia sesión de nuevo.' });
+      return;
+    }
+    if (session.ownerId === 'owner-env') {
+      res.status(403).json({ ok: false, error: 'Esta cuenta se administra con credenciales del servidor.' });
+      return;
+    }
+    const body = req.body as { currentPassword?: unknown; newPassword?: unknown } | null;
+    const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      res.status(400).json({ ok: false, error: 'La nueva contraseña debe tener entre 8 y 128 caracteres.' });
+      return;
+    }
+    const ip = getClientIp(req);
+    if (isRateLimited(ip)) {
+      res.status(429).json({ ok: false, error: 'Demasiados intentos fallidos. Espera unos minutos.' });
+      return;
+    }
+
+    await serializeWrite(session.businessId, async () => {
+      const index = ownersRegistry.findIndex((owner) =>
+        owner.ownerId === session.ownerId && owner.businessId === session.businessId,
+      );
+      if (index < 0) {
+        res.status(404).json({ ok: false, error: 'No se encontró la cuenta del negocio.' });
+        return;
+      }
+      const owner = ownersRegistry[index];
+      if (owner.passwordHash) {
+        if (!currentPassword || !verifyOwnerPasswordScrypt(currentPassword, owner.passwordHash)) {
+          recordFailedLogin(ip);
+          res.status(401).json({ ok: false, error: 'La contraseña actual es incorrecta.' });
+          return;
+        }
+      } else if (owner.authProvider !== 'google' || currentPassword) {
+        res.status(401).json({ ok: false, error: 'Verifica tu contraseña actual para continuar.' });
+        return;
+      }
+
+      const updated: StoredOwnerAccount = { ...owner, passwordHash: hashOwnerPassword(newPassword), authProvider: 'password' };
+      try {
+        if (useSupabase) {
+          const changed = await updateOwnerPasswordInSupabase(owner.ownerId, owner.businessId, updated.passwordHash!);
+          if (!changed) {
+            res.status(404).json({ ok: false, error: 'No se encontró la cuenta del negocio.' });
+            return;
+          }
+        } else {
+          const nextOwners = ownersRegistry.slice();
+          nextOwners[index] = updated;
+          saveOwnersRegistry(nextOwners);
+        }
+        ownersRegistry[index] = updated;
+        loginAttempts.delete(ip);
+        res.json({ ok: true });
+      } catch (error) {
+        console.error('[AuraPuntos] No se pudo actualizar la contraseña del dueño:', error);
+        res.status(503).json({ ok: false, error: 'No se pudo guardar la contraseña. Vuelve a intentarlo.' });
+      }
+    });
+  }));
+
   app.post('/api/owner/google-login', asyncRoute(async (req, res) => {
     const accessToken = extractBearerToken(req);
     const verified = await verifyGoogleAccessToken(accessToken ?? '');
@@ -1744,6 +1811,71 @@ async function startServer() {
     }
     loginAttempts.delete(ip);
     res.json(customerLoginResponse(businessId, store, member));
+  }));
+
+  app.post('/api/customer/password', asyncRoute(async (req, res) => {
+    const session = getCustomerSession(extractBearerToken(req));
+    if (!session) {
+      res.status(401).json({ ok: false, error: 'Tu sesión venció. Inicia sesión de nuevo.' });
+      return;
+    }
+    const body = req.body as { businessId?: unknown; currentPassword?: unknown; newPasswordHash?: unknown } | null;
+    if (body?.businessId !== undefined && !isValidBusinessId(body.businessId)) {
+      res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
+      return;
+    }
+    if (body?.businessId !== undefined && body.businessId !== session.businessId) {
+      res.status(403).json({ ok: false, error: 'La sesión no corresponde a este negocio.' });
+      return;
+    }
+    const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+    const newPasswordHash = typeof body?.newPasswordHash === 'string' ? body.newPasswordHash : '';
+    if (currentPassword.length > 128 || !/^[a-f0-9]{32}\$[a-f0-9]{64}$/i.test(newPasswordHash)) {
+      res.status(400).json({ ok: false, error: 'Los datos de contraseña no son válidos.' });
+      return;
+    }
+    const ip = getClientIp(req);
+    if (isRateLimited(ip)) {
+      res.status(429).json({ ok: false, error: 'Demasiados intentos fallidos. Espera unos minutos.' });
+      return;
+    }
+    await serializeWrite(session.businessId, async () => {
+      const store = await refreshTenantStore(session.businessId);
+      const member = store?.state.members.find((item) => item.id === session.memberId);
+      if (!store || !member) {
+        res.status(404).json({ ok: false, error: 'No se encontró tu cuenta de cliente.' });
+        return;
+      }
+      if (member.passwordHash && (!currentPassword || !(await verifyPassword(currentPassword, member.passwordHash)))) {
+        recordFailedLogin(ip);
+        res.status(401).json({ ok: false, error: 'La contraseña actual es incorrecta.' });
+        return;
+      }
+      const nextStore = {
+        version: store.version + 1,
+        state: {
+          ...store.state,
+          members: store.state.members.map((item) => item.id === member.id
+            ? { ...item, passwordHash: newPasswordHash }
+            : item),
+        },
+      };
+      try {
+        const saved = await saveTenantStore(session.businessId, nextStore);
+        if (saved.status !== 'saved') {
+          res.status(saved.status === 'conflict' ? 409 : 503).json({
+            ok: false,
+            error: saved.status === 'conflict' ? CONFLICT_ERROR : SAVE_ERROR,
+          });
+          return;
+        }
+        loginAttempts.delete(ip);
+        res.json({ ok: true });
+      } catch (error) {
+        console.error('[AuraPuntos] No se pudo actualizar la contraseña del cliente:', error);
+        res.status(503).json({ ok: false, error: 'No se pudo guardar la contraseña. Vuelve a intentarlo.' });
+      }
+    });
   }));
 
   app.post('/api/customer/google-auth', asyncRoute(async (req, res) => {
