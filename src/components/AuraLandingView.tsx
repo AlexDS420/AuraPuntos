@@ -6,11 +6,13 @@ import {
   BadgePercent,
   Check,
   CheckCircle2,
+  Menu,
   Pause,
   Play,
   ShieldCheck,
   Store,
   Zap,
+  X,
 } from 'lucide-react';
 import { BUSINESS_TYPE_PRESETS, GLASS_BACKDROP_IMAGE } from '../data/seed';
 import { AppAspectMode, BusinessType, LoyaltyState } from '../types/loyalty';
@@ -39,6 +41,14 @@ import REWARD_CAKE_IMAGE from '../assets/images/reward_coffee_cake_1798573005216
 import REWARD_BRUNCH_IMAGE from '../assets/images/reward_brunch_two_1798573005274.jpg';
 
 const BUSINESS_TYPES = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[];
+const LANDING_NAV_ITEMS = [
+  { href: '#landing-premios', label: 'Premios' },
+  { href: '#landing-capacidades', label: 'Sistema' },
+  { href: '#landing-recorrido', label: 'Vistas' },
+  { href: '#landing-flujo', label: 'Cómo funciona' },
+  { href: '#landing-planes', label: 'Planes' },
+  { href: '#landing-contacto', label: 'Contacto' },
+];
 
 const REWARD_EXAMPLES = [
   {
@@ -128,6 +138,8 @@ export function AuraLandingView({
   onOpenOwnerRegister,
   onOpenOwnerLogin,
 }: AuraLandingViewProps) {
+  const [pricingAudience, setPricingAudience] = useState<'individual' | 'enterprise'>('individual');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [previewAspect, setPreviewAspect] = useState<AppAspectMode>('dark');
   const [previewAccent, setPreviewAccent] = useState<string>('#e6192e');
   const [selectedIndustryId, setSelectedIndustryId] = useState<string>('cafe');
@@ -334,7 +346,7 @@ export function AuraLandingView({
   };
 
   return (
-    <div id="top" className="relative min-h-screen">
+    <div id="top" className="aura-fitpulse relative min-h-screen" data-landing-style="fitpulse-inspired">
       <LiquidGlassDefs />
 
       <div className="ambient-canvas" aria-hidden="true">
@@ -380,14 +392,7 @@ export function AuraLandingView({
             aria-label="Secciones de AuraPuntos"
             className="hidden items-center gap-7 md:flex"
           >
-            {[
-              { href: '#landing-premios', label: 'Premios' },
-              { href: '#landing-capacidades', label: 'Sistema' },
-              { href: '#landing-recorrido', label: 'Vistas' },
-              { href: '#landing-flujo', label: 'Cómo funciona' },
-              { href: '#landing-planes', label: 'Planes' },
-              { href: '#landing-contacto', label: 'Contacto' },
-            ].map((item) => (
+            {LANDING_NAV_ITEMS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
@@ -402,22 +407,59 @@ export function AuraLandingView({
           <button
             type="button"
             onClick={onOpenOwnerRegister}
-            className="brand-header-ctrl inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold transition-all"
+            className="brand-header-ctrl hidden min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold transition-all md:inline-flex"
           >
             <span>Crear mi negocio</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            aria-label={mobileNavOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={mobileNavOpen}
+            aria-controls="landing-mobile-nav"
+            onClick={() => setMobileNavOpen((open) => !open)}
+            className="aura-mobile-menu-trigger inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full md:hidden"
+          >
+            {mobileNavOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          </button>
         </div>
+        <nav
+          id="landing-mobile-nav"
+          aria-label="Secciones de AuraPuntos"
+          className={`aura-mobile-nav pointer-events-auto mx-auto mt-2 max-w-[1120px] rounded-[22px] p-3 md:hidden ${mobileNavOpen ? 'block' : 'hidden'}`}
+        >
+          {LANDING_NAV_ITEMS.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileNavOpen(false)}
+              className="flex min-h-[44px] items-center rounded-[14px] px-3 text-[14px] font-medium"
+            >
+              {item.label}
+            </a>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileNavOpen(false);
+              onOpenOwnerRegister();
+            }}
+            className="brand-header-ctrl mt-1 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[14px] px-4 text-[13px] font-semibold"
+          >
+            Crear mi negocio
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </nav>
       </header>
 
       <main className="mx-auto max-w-[1120px] space-y-20 px-4 pb-24 pt-7 sm:px-6 sm:pt-12 lg:space-y-24 lg:pt-14">
         {/* ============================================================
             HERO SPLIT: Value Proposition + Live Brand Playground
             ============================================================ */}
-        <section className="grid grid-cols-1 items-start gap-9 lg:grid-cols-12 lg:items-center lg:gap-12">
+        <section className="aura-hero grid grid-cols-1 items-start gap-9 lg:grid-cols-12 lg:items-center lg:gap-12">
           {/* Left Copy & Actions */}
-          <div className="space-y-6 lg:col-span-6">
-            <div className="space-y-3.5">
+          <div className="aura-hero-copy space-y-6 lg:col-span-6">
+            <div className="aura-hero-copy-block space-y-3.5">
               <p className="text-[13px] font-medium text-[#5c5c61]">
                 Fidelización digital para negocios físicos
               </p>
@@ -452,33 +494,13 @@ export function AuraLandingView({
               Sin apps que descargar ni instalación técnica. Tus clientes escanean el QR en tu mostrador.
             </p>
 
-            {/* Clean unboxed proof strip separated by hairline */}
-            <dl className="grid grid-cols-3 gap-4 border-t border-black/[0.08] pt-5 tabular-nums sm:gap-6">
-              <div>
-                <dt className="text-[12px] text-[#5c5c61]">Alta en caja</dt>
-                <dd className="mt-0.5 text-[18px] font-bold tracking-[-0.02em] text-[#111113] sm:text-[20px]">
-                  30 seg
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[12px] text-[#5c5c61]">Rubros listos</dt>
-                <dd className="mt-0.5 text-[18px] font-bold tracking-[-0.02em] text-[#111113] sm:text-[20px]">
-                  24 giros
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[12px] text-[#5c5c61]">Personalización</dt>
-                <dd className="mt-0.5 text-[18px] font-bold tracking-[-0.02em] text-[#111113] sm:text-[20px]">
-                  Dark y Color
-                </dd>
-              </div>
-            </dl>
           </div>
 
           {/* Right Hero Photography + Interactive Live AuraPuntos Theme Showcase */}
-          <div className="space-y-4 lg:col-span-6">
-            <div className="surface-content overflow-hidden rounded-[26px]">
-              <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#1b1b1d]">
+          <div className="aura-hero-visual space-y-4 lg:col-span-6">
+            <div className="aura-hero-artwork relative mx-auto w-full">
+              <div className="surface-content overflow-hidden rounded-[26px]">
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#1b1b1d]">
                 {!heroImgError ? (
                   <img
                     src={HERO_COUNTER_IMAGE}
@@ -509,12 +531,27 @@ export function AuraLandingView({
                     QR + Puntos
                   </span>
                 </div>
+                </div>
+              </div>
+              <div className="aura-floating-facts" aria-label="Datos clave de AuraPuntos">
+                <div className="aura-floating-fact">
+                  <strong>50</strong>
+                  <span>clientes en Inicial</span>
+                </div>
+                <div className="aura-floating-fact">
+                  <strong>4</strong>
+                  <span>premios iniciales</span>
+                </div>
+                <div className="aura-floating-fact">
+                  <strong>QR</strong>
+                  <span>sin instalar una app</span>
+                </div>
               </div>
             </div>
 
             {/* Interactive Live Theme Playground (Dark vs Color + Brand Palette) */}
             <div
-              className="surface-content rounded-[24px] p-4 sm:p-5"
+              className="aura-theme-preview surface-content rounded-[24px] p-4 sm:p-5"
               style={previewCssVars}
               data-aspect={previewAspect}
             >
@@ -904,28 +941,86 @@ export function AuraLandingView({
             PRICING PLANS
             ============================================================ */}
         <section id="landing-planes" className="scroll-mt-[128px] space-y-6">
-          <div className="flex flex-col gap-4 border-b border-black/[0.08] pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="aura-pricing-header flex flex-col gap-5 border-b border-black/[0.08] pb-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-[12.5px] font-medium text-[#5c5c61]">Planes y precios</p>
               <h2 className="mt-1 text-[24px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111113] sm:text-[30px]">
-                Empieza gratis y escala cuando abras nuevas cajas.
+                Todos los planes para hacer crecer tu negocio.
               </h2>
+              <p className="mt-2 max-w-[58ch] text-[14px] leading-relaxed text-[#5c5c61]">
+                Comienza con una cuenta individual o elige herramientas para varios locales.
+              </p>
             </div>
 
-            <GlassSegmentedControl
-              ariaLabel="Frecuencia de pago"
-              size="sm"
-              value={billingCycle}
-              onChange={setBillingCycle}
-              options={[
-                { id: 'monthly', label: 'Mensual' },
-                { id: 'annual', label: 'Anual (-17%)' },
-              ]}
-            />
+            <div className="aura-pricing-controls flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto lg:items-end">
+              <div className="aura-pricing-audience w-full sm:w-[230px] lg:w-[245px]">
+                <div
+                  role="group"
+                  aria-label="Tipo de cuenta"
+                  className="grid min-h-[50px] grid-cols-2 items-center rounded-[13px] bg-black/[0.06] p-[3px]"
+                >
+                  {[
+                    { id: 'individual' as const, label: 'Individual' },
+                    { id: 'enterprise' as const, label: 'Empresarial' },
+                  ].map((audience) => {
+                    const isSelected = pricingAudience === audience.id;
+                    return (
+                      <button
+                        key={audience.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setPricingAudience(audience.id)}
+                        className={`min-h-[44px] cursor-pointer rounded-[10px] px-3 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e6192e] ${
+                          isSelected ? 'bg-white text-[#111113] shadow-sm' : 'text-[#5c5c61] hover:text-[#111113]'
+                        }`}
+                      >
+                        {audience.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="aura-pricing-cycle flex min-h-[50px] items-center justify-center gap-3 rounded-full bg-black/[0.055] px-3 py-1 text-[12px] sm:w-auto lg:min-w-[245px]">
+                <button
+                  type="button"
+                  aria-pressed={billingCycle === 'monthly'}
+                  onClick={() => setBillingCycle('monthly')}
+                  className={`min-h-[44px] rounded-full px-2.5 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e6192e] ${
+                    billingCycle === 'monthly' ? 'bg-white text-[#111113] shadow-sm' : 'text-[#5c5c61]'
+                  }`}
+                >
+                  Mensual
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={billingCycle === 'annual'}
+                  onClick={() => setBillingCycle('annual')}
+                  className={`min-h-[44px] rounded-full px-2.5 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e6192e] ${
+                    billingCycle === 'annual' ? 'bg-white text-[#111113] shadow-sm' : 'text-[#5c5c61]'
+                  }`}
+                >
+                  Anual
+                </button>
+                <span className="whitespace-nowrap font-semibold text-[#b20c22]">
+                  {pricingAudience === 'enterprise' && billingCycle === 'annual'
+                    ? 'Ahorra hasta 17%'
+                    : 'Sin permanencia'}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {LANDING_PLANS.map((plan) => {
+          <div
+            role="region"
+            aria-label={pricingAudience === 'individual' ? 'Planes individuales' : 'Planes empresariales'}
+            className={`aura-pricing-cards grid grid-cols-1 items-stretch gap-5 ${
+              pricingAudience === 'individual' ? 'lg:grid-cols-[minmax(0,520px)] lg:justify-center' : 'lg:grid-cols-2'
+            }`}
+          >
+            {LANDING_PLANS.filter((plan) =>
+              pricingAudience === 'individual' ? plan.id === 'inicial' : plan.id !== 'inicial',
+            ).map((plan) => {
               const pricing = getPlanDisplayPrice(plan, billingCycle);
               const isFeatured = Boolean(plan.featured);
 
