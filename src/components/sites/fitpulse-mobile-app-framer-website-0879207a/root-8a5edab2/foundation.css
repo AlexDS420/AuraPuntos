@@ -73,10 +73,16 @@
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
+/* Keep footer margins inside the landing canvas and match Safari overscroll. */
+:root { --ap-night: #082f49; }
+html:has(.aura-landing[data-theme=dark]), body:has(.aura-landing[data-theme=dark]) {
+  background-color: var(--ap-night);
+}
 .aura-landing { overflow: clip; }
+.aura-landing:not(.ap-access) { display: flow-root; }
 .aura-landing[data-theme="dark"], .aura-app[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #082f49;
+  --canvas: var(--ap-night);
   --panel: #0d3b5a;
   --soft: #175070;
   --ink: #f3f9ff;
@@ -186,7 +192,6 @@
   .aura-landing .ap-button:hover { background: #064e99; color: white; }
 }
 .aura-landing :is(button,a).ap-button:active { transform: scale(.965); }
-.aura-landing .landing-capture-stage, .aura-landing .aura-theme-preview { color-scheme: light; color: #111113; }
 @media (min-width: 810px) and (max-width:1199px) {
   .aura-landing .ap-section { padding-block: 84px 68px; }
   .aura-landing .ap-title { font-size: 40px; line-height: 48px; }

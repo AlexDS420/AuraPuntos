@@ -99,7 +99,7 @@ export function Journey({ sample, cashier }: Demo) {
           {pages.map(([label, desc], i) => <figure key={label} data-current={active === i}>
             <b>0{i+1} {label}</b>
             <div className="ap-slide-body">
-              {i === 2 ? <div className="ap-register-shot landing-journey-shot-frame">
+              {i === 2 ? <div className="ap-register-shot">
                 {cashier ? <img {...cashier} alt={'Caja de ' + sample.config.name} /> :
                   <div><strong>Caja de {sample.config.name}</strong><p>Por cada S/ {sample.config.spendPerPoint} de compra, tu cliente recibe un punto.</p></div>}
               </div> : <PhoneScreen index={i} />}
@@ -124,7 +124,7 @@ interface CustomizerProps {
   onAccent: (color: string) => void;
   aspect: AppAspectMode;
   onAspect: (value: AppAspectMode) => void;
-  children: ReactNode;
+  children: (finalStep: boolean) => ReactNode;
 }
 
 export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onAspect, children }: CustomizerProps) {
@@ -174,9 +174,8 @@ export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onA
           <div className="ap-preview-window">
             <h3>{title}</h3>
             {i === 0 ? controls[0] : <>
-              {i === 3 ? <>{industryPicker('Giro de la tarjeta')}{children}</> : <div className="ap-style-sample" style={{background: aspect === 'dark' ? '#1b1b1d' : accent}}>
-                <Star fill={accent} style={{background: "white", borderRadius: 16, padding: 8}} />{example.businessName}
-              </div>}
+              {i === 3 && industryPicker('Giro de la tarjeta')}
+              {children(i === 3)}
               {i < 3 ? controls[i] : <>{controls[1]}{controls[2]}<a href="#landing-recorrido">Ver el recorrido actualizado</a></>}
             </>}
           </div>
