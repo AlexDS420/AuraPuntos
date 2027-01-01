@@ -1,4 +1,5 @@
-import { readSessionCookie, saveSessionCookie } from './server/sessionCookies.ts';
+import { issueSession, readSession, readSessions, revokeSession, type OwnerIdentity, type BusinessSession } from './server/sessionStore.ts';
+import { readSessionCookie } from './server/sessionCookies.ts';
 import 'dotenv/config';
 import express from 'express';
 import http from 'http';
@@ -71,7 +72,6 @@ const OWNERS_FILE = path.join(RUNTIME_DIR, 'owners.json');
 const LANDING_INQUIRIES_FILE = path.join(RUNTIME_DIR, 'landing-inquiries.json');
 const LEGACY_STATE_FILE = path.join(RUNTIME_DIR, 'aurapuntos-state.json');
 const LEGACY_OWNER_AUTH_FILE = path.join(RUNTIME_DIR, 'owner-auth.json');
-const OWNER_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 const MAX_LOGIN_ATTEMPTS = 8;
 
@@ -85,17 +85,6 @@ interface StoredOwnerAccount {
   ownerName: string;
   ownerRole?: string;
   createdAt: string;
-}
-
-interface OwnerSession {
-  token: string;
-  ownerId: string;
-  email: string;
-  ownerName: string;
-  ownerRole?: string;
-  businessId: string;
-  createdAt: number;
-  expiresAt: number;
 }
 
 interface LoginAttemptBucket {
@@ -114,12 +103,6 @@ interface ClientMeta {
   memberId?: string;
   businessId: string;
   authToken?: string;
-}
-
-interface CustomerSession {
-  businessId: string;
-  memberId: string;
-  expiresAt: number;
 }
 
 function ensureRuntimeDirs(): void {
@@ -569,8 +552,6 @@ async function startServer() {
       '[AuraPuntos] Persistencia activa: archivos locales .runtime/ (configura SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY para producción)',
     );
   }
-  const ownerSessions = new Map<string, OwnerSession>();
-  const customerSessions = new Map<string, CustomerSession>();
   const loginAttempts = new Map<string, LoginAttemptBucket>();
   const localEvents = new Map<string, { payload?: Record<string, unknown> }>();
   const clientMetaMap = new WeakMap<WebSocket, ClientMeta>();
@@ -687,80 +668,35 @@ async function startServer() {
     return sanitizeBusinessId(`biz-${Date.now().toString(36)}`);
   };
 
-  const pruneExpiredSessions = () => {
-    const now = Date.now();
-    for (const [token, session] of ownerSessions.entries()) {
-      if (session.expiresAt <= now) {
-        ownerSessions.delete(token);
-      }
-    }
-  };
-
-  const getValidOwnerSession = (token: string | null | undefined): OwnerSession | null => {
-    if (!token) return null;
-    pruneExpiredSessions();
-    const session = ownerSessions.get(token);
-    if (!session || session.expiresAt <= Date.now()) {
-      if (session) ownerSessions.delete(token);
-      return null;
-    }
+  const readBusinessSession = async (token?: string | null) => {
+    const session = await readSession(token);
+    if (session?.role === 'admin') return undefined;
+    if (session?.role === 'owner' && session.ownerId === 'owner-env' && !getEnvOwnerCredentials()) return undefined;
     return session;
   };
 
-  const createOwnerSession = (res: express.Response, input: {
-    ownerId: string;
-    email: string;
-    ownerName: string;
-    ownerRole?: string;
-    businessId: string;
-  }): OwnerSession => {
-    pruneExpiredSessions();
-    const now = Date.now();
-    const token = crypto.randomBytes(32).toString('hex');
-    const session: OwnerSession = {
-      token,
-      ownerId: input.ownerId,
-      email: input.email,
-      ownerName: input.ownerName,
-      ownerRole: input.ownerRole,
-      businessId: sanitizeBusinessId(input.businessId),
-      createdAt: now,
-      expiresAt: now + OWNER_SESSION_TTL_MS,
-    };
-    ownerSessions.set(token, session);
-    saveSessionCookie(res, 'owner_' + session.businessId, token);
-    return session;
+  const getValidOwnerSession = async (token?: string | null) => {
+    const session = await readBusinessSession(token);
+    return session?.role === 'owner' ? session : undefined;
   };
 
-  const getCustomerSession = (token: string | null | undefined): CustomerSession | undefined => {
-    if (!token) return undefined;
-    const session = customerSessions.get(token);
-    if (!session || session.expiresAt <= Date.now()) {
-      customerSessions.delete(token);
-      return undefined;
-    }
-    return session;
+  const getCustomerSession = async (token?: string | null) => {
+    const session = await readBusinessSession(token);
+    return session?.role === 'customer' ? session : undefined;
   };
 
-  const createCustomerToken = (res: express.Response, businessId: string, memberId: string): string => {
-    const now = Date.now();
-    for (const [token, session] of customerSessions) {
-      if (session.expiresAt <= now) customerSessions.delete(token);
-    }
-    const token = crypto.randomBytes(32).toString('hex');
-    saveSessionCookie(res, 'customer_' + businessId, token);
-    customerSessions.set(token, { businessId, memberId, expiresAt: now + OWNER_SESSION_TTL_MS });
-    return token;
+  const createOwnerSession = async (res: express.Response, input: OwnerIdentity) => {
+    const token = await issueSession(res, { ...input, role: 'owner' });
+    return { ...input, token };
   };
 
-  const getViewer = (token: string | null | undefined, businessId: string) => {
-    const owner = getValidOwnerSession(token);
-    if (owner?.businessId === businessId) return { role: 'owner' as const };
-    const customer = getCustomerSession(token);
-    if (customer?.businessId === businessId) {
-      return { role: 'customer' as const, memberId: customer.memberId };
-    }
-    return undefined;
+  const createCustomerToken = (res: express.Response, businessId: string, memberId: string) =>
+    issueSession(res, { role: 'customer', businessId, memberId });
+
+  const getViewer = (session: BusinessSession | undefined, businessId: string) => {
+    if (session?.businessId !== businessId) return undefined;
+    return session.role === 'owner' ? { role: 'owner' as const }
+      : { role: 'customer' as const, memberId: session.memberId };
   };
 
   const getDefaultOwnerAuthConfig = () => {
@@ -840,7 +776,7 @@ async function startServer() {
     bucket.count += 1;
   };
 
-  const broadcastToBusiness = (
+  const broadcastToBusiness = async (
     businessId: string,
     payload: {
       type: 'event';
@@ -853,11 +789,21 @@ async function startServer() {
     },
   ) => {
     const safeId = sanitizeBusinessId(businessId);
-    for (const client of wss.clients) {
+    const clients = [...wss.clients].filter(client => clientMetaMap.get(client)?.businessId === safeId);
+    if (!clients.length) return;
+    let lookup;
+    try {
+      lookup = await readSessions(clients.map(client => clientMetaMap.get(client)?.authToken));
+    } catch {
+      for (const client of clients) client.close(1011, 'No se pudo validar la sesión');
+      return;
+    }
+    for (const client of clients) {
       if (client.readyState !== WebSocket.OPEN) continue;
       const meta = clientMetaMap.get(client);
       if (!meta || meta.businessId !== safeId) continue;
-      const viewer = getViewer(meta.authToken, safeId);
+      const session = lookup(meta.authToken);
+      const viewer = getViewer(session?.role === 'admin' ? undefined : session, safeId);
       if (meta.authToken && !viewer) {
         client.close(1008, 'Sesión vencida');
         continue;
@@ -1005,13 +951,6 @@ async function startServer() {
         payload: saved.status === 'duplicate' ? saved.payload : undefined,
       };
     }
-    if (sanitizedAction.type === 'updateConfig') {
-      for (const session of ownerSessions.values()) {
-        if (session.businessId !== safeId) continue;
-        session.ownerName = nextStore.state.config.ownerName?.trim() || session.ownerName;
-        session.ownerRole = nextStore.state.config.ownerRole?.trim() || 'Dueño';
-      }
-    }
     // Retried registrations need the original member ID to reopen the same card.
     if (scopedEventKey && !useSupabase) {
       localEvents.set(scopedEventKey, { payload: result.payload });
@@ -1021,7 +960,7 @@ async function startServer() {
       }
     }
 
-    broadcastToBusiness(safeId, {
+    await broadcastToBusiness(safeId, {
       type: 'event',
       businessId: safeId,
       version: nextStore.version,
@@ -1048,12 +987,12 @@ async function startServer() {
     verifyAdminAccessToken,
     onPlanChanged: (businessId) => serializeWrite(businessId, async () => {
       const store = await refreshTenantStore(businessId);
-      if (store) broadcastToBusiness(businessId, { type: 'event', businessId, ...store, notifications: [] });
+      if (store) await broadcastToBusiness(businessId, { type: 'event', businessId, ...store, notifications: [] });
     }),
   });
 
   const readOwnerTenant = async (req: express.Request, res: express.Response) => {
-    const session = getValidOwnerSession(extractBearerToken(req));
+    const session = await getValidOwnerSession(extractBearerToken(req));
     if (!session) {
       res.status(401).json({ ok: false, error: 'Inicia sesión como dueño para continuar.' });
       return null;
@@ -1153,9 +1092,9 @@ async function startServer() {
   }));
 
   // Owner authentication routes
-  app.get('/api/owner/status', (req, res) => {
+  app.get('/api/owner/status', asyncRoute(async (req, res) => {
     const cfg = getDefaultOwnerAuthConfig();
-    const session = getValidOwnerSession(extractBearerToken(req));
+    const session = await getValidOwnerSession(extractBearerToken(req));
     if (req.query.businessId !== undefined && !isValidBusinessId(req.query.businessId)) {
       res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
       return;
@@ -1182,7 +1121,7 @@ async function startServer() {
         ? `${cfg.email.slice(0, 2)}***@${cfg.email.split('@')[1] ?? ''}`
         : undefined,
     });
-  });
+  }));
 
   // Register a brand-new independent business + owner account
   app.post('/api/owner/register', asyncRoute((req, res) => serializeWrite('owner-registration', async () => {
@@ -1285,7 +1224,7 @@ async function startServer() {
       return;
     }
 
-    const session = createOwnerSession(res, {
+    const session = await createOwnerSession(res, {
       ownerId: newOwner.ownerId,
       email: newOwner.email,
       ownerName: newOwner.ownerName,
@@ -1379,7 +1318,7 @@ async function startServer() {
       return;
     }
 
-    broadcastToBusiness(DEFAULT_BUSINESS_ID, {
+    await broadcastToBusiness(DEFAULT_BUSINESS_ID, {
       type: 'event',
       businessId: DEFAULT_BUSINESS_ID,
       version: nextEnvelope.version,
@@ -1387,7 +1326,7 @@ async function startServer() {
       notifications: [],
     });
 
-    const session = createOwnerSession(res, {
+    const session = await createOwnerSession(res, {
       ownerId: newOwner.ownerId,
       email: newOwner.email,
       ownerName: newOwner.ownerName,
@@ -1481,7 +1420,7 @@ async function startServer() {
       }
 
       loginAttempts.delete(ip);
-      const session = createOwnerSession(res, {
+      const session = await createOwnerSession(res, {
         ownerId: matchedStored.ownerId,
         email: matchedStored.email || check.email,
         ownerName: tenantStore.state.config.ownerName || matchedStored.ownerName || 'Dueño',
@@ -1516,7 +1455,7 @@ async function startServer() {
       if (emailMatches && passwordMatches) {
         const defaultStore = (await refreshTenantStore(DEFAULT_BUSINESS_ID))!;
         loginAttempts.delete(ip);
-        const session = createOwnerSession(res, {
+        const session = await createOwnerSession(res, {
           ownerId: 'owner-env',
           email: envCreds.email || check.email,
           ownerName: defaultStore.state.config.ownerName || 'Dueño',
@@ -1548,7 +1487,7 @@ async function startServer() {
   }));
 
   app.post('/api/owner/password', asyncRoute(async (req, res) => {
-    const session = getValidOwnerSession(extractBearerToken(req));
+    const session = await getValidOwnerSession(extractBearerToken(req));
     if (!session) {
       res.status(401).json({ ok: false, error: 'Tu sesión venció. Inicia sesión de nuevo.' });
       return;
@@ -1604,6 +1543,7 @@ async function startServer() {
           saveOwnersRegistry(nextOwners);
         }
         ownersRegistry[index] = updated;
+        await revokeSession(extractBearerToken(req)!, true);
         loginAttempts.delete(ip);
         res.json({ ok: true });
       } catch (error) {
@@ -1657,7 +1597,7 @@ async function startServer() {
       return;
     }
 
-    const session = createOwnerSession(res, {
+    const session = await createOwnerSession(res, {
       ownerId: matchedStored.ownerId,
       email: matchedStored.email || user.email,
       ownerName: tenantStore.state.config.ownerName || matchedStored.ownerName || user.name,
@@ -1774,7 +1714,7 @@ async function startServer() {
       return;
     }
 
-    const session = createOwnerSession(res, {
+    const session = await createOwnerSession(res, {
       ownerId: newOwner.ownerId,
       email: newOwner.email,
       ownerName: newOwner.ownerName,
@@ -1797,9 +1737,9 @@ async function startServer() {
     });
   })));
 
-  const customerLoginResponse = (res: express.Response, businessId: string, store: PersistedEnvelope, member: LoyaltyState['members'][number]) => ({
+  const customerLoginResponse = async (res: express.Response, businessId: string, store: PersistedEnvelope, member: LoyaltyState['members'][number]) => ({
     ok: true,
-    token: createCustomerToken(res, businessId, member.id),
+    token: await createCustomerToken(res, businessId, member.id),
     memberId: member.id,
     memberName: member.name,
     cardCode: member.code,
@@ -1831,11 +1771,11 @@ async function startServer() {
       return;
     }
     loginAttempts.delete(ip);
-    res.json(customerLoginResponse(res, businessId, store, member));
+    res.json(await customerLoginResponse(res, businessId, store, member));
   }));
 
   app.post('/api/customer/password', asyncRoute(async (req, res) => {
-    const session = getCustomerSession(extractBearerToken(req));
+    const session = await getCustomerSession(extractBearerToken(req));
     if (!session) {
       res.status(401).json({ ok: false, error: 'Tu sesión venció. Inicia sesión de nuevo.' });
       return;
@@ -1890,6 +1830,7 @@ async function startServer() {
           });
           return;
         }
+        await revokeSession(extractBearerToken(req)!, true);
         loginAttempts.delete(ip);
         res.json({ ok: true });
       } catch (error) {
@@ -1929,7 +1870,7 @@ async function startServer() {
           return;
         }
         if (existing.googleSub) {
-          res.json({ ...customerLoginResponse(res, businessId, store, existing), isNew: false });
+          res.json({ ...await customerLoginResponse(res, businessId, store, existing), isNew: false });
           return;
         }
         const boundMember = { ...existing, googleSub: user.sub };
@@ -1942,7 +1883,7 @@ async function startServer() {
           res.status(409).json({ ok: false, error: CONFLICT_ERROR });
           return;
         }
-        res.json({ ...customerLoginResponse(res, businessId, nextStore, boundMember), isNew: false });
+        res.json({ ...await customerLoginResponse(res, businessId, nextStore, boundMember), isNew: false });
         return;
       }
       if (!getPlanDetails(store.state.config.plan).features.customerGoogle) {
@@ -1965,12 +1906,12 @@ async function startServer() {
         res.status(409).json({ ok: false, error: CONFLICT_ERROR });
         return;
       }
-      broadcastToBusiness(businessId, { type: 'event', businessId, ...nextStore, notifications: result.notifications });
-      res.status(201).json({ ...customerLoginResponse(res, businessId, nextStore, member), isNew: true });
+      await broadcastToBusiness(businessId, { type: 'event', businessId, ...nextStore, notifications: result.notifications });
+      res.status(201).json({ ...await customerLoginResponse(res, businessId, nextStore, member), isNew: true });
     });
   }));
 
-  app.post('/api/customer/memberships', (req, res) => {
+  app.post('/api/customer/memberships', asyncRoute(async (req, res) => {
     const ip = getClientIp(req);
     if (isRateLimited(ip)) {
       res.status(429).json({
@@ -1996,7 +1937,7 @@ async function startServer() {
     }
 
     const safeBusinessId = sanitizeBusinessId(rawBusinessId);
-    const session = getCustomerSession(extractBearerToken(req));
+    const session = await getCustomerSession(extractBearerToken(req));
     if (session?.businessId !== safeBusinessId || session.memberId !== memberId) {
       res.status(401).json({ ok: false, error: 'Inicia sesión para ver tus membresías.' });
       return;
@@ -2023,7 +1964,7 @@ async function startServer() {
     });
 
     res.json({ ok: true, memberships });
-  });
+  }));
 
   app.post('/api/landing/inquiry', async (req, res) => {
     const body = req.body as {
@@ -2107,7 +2048,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/session/resume', (req, res, next) => {
+  app.post('/api/session/resume', asyncRoute(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const { role, businessId, cardCode } = req.body ?? {};
     if ((role !== 'owner' && role !== 'customer') || !isValidBusinessId(businessId)) {
@@ -2115,29 +2056,27 @@ async function startServer() {
       return;
     }
     const token = readSessionCookie(req, role + '_' + businessId);
-    if (!token || getViewer(token, businessId)?.role !== role) {
+    const viewer = getViewer(await readBusinessSession(token), businessId);
+    if (!token || !viewer || viewer.role !== role) {
       res.json({ token: null });
       return;
     }
-    void refreshTenantStore(businessId).then(store => {
-      const viewer = getViewer(token, businessId);
-      if (!store || !viewer || (viewer.role === 'customer' &&
-        !store.state.members.some(member => member.id === viewer.memberId && member.code.trim().toUpperCase() === cardCode))) {
-        res.json({ token: null });
-        return;
-      }
-      res.json({ token, state: projectPlanState(store.state, viewer) });
-    }).catch(next);
-  });
+    const store = await refreshTenantStore(businessId);
+    if (!store || (viewer.role === 'customer' &&
+      !store.state.members.some(member => member.id === viewer.memberId && member.code.trim().toUpperCase() === cardCode))) {
+      res.json({ token: null });
+      return;
+    }
+    res.json({ token, state: projectPlanState(store.state, viewer) });
+  }));
 
-  app.post('/api/owner/logout', (req, res) => {
+  app.post('/api/owner/logout', asyncRoute(async (req, res) => {
     const token = extractBearerToken(req);
     if (token) {
-      ownerSessions.delete(token);
-      customerSessions.delete(token);
+      await revokeSession(token);
     }
     res.json({ ok: true });
-  });
+  }));
 
   // REST API routes (multi-tenant scoped)
   app.get('/api/auth/config', (_req, res) => {
@@ -2179,7 +2118,7 @@ async function startServer() {
   app.get('/api/state', asyncRoute(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const token = extractBearerToken(req);
-    const session = getValidOwnerSession(token) ?? getCustomerSession(token);
+    const session = await readBusinessSession(token);
     if (req.query.businessId !== undefined && !isValidBusinessId(req.query.businessId)) {
       res.status(400).json({ ok: false, error: 'Identificador de negocio no válido.' });
       return;
@@ -2201,7 +2140,7 @@ async function startServer() {
     res.json({
       businessId: targetBusinessId,
       version: store.version,
-      state: projectPlanState(store.state, getViewer(token, targetBusinessId)),
+      state: projectPlanState(store.state, getViewer(session, targetBusinessId)),
     });
   }));
 
@@ -2217,9 +2156,9 @@ async function startServer() {
     }
 
     const token = extractBearerToken(req);
-    const owner = getValidOwnerSession(token);
-    const customer = getCustomerSession(token);
-    const session = owner ?? customer;
+    const session = await readBusinessSession(token);
+    const owner = session?.role === 'owner' ? session : undefined;
+    const customer = session?.role === 'customer' ? session : undefined;
     const requested = typeof body.businessId === 'string' && body.businessId.trim()
       ? sanitizeBusinessId(body.businessId) : undefined;
     if (token && !session) {
@@ -2260,7 +2199,7 @@ async function startServer() {
       return;
     }
 
-    let viewer = getViewer(token, businessId);
+    let viewer = getViewer(session, businessId);
     let payload = 'payload' in outcome ? outcome.payload : undefined;
     if (outcome.ok && !owner && action.type === 'registerMember') {
       const member = outcome.state?.members.find((item) => item.id === payload?.memberId);
@@ -2269,7 +2208,7 @@ async function startServer() {
         return;
       }
       viewer = { role: 'customer', memberId: member.id };
-      payload = { ...payload, token: createCustomerToken(res, businessId, member.id) };
+      payload = { ...payload, token: await createCustomerToken(res, businessId, member.id) };
     }
     res.set('Cache-Control', 'no-store');
     const requiredPlan = 'requiredPlan' in outcome ? outcome.requiredPlan : undefined;
@@ -2287,7 +2226,7 @@ async function startServer() {
   // Clients register their session before receiving snapshots. Writes use the HTTP API.
   wss.on('connection', (ws) => {
     ws.on('error', () => ws.terminate());
-    ws.on('message', (raw) => {
+    ws.on('message', async (raw) => {
       try {
         const msg = JSON.parse(String(raw));
         if (msg.type === 'ping') {
@@ -2296,23 +2235,15 @@ async function startServer() {
         }
         if (msg.type === 'presence:register') {
           const token = typeof msg.authToken === 'string' ? msg.authToken : undefined;
-          const session = getValidOwnerSession(token) ?? getCustomerSession(token);
-          if (token && !session) {
-            ws.close(1008, 'Sesión vencida');
-            return;
-          }
           const id = sanitizeBusinessId(typeof msg.businessId === 'string' ? msg.businessId : undefined);
-          if (session && id !== session.businessId) {
-            ws.close(1008, 'Negocio incorrecto');
-            return;
-          }
           clientMetaMap.set(ws, { businessId: id, authToken: token });
         } else if (msg.type !== 'sync:request') {
           return;
         }
         const meta = clientMetaMap.get(ws);
         if (!meta) return;
-        const viewer = getViewer(meta.authToken, meta.businessId);
+        const viewer = getViewer(await readBusinessSession(meta.authToken), meta.businessId);
+        if (clientMetaMap.get(ws) !== meta || ws.readyState !== WebSocket.OPEN) return;
         if (meta.authToken && !viewer) {
           ws.close(1008, 'Sesión vencida');
           return;

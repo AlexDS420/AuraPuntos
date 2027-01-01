@@ -1,5 +1,5 @@
-import { readSessionCookie, saveSessionCookie } from './sessionCookies.ts';
-import { randomBytes } from 'node:crypto';
+import { readSessionCookie } from './sessionCookies.ts';
+import { issueSession, readSession, revokeSession, type AdminSession } from './sessionStore.ts';
 import type { Express, Request, Response } from 'express';
 import { isBusinessPlanId } from '../src/utils/plans.ts';
 import {
@@ -22,12 +22,6 @@ interface AdminRoutesOptions {
   onPlanChanged?: (businessId: string) => Promise<void> | void;
 }
 
-interface AdminSession extends GoogleIdentity {
-  expiresAt: number;
-}
-
-const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
-const MAX_ADMIN_SESSIONS = 12;
 const BUSINESS_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const UUID_PATTERN = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
@@ -45,18 +39,15 @@ function respondError(res: Response, status: number, error: string): void {
 }
 
 export function registerSuperadminRoutes(app: Express, options: AdminRoutesOptions): void {
-  const sessions = new Map<string, AdminSession>();
-
   const withAdmin = (handler: (req: Request, res: Response, admin: AdminSession) => Promise<void>) =>
     (req: Request, res: Response, next: (error?: unknown) => void): void => {
-      const token = readBearer(req);
-      const admin = token ? sessions.get(token) : undefined;
-      if (!admin || admin.expiresAt <= Date.now() || !isAllowedAdmin(admin)) {
-        if (token) sessions.delete(token);
-        respondError(res, 401, 'Inicia sesión en Superadministración.');
-        return;
-      }
-      void handler(req, res, admin).catch(next);
+      void readSession(readBearer(req)).then(async admin => {
+        if (admin?.role !== 'admin' || !isAllowedAdmin(admin)) {
+          respondError(res, 401, 'Inicia sesión en Superadministración.');
+          return;
+        }
+        await handler(req, res, admin);
+      }).catch(next);
     };
 
   app.use('/api/admin', (_req, res, next) => {
@@ -84,18 +75,8 @@ export function registerSuperadminRoutes(app: Express, options: AdminRoutesOptio
         respondError(res, 403, 'Esta cuenta de Google no tiene acceso a Superadministración.');
         return;
       }
-      const now = Date.now();
-      for (const [token, session] of sessions) {
-        if (session.expiresAt <= now) sessions.delete(token);
-      }
-      if (sessions.size >= MAX_ADMIN_SESSIONS) {
-        const oldest = sessions.keys().next().value;
-        if (oldest) sessions.delete(oldest);
-      }
-      const token = `adm_${randomBytes(32).toString('hex')}`;
       const { sub, email, name } = verified.user;
-      sessions.set(token, { sub, email, name, expiresAt: now + SESSION_TTL_MS });
-      saveSessionCookie(res, 'admin', token);
+      const token = await issueSession(res, { role: 'admin', sub, email, name });
       res.json({ ok: true, token, admin: { email, name } });
     })().catch(next);
   });
@@ -143,19 +124,20 @@ export function registerSuperadminRoutes(app: Express, options: AdminRoutesOptio
     res.json({ ok: true });
   }));
 
-  app.post('/api/session/admin', (req, res) => {
+  app.post('/api/session/admin', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     const token = readSessionCookie(req, 'admin');
-    const session = token && sessions.get(token);
-    if (!session || session.expiresAt <= Date.now() || !isAllowedAdmin(session)) {
-      res.json({ token: null });
-      return;
-    }
-    res.json({ token, admin: { email: session.email, name: session.name } });
+    void readSession(token).then(session => {
+      if (session?.role !== 'admin' || !isAllowedAdmin(session)) {
+        res.json({ token: null });
+        return;
+      }
+      res.json({ token, admin: { email: session.email, name: session.name } });
+    }).catch(next);
   });
 
   app.post('/api/admin/logout', withAdmin(async (req, res) => {
-    sessions.delete(readBearer(req)!);
+    await revokeSession(readBearer(req)!);
     res.json({ ok: true });
   }));
 }

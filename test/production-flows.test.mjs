@@ -472,3 +472,68 @@ test('La configuración pública de Auth solo expone claves publicables y evita 
   assert.equal(unsafeResponse.status, 503);
   assert.deepEqual(await unsafeResponse.json(), { error: 'Supabase Auth no está configurado.' });
 });
+
+test('Las sesiones sobreviven reinicios y respetan rol, caducidad y cierre en todas las instancias', async t => {
+  const fixture = await startLocalSupabase();
+  t.after(() => fixture.stop());
+  let app = await startApp(fixture.url);
+  t.after(() => app.stop());
+  async function post(path, body, headers = {}, expected = 200, server = app) {
+    const response = await fetch(server.base + '/api/' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
+    });
+    assert.equal(response.status, expected, path);
+    const cookie = response.headers.get('set-cookie');
+    if (cookie) {
+      assert.match(cookie, /HttpOnly/);
+      assert.match(cookie, /SameSite=Strict/);
+    }
+    return { cookie: cookie?.split(';')[0], data: await response.json() };
+  }
+  const bearer = token => ({ Authorization: 'Bearer ' + token });
+  const owner = await post('owner/register', {
+    businessName: 'Café Persistente', ownerName: 'Dueña QA', businessType: 'Café',
+    email: 'reinicio@example.test', password, confirmPassword: password,
+  }, {}, 201);
+  const { businessId } = owner.data;
+  const registration = await post('action', { businessId, eventId: randomUUID(), action: {
+    type: 'registerMember', input: { name: 'Cliente Persistente', phone: '999111222', passwordHash: hashPassword(password) },
+  } });
+  const customer = { cookie: registration.cookie, data: registration.data.payload };
+  const admin = await post('admin/login', {}, bearer('qa-google-admin-credential'));
+  const roles = { owner, customer, admin };
+  const resume = async (role, server = app, cookie = roles[role].cookie) => (await post(
+    role === 'admin' ? 'session/admin' : 'session/resume',
+    { role, businessId, cardCode: customer.data.cardCode },
+    { cookie, 'x-aura-session': 'restore' }, 200, server,
+  )).data;
+  const { rows } = await fixture.db.query('select * from public.aurapuntos_sessions');
+  assert.equal(rows.length, 3);
+  for (const row of rows) {
+    const { token } = roles[row.kind].data;
+    assert.equal(row.token_hash, createHash('sha256').update(token).digest('hex'));
+    assert.ok(!JSON.stringify(rows).includes(token));
+    assert.equal(+new Date(row.expires_at) - +new Date(row.created_at), (row.kind === 'admin' ? 2 : 12) * 3600000);
+  }
+  await app.stop();
+  app = await startApp(fixture.url);
+  const parallel = await startApp(fixture.url);
+  t.after(() => parallel.stop());
+  for (const role of Object.keys(roles)) {
+    const session = await resume(role);
+    assert.equal(session.token, roles[role].data.token);
+    if (role !== 'admin') assert.equal(session.state.config.businessId, businessId);
+    assert.equal((await resume(role, parallel)).token, session.token);
+  }
+  assert.equal((await resume('owner', app, 'ap_owner_' + businessId + '=' + customer.data.token)).token, null);
+  assert.equal((await resume('admin', app, 'ap_admin=' + owner.data.token)).token, null);
+  await fixture.db.exec("reset role; update public.aurapuntos_sessions set expires_at = now() - interval '1 second' where kind = 'customer'; set role service_role;");
+  assert.equal((await resume('customer')).token, null);
+  for (const role of ['owner', 'admin']) {
+    await post(role + '/logout', {}, bearer(roles[role].data.token));
+    assert.equal((await resume(role, parallel)).token, null);
+  }
+  await app.stop();
+  app = await startApp(fixture.url);
+  for (const role of Object.keys(roles)) assert.equal((await resume(role)).token, null);
+});

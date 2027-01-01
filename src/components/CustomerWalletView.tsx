@@ -86,6 +86,7 @@ interface CustomerWalletViewProps {
   ) => Promise<{ ok: boolean; error?: string }>;
   onCopyText: (text: string, label: string) => void;
   onSwitchToCard: (code: string) => void;
+  loggingOut?: boolean;
   onSwitchToGuest: () => void;
   unreadNotificationsCount?: number;
   onOpenNotifications?: () => void;
@@ -114,6 +115,7 @@ export function CustomerWalletView({
   onReservePromotion,
   onCopyText,
   onSwitchToCard,
+  loggingOut,
   onSwitchToGuest,
   unreadNotificationsCount = 0,
   onOpenNotifications,
@@ -569,7 +571,7 @@ export function CustomerWalletView({
               {unreadNotificationsCount > 0 && <span className="wallet-badge">{unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}</span>}
             </button>
           )}
-          <button type="button" onClick={onSwitchToGuest} aria-label="Salir" className="wallet-control wallet-exit">
+          <button type="button" disabled={loggingOut} aria-busy={loggingOut} onClick={onSwitchToGuest} aria-label="Salir" className="wallet-control wallet-exit">
             <LogOut size={16} aria-hidden="true" /><span>Salir</span>
           </button>
         </>,

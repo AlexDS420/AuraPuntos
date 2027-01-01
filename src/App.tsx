@@ -425,8 +425,17 @@ function LoyaltyApp({ initial }: { initial: RestoredSession }) {
     [router, showToast],
   );
 
-  const handleOwnerLogout = useCallback(() => {
-    const token = ownerAuthToken;
+  const [loggingOut, setLoggingOut] = useState(false);
+  const endSession = useCallback(async (token: string | null) => {
+    setLoggingOut(true);
+    const closed = await logoutOwner(token);
+    setLoggingOut(false);
+    if (!closed) showToast('error', 'No se pudo cerrar tu sesión. Revisa tu conexión y vuelve a intentarlo.');
+    return closed;
+  }, [showToast]);
+
+  const handleOwnerLogout = useCallback(async () => {
+    if (!await endSession(ownerAuthToken)) return;
     router.resetNavigation();
     setOwnerAuthToken(null);
     setState(EMPTY_STATE);
@@ -434,10 +443,9 @@ function LoyaltyApp({ initial }: { initial: RestoredSession }) {
     setUnlockedRegisterId(null);
     setNotificationsSheetOpen(false);
     setPopups([]);
-    void logoutOwner(token);
     void signOutGoogleAccount();
     showToast('info', 'Sesión cerrada.');
-  }, [ownerAuthToken, showToast, router.resetNavigation]);
+  }, [ownerAuthToken, showToast, router.resetNavigation, endSession]);
 
   const { dispatchAction } = useRealtimeSync({
     businessId: router.businessId,
@@ -1203,11 +1211,12 @@ function LoyaltyApp({ initial }: { initial: RestoredSession }) {
             router.syncBusinessUrl(router.businessId, { cardCode: code });
             router.setEntryMode({ kind: 'customer', cardCode: code });
           }}
-          onSwitchToGuest={() => {
+          loggingOut={loggingOut}
+          onSwitchToGuest={async () => {
+            if (!await endSession(customerAuthToken)) return;
             setPopups([]);
             setCustomerAuthToken(null);
             setState(EMPTY_STATE);
-            void logoutOwner(customerAuthToken);
             void signOutGoogleAccount();
             router.syncBusinessUrl(router.businessId, 'cliente');
             router.setEntryMode({ kind: 'guest' });
@@ -1301,7 +1310,7 @@ function LoyaltyApp({ initial }: { initial: RestoredSession }) {
               {ownerUnreadCount > 0 && <span className="owner-count">{ownerUnreadCount > 9 ? '9+' : ownerUnreadCount}</span>}
             </button>
           )}
-          <button type="button" onClick={handleOwnerLogout} aria-label="Cerrar sesión de dueño" title="Cerrar sesión">
+          <button type="button" disabled={loggingOut} aria-busy={loggingOut} onClick={handleOwnerLogout} aria-label="Cerrar sesión de dueño" title="Cerrar sesión">
             <LogOut size={18} aria-hidden="true" /><span>Salir</span>
           </button>
         </div>

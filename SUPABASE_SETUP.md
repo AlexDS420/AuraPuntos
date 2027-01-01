@@ -86,4 +86,8 @@ La clave del índice de clientes es el par `(business_id, member_id)`. Un teléf
 
 Después de aplicar las migraciones, ejecuta [la prueba de aislamiento](./test/sql/business-isolation.sql) completa en una misma conexión SQL con permiso para usar el rol de servicio. Utiliza dos negocios sintéticos, verifica seis cambios de plan y revierte la transacción. Las pruebas de [flujos de producción](./test/production-flows.test.mjs) también comprueban la relectura tras reiniciar Node con PostgreSQL local.
 
-Las sesiones de acceso se recuperan con cookies HttpOnly mientras sean válidas en el proceso Node. Al reiniciar el proceso se requiere autenticación de nuevo. Los datos operativos permanecen en Supabase.
+## 8. Sesiones durante reinicios y despliegues
+
+Aplica la migración `20270101000200_durable_sessions.sql` antes de publicar el servidor. Las sesiones nuevas se registran en `aurapuntos_sessions` con la huella SHA-256 del identificador aleatorio, el perfil, el negocio cuando corresponde, el titular y el vencimiento. Solo el servidor con el rol de servicio puede usar las funciones de sesión. La cookie HttpOnly de sesión permite restaurar el acceso en el mismo navegador después de reiniciar Node.
+
+La vigencia máxima desde el inicio de sesión es de 12 horas para clientes y dueños, y 2 horas para superadmin. El navegador puede eliminar la cookie al cerrar. El cierre de sesión elimina el registro y cada alta purga los vencidos. Las sesiones previas a esta migración solo existían en la memoria del proceso anterior y requieren iniciar sesión una vez.

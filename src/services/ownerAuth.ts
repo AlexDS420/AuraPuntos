@@ -279,15 +279,16 @@ export async function changeCustomerPassword(
   }
 }
 
-export async function logoutOwner(token?: string | null): Promise<void> {
-  if (!token) return;
+export async function logoutOwner(token?: string | null): Promise<boolean> {
+  if (!token) return true;
   try {
-    await fetch('/api/owner/logout', {
+    const response = await fetch('/api/owner/logout', {
       keepalive: true,
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
+    return response.ok;
   } catch {
-    // Session will also be cleared in memory on client
+    return false;
   }
 }

@@ -154,8 +154,19 @@ export default function SuperadminView() {
     return mutate(business.businessId, `/businesses/${encodeURIComponent(business.businessId)}/plan`, { plan, expectedPlan: business.plan }, `Plan de ${business.businessName} actualizado a ${PLAN_LABELS[plan]}.`);
   }
 
-  function logout() {
-    if (session) void adminFetch('/logout', session.token, { method: 'POST' }).catch(() => undefined);
+  async function logout() {
+    if (!session || busy) return;
+    setBusy('logout');
+    try {
+      await adminFetch('/logout', session.token, { method: 'POST' });
+    } catch (reason) {
+      if (!(reason instanceof AdminRequestError && reason.status === 401)) {
+        setError('No se pudo cerrar tu sesión. Revisa tu conexión y vuelve a intentarlo.');
+        return;
+      }
+    } finally {
+      setBusy(null);
+    }
     void adminAuthClient?.auth.signOut({ scope: 'local' });
     setSession(null); setData(null); setDrafts({}); setStatus(''); setError(''); setFilter('all'); setQuery('');
   }
