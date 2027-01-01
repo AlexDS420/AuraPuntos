@@ -2072,7 +2072,7 @@ async function startServer() {
     res.status(201).json({
       ok: true,
       inquiryId: inquiryRecord.inquiryId,
-      message: 'Solicitud recibida. Te contactaremos pronto para activar tu cuenta.',
+      message: 'Recibimos tu consulta. Te responderemos al correo o WhatsApp que indicaste.',
     });
   });
 

@@ -13,7 +13,7 @@ const steps = [
     icon: UserRoundPlus,
     time: '9:01',
     title: 'Una tarjeta a su nombre',
-    detail: 'En su primera visita, Camila se registró con su número. Hoy abre la misma tarjeta y ve que ya tiene 27 puntos.',
+    detail: 'Camila ya se registró en su primera visita. Hoy abre su tarjeta y consulta su saldo de 27 puntos.',
   },
   {
     icon: ReceiptText,
@@ -87,8 +87,8 @@ export function Timeline() {
       <div className="ap-wrap">
         <div className="ap-intro">
           <span className="ap-tag"><Clock3 aria-hidden="true" />Cómo funciona</span>
-          <h2 id="ap-visit-title" className="ap-title">Una visita con AuraPuntos</h2>
-          <p>Así pasa Camila de escanear el QR de su cafetería a disfrutar de un café con sus puntos.</p>
+          <h2 id="ap-visit-title" className="ap-title">De 27 puntos a un capuchino</h2>
+          <p>A Camila le faltan 3 puntos. Así los consigue con un desayuno de S/ 15 en Café Origen.</p>
         </div>
         <div className="ap-visit-track" ref={track}>
           <div className="ap-visit-stage" ref={stage}>

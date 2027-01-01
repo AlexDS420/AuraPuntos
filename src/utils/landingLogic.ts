@@ -29,32 +29,33 @@ export const LANDING_PLANS: LandingPlan[] = [
   {
     id: 'inicial',
     name: 'Inicial',
-    tagline: 'Para un mostrador que empieza a fidelizar hoy.',
+    tagline: 'Para empezar con hasta 50 clientes en un local.',
     monthlyPricePen: 0,
     annualMonthlyEquivalentPen: 0,
     annualTotalPen: 0,
     ctaLabel: 'Crear cuenta gratis',
     features: [
       '1 sucursal y 1 caja protegida con clave',
-      'Hasta 50 clientes con tarjeta digital QR individual',
+      'Una tarjeta digital con QR por cliente',
       'Hasta 5 premios, uno por nivel',
       'Calculadora de rentabilidad para definir puntos por compra',
-      'Modo Dark y paleta de colores personalizada',
+      'Tarjeta con los colores de tu negocio',
     ],
   },
   {
     id: 'negocio',
     name: 'Negocio',
-    tagline: 'Todo lo necesario para crecer tus ventas recurrentes.',
+    tagline: 'Para un local que quiere atender a más de 50 clientes y lanzar promociones.',
     monthlyPricePen: 79,
     annualMonthlyEquivalentPen: 66,
     annualTotalPen: 790,
-    ctaLabel: 'Solicitar plan Negocio',
+    ctaLabel: 'Consultar plan Negocio',
     featured: true,
     features: [
       'Hasta 10 premios, uno por nivel',
       'Calculadora de rentabilidad para definir puntos por compra',
-      'Clientes y movimientos ilimitados',
+      'Clientes ilimitados',
+      '1 sucursal y 1 caja protegida con clave',
       'Promociones con cupo limitado y reserva QR',
       'Acceso de clientes con Google, contacto por WhatsApp y logo propio',
       'Alertas en tiempo real en caja y celular',
@@ -63,20 +64,21 @@ export const LANDING_PLANS: LandingPlan[] = [
   {
     id: 'multisucursal',
     name: 'Multi-sucursal',
-    tagline: 'Control centralizado para locales con varios puntos.',
+    tagline: 'Para gestionar varias cajas o locales desde un solo panel.',
     monthlyPricePen: 169,
     annualMonthlyEquivalentPen: 141,
     annualTotalPen: 1690,
-    ctaLabel: 'Solicitar asesoría',
+    ctaLabel: 'Consultar Multi-sucursal',
     features: [
       'Hasta 10 premios, uno por nivel',
       'Calculadora de rentabilidad para definir puntos por compra',
-      'Un saldo por cliente para todas tus sucursales',
+      'Clientes ilimitados, cada uno con su propio saldo en todos tus locales',
       'Promociones con cupo ilimitado y reserva QR',
-      'Google para clientes, WhatsApp y logo propio; alertas en caja y celular',
+      'Acceso con Google, contacto por WhatsApp y logo propio',
+      'Alertas en tiempo real en caja y celular',
       'Sucursales y cajas ilimitadas con clave',
       'Perfiles de equipo por cajero con PIN',
-      'Exportación CSV, métricas por sucursal y acompañamiento en la puesta en marcha',
+      'Métricas por sucursal y exportación en CSV',
     ],
   },
 ];
@@ -92,15 +94,15 @@ export function getPlanDisplayPrice(
   if (plan.monthlyPricePen === 0) {
     return {
       priceText: 'S/ 0',
-      periodText: 'para empezar',
+      periodText: 'sin cuota mensual',
       annualSavingsPen: 0,
     };
   }
   const annualSavingsPen = plan.monthlyPricePen * 12 - plan.annualTotalPen;
   if (cycle === 'annual') {
     return {
-      priceText: `S/ ${plan.annualMonthlyEquivalentPen}`,
-      periodText: '/ mes · facturación anual',
+      priceText: `S/ ${plan.annualTotalPen}`,
+      periodText: '/ año',
       annualSavingsPen,
     };
   }

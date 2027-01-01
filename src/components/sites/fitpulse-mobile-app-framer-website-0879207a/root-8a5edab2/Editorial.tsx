@@ -7,7 +7,7 @@ import {
 } from './catalog';
 import './Editorial.css';
 
-const introduction = 'Con AuraPuntos, cada compra cuenta. Tú eliges los premios y tus clientes ven cuánto les falta para canjearlos.';
+const introduction = 'Tu equipo registra la compra en caja. AuraPuntos calcula los puntos y el cliente ve su nuevo saldo en el celular.';
 const [latte, coldBrew, cake, brunch] = REWARD_EXAMPLES.map(item => item.image);
 const gallery = [
   [cake, barber], [coldBrew, bakery, brunch], [cafe], [latte], [HERO_COUNTER_IMAGE],
@@ -18,8 +18,8 @@ export function Intro({ onChoose }: { onChoose: (id: string) => void }) {
   return <>
     <section className="ap-wrap ap-local" aria-labelledby="ap-local-title">
       <div className="ap-intro">
-        <h2 className="ap-title" id="ap-local-title">Para negocios como el tuyo</h2>
-        <p>Elige tu rubro para ver cómo se suman puntos y qué premios puedes ofrecer.</p>
+        <h2 className="ap-title" id="ap-local-title">¿Cómo se vería tu tarjeta?</h2>
+        <p>Elige tu rubro para ver la tarjeta que recibirían tus clientes.</p>
       </div>
       <ul>
         {PREVIEW_INDUSTRIES.map(({ id, icon, businessType }) => {
@@ -51,21 +51,21 @@ export function Intro({ onChoose }: { onChoose: (id: string) => void }) {
           <strong><Star fill="currentColor" aria-hidden="true" />S/ 0</strong>
           <div>
             <small>Plan gratuito</small>
-            <p>Empieza en una sucursal con una caja protegida por clave.</p>
+            <p>Para un local con una caja protegida por clave.</p>
           </div>
         </div>
         <div className="ap-fact-reward">
           <img width="1200" height="896" loading="lazy" src={brunch} alt="" />
           <div>
-            <strong>4</strong>
-            <small>Premios iniciales</small>
-            <p>Te sugerimos cuatro premios según tu tipo de negocio.</p>
+            <strong>5</strong>
+            <small>Niveles de premios</small>
+            <p>Recibe 4 sugerencias de tu rubro y añade un quinto premio.</p>
           </div>
         </div>
         <div className="ap-fact-qr">
           <small>Tarjetas digitales</small>
           <strong>Hasta 50</strong>
-          <p>Cada cliente tiene su propio QR para sumar puntos en caja.</p>
+          <p>Cada cliente muestra su QR en caja y consulta su saldo en el celular.</p>
         </div>
         <div className="ap-fact-look">
           <strong>2</strong>
@@ -79,19 +79,19 @@ export function Intro({ onChoose }: { onChoose: (id: string) => void }) {
 export function Impact() {
   return <section className="ap-wrap ap-section ap-impact" id="landing-impacto" aria-labelledby="ap-impact-title">
     <div className="ap-intro">
-      <span className="ap-tag"><ChartNoAxesColumn aria-hidden="true" />Ejemplo</span>
-      <h2 className="ap-title" id="ap-impact-title">Cuatro visitas,<br />un premio listo</h2>
-      <p>En Café Miraflores, Fabiola suma puntos con cada compra y el equipo sigue las ventas en tiempo real.</p>
+      <span className="ap-tag"><ChartNoAxesColumn aria-hidden="true" />Ejemplo de cafetería</span>
+      <h2 className="ap-title" id="ap-impact-title">¿Canjear ahora<br />o seguir sumando?</h2>
+      <p>Tras cuatro visitas a Café Miraflores, Fabiola tiene 39 puntos. Puede pedir un capuchino o guardar sus puntos para un cold brew.</p>
     </div>
     <div className="ap-results">
       <div className="ap-result-phone">
         <Handset screen="owner" />
-        <h3>El día en caja</h3>
-        <p>El equipo consulta las ventas, las compras y los puntos emitidos desde su panel.</p>
+        <h3>Lo que ve el dueño</h3>
+        <p>Consulta cuánto vendiste hoy y cuántos puntos entregó tu equipo.</p>
       </div>
       <div className="ap-result-progress">
         <h3>87 %</h3>
-        <b>Del camino al siguiente premio</b>
+        <b>De la meta para el cold brew</b>
         <p>A Fabiola le faltan 6 puntos para un cold brew de vainilla.</p>
         <div aria-hidden="true">39 <span>de 45 puntos</span></div>
       </div>
@@ -109,7 +109,7 @@ export function Impact() {
       <div className="ap-result-photo">
         <img width="1200" height="896" loading="lazy" src={latte} alt="" />
         <h3>30 puntos por un capuchino</h3>
-        <p>Fabiola ya puede pedirlo desde su tarjeta y recogerlo en caja.</p>
+        <p>Si lo pide ahora, le quedan 9 puntos y conserva su nivel.</p>
       </div>
     </div>
   </section>;

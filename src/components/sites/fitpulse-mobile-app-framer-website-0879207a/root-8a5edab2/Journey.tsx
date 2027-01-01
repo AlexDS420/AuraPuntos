@@ -8,14 +8,14 @@ import { PREVIEW_INDUSTRIES } from './catalog';
 import './Journey.css';
 
 const pages = [
-  ['Mi tarjeta', 'Cada cliente lleva su tarjeta en el celular, con su saldo y sus visitas.'],
-  ['Premios', 'Los puntos necesarios para cada premio están a la vista.'],
-  ['Caja', 'Tu equipo registra la compra y suma los puntos desde la caja.'],
-  ['Mi progreso', 'Cada compra acerca al cliente al siguiente nivel. Canjear un premio no reduce su nivel.'],
-  ['Canje', 'El cliente elige su premio y el equipo confirma la entrega en caja.'],
+  ['Mi tarjeta', 'Fabiola abre su tarjeta y muestra su QR o su código en caja.'],
+  ['Premios', 'En el catálogo ve qué premios puede pedir y qué nivel necesita para los demás.'],
+  ['Caja', 'Tu equipo identifica a Fabiola e ingresa el importe. Caja calcula los puntos según tu regla.'],
+  ['Mi progreso', 'Los puntos por compras hacen subir de nivel a Fabiola. Al canjear, baja su saldo y conserva su nivel.'],
+  ['Canje', 'Fabiola solicita el premio desde su tarjeta. Tu equipo confirma la entrega en caja.'],
 ];
 const steps = [
-  ['Elige un negocio', 'Consulta cuántos puntos se acumulan por compra y qué premios puedes ofrecer.'],
+  ['Elige un negocio', 'Elige un rubro para ver un ejemplo de tarjeta y premio.'],
   ['Elige tu paleta', 'El color que elijas aparecerá en los detalles de la tarjeta.'],
   ['Cambia el aspecto', 'Compara los modos Dark y Color con la misma paleta.'],
   ['Revisa tu tarjeta', 'Así verá tu cliente sus puntos y el avance hacia su próximo premio.'],
@@ -159,7 +159,7 @@ export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onA
             {i === 0 ? controls[0] : <>
               {i === 3 && industryPicker('Giro de la tarjeta')}
               {children(i === 3)}
-              {i < 3 ? controls[i] : <>{controls[1]}{controls[2]}<a href="#landing-recorrido">Ver el recorrido actualizado</a></>}
+              {i < 3 ? controls[i] : <>{controls[1]}{controls[2]}<a href="#landing-recorrido">Ver cómo funciona</a></>}
             </>}
           </div>
         </div>)}

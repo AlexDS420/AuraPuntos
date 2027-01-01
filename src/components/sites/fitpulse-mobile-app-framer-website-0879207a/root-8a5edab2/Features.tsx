@@ -19,13 +19,13 @@ export function Features({ onRegister }: { onRegister: () => void }) {
       <div className="ap-wrap">
         <div className="ap-intro">
           <span className="ap-tag"><Layers aria-hidden="true" /> Funciones</span>
-          <h2 className="ap-title" id="ap-features-title">Todo tu programa en un solo lugar</h2>
-          <p>Desde la primera compra hasta el canje, tú y tus clientes ven cómo se acumulan los puntos.</p>
+          <h2 className="ap-title" id="ap-features-title">De la compra al premio</h2>
+          <p>Así funciona en una cafetería que da 1 punto por cada S/ 5 de consumo.</p>
         </div>
         <div className="ap-f-grid">
           <article>
             <h3>Tarjeta digital</h3>
-            <p>Cada cliente ve sus visitas, sus puntos y cuánto le falta para su próximo premio.</p>
+            <p>Con 27 puntos de 30, Camila sabe que le faltan solo 3 para su capuchino.</p>
             <div aria-hidden="true" className="ap-f-art ap-f-card">
               <div className="ap-f-wide ap-f-ocean">
                 <span className="ap-f-line">Café Origen <Coffee /></span>
@@ -36,8 +36,8 @@ export function Features({ onRegister }: { onRegister: () => void }) {
             </div>
           </article>
           <article>
-            <h3>Control de caja</h3>
-            <p>Busca al cliente por código o teléfono. Ingresa el monto y la caja calcula los puntos.</p>
+            <h3>Puntos en caja</h3>
+            <p>Busca al cliente por código o teléfono e ingresa el monto. Una compra de S/ 25 suma 5 puntos.</p>
             <div aria-hidden="true" className="ap-f-art ap-f-cash">
               <div className="ap-f-blue">Compra<b>S/ 25</b></div>
               <div className="ap-f-blue">Puntos ganados<b>+5</b></div>
@@ -50,7 +50,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
           </article>
           <article>
             <h3>Reserva con QR</h3>
-            <p>Lanza una promoción con cupos. El cliente reserva desde su celular y muestra el QR en caja.</p>
+            <p>Desde el plan Negocio, lanza promociones con cupos. El cliente reserva en su celular y presenta el QR en caja.</p>
             <div aria-hidden="true" className="ap-f-art ap-f-promo">
               <div className="ap-f-wide ap-f-ocean">
                 <img width="1200" height="896" src={coldBrew} alt="" loading="lazy" />
@@ -62,9 +62,9 @@ export function Features({ onRegister }: { onRegister: () => void }) {
           </article>
           <article className="ap-f-rewards">
             <div>
-              <h3>Premios a tu medida</h3>
-              <p>Elige un premio por nivel. La calculadora usa tus costos para sugerir cuántos puntos dar por compra. Guarda la regla y Caja la aplica automáticamente.</p>
-              <button type="button" className="ap-button" onClick={onRegister}>Crear mi negocio gratis</button>
+              <h3>¿Cuánto cuesta premiar?</h3>
+              <p>Elige un premio por nivel y cuánto de tu margen quieres invertir. La calculadora usa tus costos para sugerir el gasto por punto. Guarda la regla y Caja la aplica.</p>
+              <button type="button" className="ap-button" onClick={onRegister}>Crear cuenta gratis</button>
             </div>
             <div className="ap-f-art ap-f-catalog" aria-hidden="true">
               <div className="ap-f-azure">
@@ -100,7 +100,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
           </article>
           <article className="ap-f-alerts">
             <h3>Avisos en tiempo real</h3>
-            <p>Desde el plan Negocio, la caja recibe solicitudes de canje y el cliente ve la confirmación en su celular.</p>
+            <p>Desde el plan Negocio, Caja te avisa cuando un cliente pide un premio. Al aprobar el canje, le llega la confirmación a su celular.</p>
             <div className="ap-f-art ap-f-events" aria-hidden="true">
               <div className="ap-f-wide"><span className="ap-f-line">Notificaciones <Bell /></span><b>Canje solicitado</b>Camila pidió un capuchino</div>
               <div><Ticket /><span>30 puntos</span></div>

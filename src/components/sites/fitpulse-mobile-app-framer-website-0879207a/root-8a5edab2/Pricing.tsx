@@ -8,7 +8,7 @@ import {
 } from '../../../../utils/landingLogic';
 import './Pricing.css';
 
-const audiences = ['Todos', 'Individual', 'Empresarial'] as const;
+const audiences = ['Todos', 'Gratis', 'De pago'] as const;
 
 export type Audience = typeof audiences[number];
 
@@ -25,7 +25,7 @@ export function Pricing({ onSelect, audience, setAudience, cycle, setCycle }: Pr
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(true);
   const plans = LANDING_PLANS.filter(({ id }) =>
-    audience === 'Todos' || (audience === 'Individual' ? id === 'inicial' : id !== 'inicial'),
+    audience === 'Todos' || (audience === 'Gratis' ? id === 'inicial' : id !== 'inicial'),
   );
 
   useEffect(() => {
@@ -61,10 +61,10 @@ export function Pricing({ onSelect, audience, setAudience, cycle, setCycle }: Pr
         <div className="ap-intro">
           <span className="ap-tag"><CircleDollarSign aria-hidden="true" />Suscripciones</span>
           <h2 className="ap-title" id="ap-pricing-title">Planes y precios</h2>
-          <p>Elige el plan que necesitas. Crear tu cuenta es gratis.</p>
+          <p>¿Cuántos clientes tienes y cuántas cajas usas? Compara lo que incluye cada plan.</p>
         </div>
         <div className="ap-price-filters">
-          <div role="group" aria-label="Tipo de cuenta">
+          <div role="group" aria-label="Filtrar planes">
             {audiences.map((option) => (
               <button type="button" key={option} aria-pressed={audience === option}
                 onClick={() => setAudience(option)}>
@@ -72,13 +72,13 @@ export function Pricing({ onSelect, audience, setAudience, cycle, setCycle }: Pr
               </button>
             ))}
           </div>
-          {audience !== 'Individual' && (
+          {audience !== 'Gratis' && (
             <div role="group" aria-label="Frecuencia de pago">
               <button type="button" aria-pressed={cycle === 'monthly'} onClick={() => setCycle('monthly')}>
                 Mensual
               </button>
               <button type="button" aria-pressed={cycle === 'annual'} onClick={() => setCycle('annual')}>
-                Anual <span aria-hidden="true">−17%</span>
+                Anual <span aria-hidden="true">Ahorra 2 meses</span>
               </button>
             </div>
           )}
@@ -90,7 +90,7 @@ export function Pricing({ onSelect, audience, setAudience, cycle, setCycle }: Pr
             return (
               <article key={plan.id} id={'ap-plan-' + plan.id} tabIndex={-1} className={plan.featured ? 'ap-plan ap-plan-featured' : 'ap-plan'}>
                 {plan.featured && (
-                  <span className="ap-plan-badge"><Sparkles size={16} aria-hidden="true" />Promoción</span>
+                  <span className="ap-plan-badge"><Sparkles size={16} aria-hidden="true" />Clientes ilimitados</span>
                 )}
                 <div className="ap-plan-body">
                   <div className="ap-plan-head">
@@ -118,7 +118,7 @@ export function Pricing({ onSelect, audience, setAudience, cycle, setCycle }: Pr
                       </ul>
                     </div>
                     {cycle === 'annual' && annualSavingsPen > 0 && (
-                      <p className="ap-plan-saving">Pago anual de S/ {plan.annualTotalPen}. Ahorras S/ {annualSavingsPen} al año.</p>
+                      <p className="ap-plan-saving">Equivale a unos S/ {plan.annualMonthlyEquivalentPen} al mes. Ahorras S/ {annualSavingsPen} frente a 12 pagos mensuales.</p>
                     )}
                   </div>
                 </div>
@@ -126,7 +126,7 @@ export function Pricing({ onSelect, audience, setAudience, cycle, setCycle }: Pr
             );
           })}
         </div>
-        <p className="ap-plan-note">Empieza con Inicial y solicita el cambio de plan cuando lo necesites.</p>
+        <p className="ap-plan-note">Puedes crear tu cuenta gratis o consultar por un plan de pago. Enviar la consulta no genera ningún cobro.</p>
         {(!atStart || !atEnd) && (
           <div className="ap-plan-arrows">
             <button type="button" aria-label="Plan anterior" aria-controls="ap-plan-list"

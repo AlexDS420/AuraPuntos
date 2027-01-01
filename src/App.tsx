@@ -173,10 +173,10 @@ function LoyaltyApp({ initial }: { initial: RestoredSession }) {
       && Boolean(businessName);
     const title = isBusinessPage
       ? `${businessLabel}${shortDescription ? ` - ${shortDescription}` : ''}`
-      : 'AuraPuntos — Sistema de Fidelización y Puntos Digitales';
+      : 'AuraPuntos | Programa de fidelización con tarjeta QR';
     const description = isBusinessPage
       ? shortDescription || `Programa de puntos y premios de ${businessLabel}.`
-      : 'Sistema de fidelización y puntos digitales para negocios: tarjeta inteligente, código QR, caja rápida, catálogo de premios y vista cliente móvil.';
+      : 'Crea gratis un programa de puntos para hasta 50 clientes. Registra compras en caja, calcula cuánto invertir en premios y comparte tu tarjeta digital por QR.';
 
     document.title = title;
     for (const selector of ['meta[name="description"]', 'meta[property="og:description"]']) {

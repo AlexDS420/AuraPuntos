@@ -7,17 +7,18 @@ import type { Actions } from './Hero';
 import './Closing.css';
 
 const questions = [
-  ['¿Qué es una tarjeta digital con QR?', 'Es la tarjeta de un cliente en tu negocio. Muestra sus puntos y sus visitas. Con el plan Inicial puedes registrar hasta 50 clientes con tarjeta.'],
-  ['¿Hay que descargar una aplicación?', 'No. Tus clientes abren el enlace de tu negocio o escanean el QR y consultan su tarjeta en el navegador del celular.'],
-  ['¿Cómo se calculan los puntos?', 'Tú eliges cuánto debe gastar el cliente por punto. Si defines S/ 5 por punto, una compra de S/ 25 suma 5 puntos.'],
-  ['¿Puedo elegir los premios?', 'Sí. Configura un premio por nivel y elige cuántos puntos cuesta. Puedes ofrecer hasta 5 premios en Inicial y hasta 10 en Negocio y Multi-sucursal.'],
-  ['¿Cómo calculo cuánto invertir en premios?', 'Ingresa tu venta promedio, su costo y el costo real de cada premio. Elige cuánto de tu margen destinar a premios. La calculadora estima cuánto debe gastar el cliente por punto. Guarda la regla y en Caja solo tendrás que ingresar el importe de la compra.'],
-  ['¿Cómo suben de nivel mis clientes?', 'Los puntos que ganan con sus compras les permiten subir de nivel. Al canjear un premio baja el saldo disponible y conservan su progreso. Puedes asignar un nivel mínimo a cada premio.'],
-  ['¿Qué sucede cuando vence el plan?', 'Si no lo renuevas, tu negocio vuelve al plan Inicial. Conservas el historial y los saldos de tus clientes. El plan Inicial permite hasta 5 niveles y los planes de pago permiten hasta 10.'],
-  ['¿Los datos de mi negocio son privados?', 'Cada negocio tiene sus propios clientes, premios, movimientos y ajustes. El saldo de un cliente en tu local es independiente del que tenga en otro negocio.'],
-  ['¿Qué pasa al llegar a 50 clientes?', 'Puedes seguir atendiendo a los clientes registrados. Para emitir más tarjetas, solicita el plan Negocio o Multi-sucursal.'],
-  ['¿Cómo solicito otro plan?', 'Elige el plan que te interesa y envía el formulario. El equipo de AuraPuntos se pondrá en contacto contigo para coordinar el cambio.'],
-  ['¿Puedo usar varias cajas?', 'Con Multi-sucursal puedes crear varias sucursales y cajas con clave, dar acceso a tu equipo con PIN y consultar las métricas de cada local.'],
+  ['¿Cómo empiezo gratis?', 'Crea la cuenta de tu negocio, elige tus premios y coloca tu QR en el mostrador. El plan Inicial incluye una caja, hasta 50 clientes y 5 niveles de premios.'],
+  ['¿Mis clientes necesitan descargar una aplicación?', 'No. Escanean el QR de tu negocio o abren tu enlace y se registran en el navegador del celular. En la siguiente visita pueden mostrar su tarjeta digital en caja.'],
+  ['¿Cuántos puntos recibe el cliente por compra?', 'Tú defines la regla. Si das 1 punto por cada S/ 5, una compra de S/ 27 suma 5 puntos. Con puntos dobles suma 10. Las compras menores de S/ 5 no suman puntos en este ejemplo.'],
+  ['¿Cómo sé cuánto puedo invertir en premios?', 'La calculadora usa tu venta promedio, los costos variables y el costo de cada premio. Si vendes S/ 40 y tus costos variables son S/ 24, te quedan S/ 16 antes de gastos fijos. Si destinas el 10 % de ese margen a premios, tu presupuesto estimado es S/ 1,60 por venta.'],
+  ['¿Tengo que calcular los puntos en cada venta?', 'No. En Ajustes puedes guardar el gasto por punto que sugiere la calculadora. En caja, identifica al cliente e ingresa el monto. AuraPuntos calcula los puntos por ti.'],
+  ['¿Puedo elegir los premios de cada nivel?', 'Sí. Asigna un premio por nivel y aumenta los puntos necesarios para cada canje. Inicial admite hasta 5 premios. Negocio y Multi-sucursal admiten hasta 10.'],
+  ['¿El cliente pierde su nivel cuando canjea?', 'No. Los puntos que gana con sus compras determinan su nivel. Al canjear un premio, el cliente conserva su nivel y paga con su saldo de puntos.'],
+  ['¿Qué pasa si llego a 50 clientes?', 'Puedes seguir atendiendo a tus clientes actuales. Para registrar más, elige Negocio si usas una caja o Multi-sucursal si necesitas varias.'],
+  ['¿Puedo usar la misma tarjeta en varios locales?', 'Con Multi-sucursal, cada cliente usa su propio saldo en todos tus locales. Puedes asignar un PIN a cada cajero y revisar las ventas por sucursal.'],
+  ['¿Qué pasa si mi cliente se registra en otro negocio?', 'Puede usar el mismo teléfono y correo. Cada negocio tiene su propia tarjeta para ese cliente, con saldo, premios e historial independientes.'],
+  ['¿Cómo contrato un plan de pago?', 'Elige la frecuencia de pago y el plan. El formulario nos envía tu consulta para coordinar la activación. Enviarlo no genera ningún cobro.'],
+  ['¿Qué pasa si vence mi plan de pago?', 'Tu negocio vuelve al plan Inicial. Conservas el historial y los saldos. Los premios de los niveles 6 al 10 quedan guardados y vuelven a estar disponibles cuando recuperas un plan de pago.'],
 ];
 
 export function Rewards() {
@@ -28,8 +29,8 @@ export function Rewards() {
     <div className="ap-wrap">
       <div className="ap-intro">
         <span className="ap-tag"><Gift/>Premios</span>
-        <h2 id="landing-premios-title" className="ap-title">Una razón para volver</h2>
-        <p>Elige qué ofrecer a tus clientes más frecuentes con estas ideas para una cafetería.</p>
+        <h2 id="landing-premios-title" className="ap-title">Un premio por nivel</h2>
+        <p>En una cafetería puedes empezar con un capuchino y reservar un desayuno para dos para los niveles más altos.</p>
       </div>
       <div className="ap-reward-pair" aria-live="polite">
         {[start, (start + 1) % count].map(i => {
@@ -37,7 +38,7 @@ export function Rewards() {
           const reward = BUSINESS_TYPE_PRESETS.Café.rewards[i];
           return <article key={i}>
             <div><img width="1200" height="896" loading="lazy" src={image.image} alt={image.alt}/></div>
-            <span><b>Cafetería</b> {reward.pointsCost} puntos</span>
+            <span><b>Nivel {i + 1}</b> {reward.pointsCost} puntos</span>
             <h3>{reward.name}</h3>
             <p className="ap-description">{reward.description}</p>
           </article>;
@@ -60,7 +61,7 @@ export function FAQ() {
         <p>Resuelve tus dudas sobre las tarjetas, los premios y los planes para tu negocio.</p>
       </div>
       <div className="ap-answers">
-        {[questions.slice(0,5),questions.slice(5)].map(group => <div key={group[0][0]}>
+        {[questions.slice(0,6),questions.slice(6)].map(group => <div key={group[0][0]}>
           {group.map(([question, answer]) => <details key={question}>
             <summary><Plus aria-hidden="true"/>{question}</summary><p>{answer}</p>
           </details>)}
@@ -74,21 +75,21 @@ export function Contact({ children, onLogin, onRegister }: Actions & { children:
   return <>
     <section className="ap-wrap ap-contact" id="landing-contacto" tabIndex={-1} aria-labelledby="ap-contact-title">
       <div>
-        <h2 className="ap-title" id="ap-contact-title">Conversemos sobre tu negocio</h2>
-        <p className="ap-description">Cuéntanos qué necesitas. Te ayudamos a elegir el plan y a configurar tus premios, sucursales y cajas.</p>
+        <h2 className="ap-title" id="ap-contact-title">¿Qué plan te conviene?</h2>
+        <p className="ap-description">Cuéntanos cuántos locales y cajas tienes. Te ayudamos a elegir un plan y a resolver tus dudas sobre los premios.</p>
         <p>Déjanos tu correo o WhatsApp para que podamos responderte.</p>
       </div>
       {children}
     </section>
     <footer className="ap-footer">
       <div className="ap-footer-cta">
-        <h2>Convierte cada compra en una próxima visita</h2>
+        <h2>Crea la tarjeta de puntos de tu negocio</h2>
         <button className="ap-join" type="button" onClick={onRegister}><Sparkles aria-hidden="true"/>Crear cuenta gratis<span className="sr-only"> en AuraPuntos</span></button>
         <div>
           <button type="button" onClick={onLogin}><LogIn size={18} aria-hidden="true"/>Ingresar</button>
           <a href="#landing-planes"><PanelsTopLeft size={18} aria-hidden="true"/>Ver planes</a>
         </div>
-        <p>Empieza con 50 tarjetas digitales gratis.</p>
+        <p>Empieza gratis con hasta 50 clientes.</p>
       </div>
       <div className="ap-footer-links">
         <nav aria-label="Enlaces del pie de página">

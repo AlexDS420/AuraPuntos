@@ -1,28 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Coffee, Gift, Pause, Play } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { ArrowUpRight, Coffee, Gift, Play } from 'lucide-react';
 import { Handset } from './Handset';
-import { LANDING_PLANS } from '../../../../utils/landingLogic';
+import { getPlanDetails } from '../../../../utils/plans';
 import coldBrew from '../../../../assets/images/reward_cold_brew_1798573005061.jpg';
 import './Hero.css';
 
 export type Actions = { onRegister: () => void; onLogin: () => void };
-const promo = LANDING_PLANS.find(plan => plan.id === 'negocio')!;
+const initialLimit = getPlanDetails('inicial').limits.members;
 
-export function Hero({ onRegister, onPromo }: Pick<Actions,'onRegister'> & { onPromo: () => void }) {
-  const [paused, setPaused] = useState(false);
+export function Hero({ onRegister, onComparePlans }: Pick<Actions,'onRegister'> & { onComparePlans: () => void }) {
   return <section className="ap-hero" aria-labelledby="landing-title">
     <div className="ap-hero-copy">
-      <div className="ap-promotion" data-paused={paused}>
-        <a href="#landing-planes" onClick={event => { event.preventDefault(); onPromo(); }}
-          aria-label={'Promoción del plan Negocio, S/ '+promo.annualMonthlyEquivalentPen+' al mes con pago anual. Ver planes'}>
-          <span aria-hidden="true"><b>Promoción plan Negocio</b><b>Con facturación anual</b></span>
-          <em>S/ {promo.annualMonthlyEquivalentPen}/mes</em>
+      <div className="ap-promotion">
+        <a href="#landing-planes" onClick={event => { event.preventDefault(); onComparePlans(); }}>
+          <strong>Plan Inicial gratis</strong> Hasta {initialLimit} clientes
+          <span className="sr-only">Comparar planes</span>
         </a>
-        <button type="button" aria-label={paused ? 'Reanudar promoción' : 'Pausar promoción'} aria-pressed={paused}
-          onClick={() => setPaused(!paused)}>{paused ? <Play /> : <Pause />}</button>
       </div>
-      <h1 id="landing-title">Tus clientes vuelven<br className="ap-wide" /> por los premios</h1>
-      <p>Da puntos por cada compra. Tus clientes ven su saldo y canjean premios desde el celular, sin descargar una app.</p>
+      <h1 id="landing-title">Dales a tus clientes<br className="ap-wide" /> una razón para volver</h1>
+      <p>Crea una tarjeta de puntos para tu negocio. Tú eliges los premios y tus clientes escanean el QR para ver su progreso sin descargar una app.</p>
       <div className="ap-actions">
         <button className="ap-button" onClick={onRegister}>Crear cuenta gratis</button>
         <a className="ap-button secondary" href="#landing-recorrido"><Play size={12} fill="currentColor" aria-hidden="true"/>Ver recorrido</a>
@@ -101,13 +97,13 @@ function HeroStage() {
 
 export function Invitation({ onLogin, onRegister }: Actions) {
   return <section className="ap-wrap ap-invite">
-    <h2 className="ap-title">Crea tu programa de puntos hoy</h2>
+    <h2 className="ap-title">Empieza con tus primeros 50 clientes</h2>
     <div>
-      <button type="button" onClick={onRegister}>Empezar gratis <ArrowUpRight size={16}/></button>
+      <button type="button" onClick={onRegister}>Crear cuenta gratis <ArrowUpRight size={16}/></button>
       <button type="button" onClick={onLogin}>Ya tengo cuenta</button>
     </div>
     <div className="ap-invite-photo"><Handset screen="login" /></div>
-    <p>Empieza con 50 tarjetas digitales y hasta 5 premios, uno por nivel.</p>
+    <p>El plan Inicial incluye una caja y hasta 5 premios, uno por nivel.</p>
     <figure>Escanea con tu celular<img loading="lazy" src="/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/open.svg" alt="QR para abrir AuraPuntos" width="112" height="112"/></figure>
   </section>;
 }

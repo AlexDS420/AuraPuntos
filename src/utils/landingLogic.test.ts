@@ -21,7 +21,12 @@ test('getPlanDisplayPrice calculates monthly, annual, and free tier pricing clea
   assert.equal(proMonthly.periodText, '/ mes');
 
   const proAnnual = getPlanDisplayPrice(proPlan, 'annual');
-  assert.equal(proAnnual.priceText, 'S/ 66');
+  assert.equal(proAnnual.priceText, 'S/ 790');
+  assert.equal(proAnnual.periodText, '/ año');
+  const multi = LANDING_PLANS.find(p => p.id === 'multisucursal')!;
+  assert.equal(getPlanDisplayPrice(multi, 'annual').priceText, 'S/ 1690');
+  assert.equal(getPlanDisplayPrice(multi, 'annual').annualSavingsPen, 338);
+  assert.equal(getPlanDisplayPrice(multi, 'monthly').priceText, 'S/ 169');
   assert.equal(proAnnual.annualSavingsPen, 79 * 12 - 790);
 });
 

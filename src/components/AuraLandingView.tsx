@@ -216,11 +216,11 @@ export function AuraLandingView({
         message?: string;
       };
       if (!res.ok || !data.ok) {
-        setLeadError({ message: data.error ?? 'No se pudo enviar tu solicitud. Intenta nuevamente.' });
+        setLeadError({ message: data.error ?? 'No pudimos enviar tu consulta. Inténtalo de nuevo.' });
         return;
       }
       setLeadSuccessMessage(
-        data.message ?? 'Solicitud recibida. Te contactaremos pronto para activar tu cuenta.',
+        data.message ?? 'Recibimos tu consulta. Te responderemos al correo o WhatsApp que indicaste.',
       );
       setLeadName('');
       setLeadBusiness('');
@@ -240,10 +240,9 @@ export function AuraLandingView({
       <Masthead onLogin={onOpenOwnerLogin} theme={theme} onThemeChange={toggleTheme} />
       <main id="ap-content" tabIndex={-1}>
         <ScreenTheme.Provider value={screenTheme}>
-        <Hero onRegister={onOpenOwnerRegister} onPromo={() => {
-          setAudience('Empresarial');
-          setCycle('annual');
-          requestAnimationFrame(() => showSection('ap-plan-negocio'));
+        <Hero onRegister={onOpenOwnerRegister} onComparePlans={() => {
+          setAudience('Todos');
+          requestAnimationFrame(() => showSection('ap-plan-inicial'));
         }} />
         <Intro onChoose={previewIndustry} />
         <Features onRegister={onOpenOwnerRegister} />
@@ -285,7 +284,7 @@ export function AuraLandingView({
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
               </div>
               <h3 className="mt-4 text-[20px] font-bold tracking-[-0.02em] text-current">
-                Solicitud enviada
+                Consulta enviada
               </h3>
               <p className="mt-2 text-[14.5px] leading-relaxed text-current">
                 {leadSuccessMessage}
@@ -296,7 +295,7 @@ export function AuraLandingView({
                   onClick={onOpenOwnerRegister}
                   className="ap-button"
                 >
-                  Crear mi negocio ahora
+                  Crear cuenta gratis
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
@@ -342,7 +341,7 @@ export function AuraLandingView({
                     htmlFor="lead-business"
                     className="block text-[12px] font-semibold text-current"
                   >
-                    Nombre de tu local *
+                    Nombre de tu negocio *
                   </label>
                   <input
                     id="lead-business"
@@ -487,7 +486,7 @@ export function AuraLandingView({
                 disabled={leadSubmitting}
                 className="ap-button"
               >
-                {leadSubmitting ? 'Enviando solicitud…' : 'Solicitar asesoría para mi negocio'}
+                {leadSubmitting ? 'Enviando consulta…' : 'Enviar consulta'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
