@@ -69,3 +69,21 @@ El registro y acceso con Google se gestionan mediante **Supabase Auth**. En Rend
 En Supabase, habilita **Authentication → Sign In / Providers → Google** con el OAuth Client ID y Client Secret de Google. En Google Cloud, añade como URI de redireccionamiento autorizado del cliente web la URL de callback que muestra Supabase: `https://uysubourrxqzbevpbvlo.supabase.co/auth/v1/callback`. En Supabase **Authentication → URL Configuration → Redirect URLs**, permite `https://puntos.ds8.agency/google-callback.html*` y la URL local usada durante desarrollo; AuraPuntos usa un identificador temporal de canal en esa URL.
 
 El acceso con Google para negocios y clientes se muestra solo si el proveedor de Supabase Auth está configurado y el servidor tiene `SUPABASE_GOOGLE_AUTH_ENABLED=true`. El valor predeterminado es `false`, así que los negocios pueden registrarse e iniciar sesión por correo y contraseña sin configurar Google. Si se habilita, AuraPuntos abre Google mediante Supabase Auth con PKCE y el servidor verifica cada access token contra Supabase Auth.
+
+## 7. Separación de clientes y comprobación de datos
+
+Cada negocio tiene una fila versionada en `aurapuntos_tenants`. La columna `business_id` debe coincidir con `state.config.businessId`. La columna `plan` determina el plan que guarda la configuración. El panel usa las siguientes secciones de `state`.
+
+| Datos | Secciones |
+| --- | --- |
+| Negocio, dueño y reglas de puntos | `config` |
+| Perfiles, contacto, consentimiento y saldos | `members` |
+| Compras, importes, ajustes, canjes y anulaciones | `transactions`, `redemptions`, `rewards` |
+| Sucursales, cajas y equipo | `branches`, `registers`, `staffMembers` |
+| Promociones, reservas, avisos e historial mensual | `promotions`, `promoReservations`, `notifications`, `monthlyHistory` |
+
+La clave del índice de clientes es el par `(business_id, member_id)`. Un teléfono y un correo pueden repetirse en negocios diferentes. Las consultas de clientes y movimientos deben filtrar por el negocio de la sesión. El servidor guarda el estado, su versión, el índice y los eventos de reintento mediante `aurapuntos_save_tenant_checked`. Los cambios de plan quedan en `aurapuntos_plan_history`.
+
+Después de aplicar las migraciones, ejecuta [la prueba de aislamiento](./test/sql/business-isolation.sql) completa en una misma conexión SQL con permiso para usar el rol de servicio. Utiliza dos negocios sintéticos, verifica seis cambios de plan y revierte la transacción. Las pruebas de [flujos de producción](./test/production-flows.test.mjs) también comprueban la relectura tras reiniciar Node con PostgreSQL local.
+
+Las sesiones de acceso se recuperan con cookies HttpOnly mientras sean válidas en el proceso Node. Al reiniciar el proceso se requiere autenticación de nuevo. Los datos operativos permanecen en Supabase.

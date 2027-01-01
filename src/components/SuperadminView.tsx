@@ -54,6 +54,7 @@ class AdminRequestError extends Error {
 async function adminFetch<T>(path: string, token: string, options?: { method: string; body?: unknown }): Promise<T> {
   const result = await fetch(`/api/admin${path}`, {
     method: options?.method ?? 'GET',
+    keepalive: path === '/logout',
     headers: { Authorization: `Bearer ${token}`, ...(options?.body ? { 'Content-Type': 'application/json' } : {}) },
     body: options?.body ? JSON.stringify(options.body) : undefined,
     cache: 'no-store',
@@ -69,6 +70,7 @@ function PlanBadge({ plan }: { plan: BusinessPlanId }) {
 }
 
 export default function SuperadminView() {
+  const [restoring, setRestoring] = useState(true);
   const [session, setSession] = useState<{token: string; admin: {email: string; name: string}} | null>(null);
   const [data, setData] = useState<Dashboard | null>(null);
   const [filter, setFilter] = useState<BusinessPlanId | 'all'>('all');
@@ -90,6 +92,25 @@ export default function SuperadminView() {
     }
     setError(reason instanceof Error && reason.name !== 'TypeError' ? reason.message : 'No se pudo conectar. Revisa tu conexión e inténtalo nuevamente.');
   }
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const response = await fetch('/api/session/admin', {
+        method: 'POST', headers: { 'x-aura-session': 'restore' },
+      });
+      if (!response.ok) throw new Error('No se pudo recuperar la sesión.');
+      const account = await response.json();
+      if (!account.token || !active) return;
+      const fresh = await adminFetch<Dashboard>('/dashboard', account.token);
+      if (active) {
+        setSession(account);
+        setData(fresh);
+      }
+    })().catch(reason => { if (active) reportFailure(reason); })
+      .finally(() => { if (active) setRestoring(false); });
+    return () => { active = false; };
+  }, []);
 
   async function refresh(token: string) {
     const fresh = await adminFetch<Dashboard>('/dashboard', token);
@@ -164,7 +185,7 @@ export default function SuperadminView() {
         {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">{error}</p>}
         {status && <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><Check className="h-4 w-4" aria-hidden="true" /> {status}</p>}
 
-        {!session ? (
+        {restoring ? <p role="status">Recuperando sesión…</p> : !session ? (
           <section className="max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6" aria-labelledby="admin-entry">
             <ShieldCheck className="h-7 w-7 text-[#b91431]" aria-hidden="true" />
             <h2 id="admin-entry" className="text-lg font-semibold">Acceso de superadministración</h2>

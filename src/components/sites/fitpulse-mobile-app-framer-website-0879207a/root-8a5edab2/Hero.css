@@ -109,7 +109,7 @@
 .ap-credit { --lean: 2deg; top: 42%; right: 70%; padding-bottom: 36px; }
 .ap-credit svg { width: 30px; height: 30px; color: var(--brand); }
 .ap-credit strong { font-size: 1.48em; letter-spacing: -.03em; }
-.ap-credit-line { position: absolute; left: 22px; right: 22px; bottom: 18px; border-radius: 9px; height: 6px; background: linear-gradient(to right,var(--brand) 90%,var(--line) 90%); }
+.ap-credit-line { position: absolute; left: 22px; right: 22px; bottom: 18px; border-radius: 9px; height: 6px; background: linear-gradient(to right,var(--brand) 86.67%,var(--line) 86.67%); }
 .ap-goal { --lean: -2deg; top: 36%; left: 70%; }
 .ap-goal > div { border-radius: 50%; padding: 12px; color: var(--on-action); background: var(--action); }
 .ap-goal strong { margin-bottom: 4px; }

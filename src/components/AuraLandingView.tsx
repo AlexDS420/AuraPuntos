@@ -14,6 +14,7 @@ import { PREVIEW_INDUSTRIES } from './sites/fitpulse-mobile-app-framer-website-0
 import { useLandingTheme } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/useLandingTheme';
 import { useSectionReveal } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/useSectionReveal';
 import { Masthead } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Masthead';
+import { ScreenTheme } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Handset';
 import { Hero, Invitation } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Hero';
 import { Intro, Impact, Gallery } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Editorial';
 import { Features } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Features';
@@ -67,7 +68,6 @@ export function AuraLandingView({
   const [previewAspect, setPreviewAspect] = useState<AppAspectMode>(PREVIEW_INDUSTRIES[0].aspectMode);
   const [previewAccent, setPreviewAccent] = useState(PREVIEW_INDUSTRIES[0].accentHex);
   const [selectedIndustryId, setSelectedIndustryId] = useState<string>('cafe');
-  const productCardCaptureRef = useRef<HTMLDivElement>(null);
   const cashierCaptureRef = useRef<HTMLDivElement>(null);
 
   const [audience, setAudience] = useState<Audience>('Todos');
@@ -174,43 +174,32 @@ export function AuraLandingView({
   // Release the offscreen register after capture. Never show stale images for a new business.
   const [capture, setCapture] = useState<{
     sample: typeof previewSample;
-    card: Awaited<ReturnType<typeof capturePreview>> | null;
     cashier: Awaited<ReturnType<typeof capturePreview>> | null;
   } | null>(null);
   const preview = capture?.sample === previewSample ? capture : null;
 
   useEffect(() => {
-    const cardNode = productCardCaptureRef.current;
     const cashierNode = cashierCaptureRef.current;
-    if (!cardNode || !cashierNode) return;
+    if (!cashierNode) return;
 
     let isCurrentCapture = true;
-    const captureCard = async () => {
+    const captureCashier = async () => {
       try {
         if ('fonts' in document) await document.fonts.ready;
         await new Promise<void>((resolve) => {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
         });
         if (!isCurrentCapture) return;
-        const [cardImage, cashierImage] = await Promise.allSettled([
-          capturePreview(cardNode, 2),
-          capturePreview(cashierNode, 1),
-        ]);
-        if (isCurrentCapture) {
-          setCapture({
-            sample: previewSample,
-            card: cardImage.status === 'fulfilled' ? cardImage.value : null,
-            cashier: cashierImage.status === 'fulfilled' ? cashierImage.value : null,
-          });
-        }
+        const cashier = await capturePreview(cashierNode, 1);
+        if (isCurrentCapture) setCapture({ sample: previewSample, cashier });
       } catch {
         if (isCurrentCapture) {
-          setCapture({ sample: previewSample, card: null, cashier: null });
+          setCapture({ sample: previewSample, cashier: null });
         }
       }
     };
 
-    void captureCard();
+    void captureCashier();
     return () => {
       isCurrentCapture = false;
     };
@@ -303,6 +292,7 @@ export function AuraLandingView({
       <LiquidGlassDefs />
       <Masthead onLogin={onOpenOwnerLogin} theme={theme} onThemeChange={toggleTheme} />
       <main id="ap-content" tabIndex={-1}>
+        <ScreenTheme.Provider value={theme}>
         <Hero onRegister={onOpenOwnerRegister} onPromo={() => {
           setAudience('Empresarial');
           setCycle('annual');
@@ -310,7 +300,7 @@ export function AuraLandingView({
         }} />
         <Intro onChoose={previewIndustry} />
         <Features onRegister={onOpenOwnerRegister} />
-        <Journey sample={previewSample.state} card={preview?.card ?? null} cashier={preview?.cashier ?? null} />
+        <Journey sample={previewSample.state} cashier={preview?.cashier ?? null} />
         <Timeline />
         <Impact />
         <BrandPreview
@@ -319,12 +309,13 @@ export function AuraLandingView({
           aspect={previewAspect} onAspect={setPreviewAspect}
         >
           <div className="aura-theme-preview" style={previewCssVars} data-aspect={previewAspect} id="ap-card-example" tabIndex={-1}>
-            <div ref={productCardCaptureRef} className="landing-card-capture">
+            <div className="landing-card-capture">
               <LiquidCard key={selectedIndustryId} config={previewSample.config} member={previewSample.member} rewards={previewSample.rewards} />
             </div>
           </div>
         </BrandPreview>
         <Invitation onRegister={onOpenOwnerRegister} onLogin={onOpenOwnerLogin} />
+        </ScreenTheme.Provider>
         <Pricing onSelect={handleSelectPlan} audience={audience} setAudience={setAudience}
           cycle={cycle} setCycle={setCycle} />
         <Industries items={PREVIEW_INDUSTRIES} onChoose={previewIndustry} />

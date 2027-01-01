@@ -27,7 +27,10 @@ export function checkPlanAction(state: LoyaltyState, action: RealtimeAction): Pl
     (action.type === 'togglePromoActive' && action.active))) {
     return { error: 'Las promociones con reserva requieren el plan Negocio.', requiredPlan: 'negocio' };
   }
-  if (action.type === 'createPromo' && action.input.totalQuota === null && details.plan !== 'multisucursal') {
+  const usesUnlimitedQuota = (action.type === 'createPromo' && action.input.totalQuota === null) ||
+    ((action.type === 'reservePromotion' || (action.type === 'togglePromoActive' && action.active)) &&
+      state.promotions.some((promo) => promo.id === action.promoId && promo.totalQuota === null));
+  if (usesUnlimitedQuota && details.plan !== 'multisucursal') {
     return { error: 'El cupo ilimitado por promoción requiere el plan Multi-sucursal.', requiredPlan: 'multisucursal' };
   }
   if (!features.team && (action.type === 'addStaff' || action.type === 'updateStaffPin')) {
@@ -42,7 +45,8 @@ export function checkPlanAction(state: LoyaltyState, action: RealtimeAction): Pl
   }
   if (!features.branchMetrics && (
     action.type === 'toggleBranchOpen' && action.isOpen && action.branchId !== state.branches[0]?.id ||
-    action.type === 'openRegister' && action.registerId !== state.registers[0]?.id
+    (action.type === 'openRegister' || action.type === 'toggleRegisterMode' || action.type === 'setRegisterPassword') &&
+      action.registerId !== state.registers[0]?.id
   )) {
     return { error: 'El acceso a sucursales y cajas adicionales requiere el plan Multi-sucursal.', requiredPlan: 'multisucursal' };
   }
@@ -61,6 +65,11 @@ export function checkPlanResult(current: LoyaltyState, next: LoyaltyState): Plan
 export function projectPlanState(state: LoyaltyState, viewer?: TenantViewer): LoyaltyState {
   const { plan, limits, features } = getPlanDetails(state.config.plan);
   const projected = projectTenantState(state, viewer);
+  const registers = limits.registers === null ? projected.registers : projected.registers.slice(0, limits.registers);
+  // Keep restricted resources in storage so an upgrade restores them, including existing reservations.
+  const promotions = features.promotions ? projected.promotions.map((promo) =>
+    plan !== 'multisucursal' && promo.totalQuota === null ? { ...promo, active: false } : promo,
+  ) : [];
   return {
     ...projected,
     config: {
@@ -72,9 +81,11 @@ export function projectPlanState(state: LoyaltyState, viewer?: TenantViewer): Lo
       .map(({ googleSub: _googleSub, ...member }) => member),
     rewards: limits.rewards === null ? projected.rewards : projected.rewards.slice(0, limits.rewards),
     branches: limits.branches === null ? projected.branches : projected.branches.slice(0, limits.branches),
-    registers: limits.registers === null ? projected.registers : projected.registers.slice(0, limits.registers),
+    registers,
+    activeRegisterId: limits.registers === 1
+      ? registers.find((register) => register.isOpen)?.id : projected.activeRegisterId,
     staffMembers: features.team ? projected.staffMembers : [],
-    promotions: features.promotions ? projected.promotions : [],
+    promotions,
     promoReservations: features.promotions ? projected.promoReservations : [],
     notifications: features.liveAlerts ? projected.notifications : [],
   };

@@ -1,3 +1,4 @@
+import { readSessionCookie, saveSessionCookie } from './sessionCookies.ts';
 import { randomBytes } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { isBusinessPlanId } from '../src/utils/plans.ts';
@@ -94,6 +95,7 @@ export function registerSuperadminRoutes(app: Express, options: AdminRoutesOptio
       const token = `adm_${randomBytes(32).toString('hex')}`;
       const { sub, email, name } = verified.user;
       sessions.set(token, { sub, email, name, expiresAt: now + SESSION_TTL_MS });
+      saveSessionCookie(res, 'admin', token);
       res.json({ ok: true, token, admin: { email, name } });
     })().catch(next);
   });
@@ -140,6 +142,17 @@ export function registerSuperadminRoutes(app: Express, options: AdminRoutesOptio
     }
     res.json({ ok: true });
   }));
+
+  app.post('/api/session/admin', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const token = readSessionCookie(req, 'admin');
+    const session = token && sessions.get(token);
+    if (!session || session.expiresAt <= Date.now() || !isAllowedAdmin(session)) {
+      res.json({ token: null });
+      return;
+    }
+    res.json({ token, admin: { email: session.email, name: session.name } });
+  });
 
   app.post('/api/admin/logout', withAdmin(async (req, res) => {
     sessions.delete(readBearer(req)!);

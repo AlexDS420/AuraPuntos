@@ -24,6 +24,8 @@ import {
 import { hashPassword } from './utils/auth';
 import {
   findMemberByCardCode,
+  parseAppEntryMode,
+  parseBusinessIdFromSearch,
   validateRegisterPasswordInput,
 } from './utils/loyaltyLogic';
 import {
@@ -83,9 +85,44 @@ const EMPTY_STATE: LoyaltyState = {
   activeRegisterId: undefined,
 };
 
+type RestoredSession = { token: string; state: LoyaltyState } | null;
+
 export default function App() {
+  const [entry] = useState(() => parseAppEntryMode(window.location.search));
+  const [initial, setInitial] = useState<RestoredSession | undefined>(
+    entry.kind === 'staff' || entry.kind === 'customer' ? undefined : null,
+  );
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (initial !== undefined) return;
+    const controller = new AbortController();
+    void fetch('/api/session/resume', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', 'x-aura-session': 'restore' },
+      body: JSON.stringify({
+        businessId: parseBusinessIdFromSearch(window.location.search),
+        role: entry.kind === 'staff' ? 'owner' : 'customer',
+        cardCode: entry.kind === 'customer' ? entry.cardCode : undefined,
+      }),
+    }).then(async response => {
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (!controller.signal.aborted) setInitial(result.token ? result : null);
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [entry, initial]);
+
+  if (initial === undefined) return <main className="grid min-h-dvh place-items-center" role="status">
+    {failed ? <button onClick={() => window.location.reload()}>No se pudo conectar. Reintentar</button> : 'Recuperando sesión…'}
+  </main>;
+  return <LoyaltyApp initial={initial} />;
+}
+
+function LoyaltyApp({ initial }: { initial: RestoredSession }) {
   const router = useAppRouter();
-  const [snapshot, setState] = useState<LoyaltyState>(EMPTY_STATE);
+  const [snapshot, setState] = useState<LoyaltyState>(initial?.state ?? EMPTY_STATE);
   const state = snapshot.config.businessId === router.businessId ? snapshot : EMPTY_STATE;
   const plan = getPlanDetails(state.config.plan);
   const [showPlanSettings, setShowPlanSettings] = useState(false);
@@ -100,8 +137,8 @@ export default function App() {
   const [notificationsSheetOpen, setNotificationsSheetOpen] = useState(false);
 
   // Owner session token stays strictly in React memory (never persisted in localStorage/sessionStorage)
-  const [customerAuthToken, setCustomerAuthToken] = useState<string | null>(null);
-  const [ownerAuthToken, setOwnerAuthToken] = useState<string | null>(null);
+  const [customerAuthToken, setCustomerAuthToken] = useState<string | null>(router.entryMode.kind === 'customer' ? initial?.token ?? null : null);
+  const [ownerAuthToken, setOwnerAuthToken] = useState<string | null>(router.entryMode.kind === 'staff' ? initial?.token ?? null : null);
   const [ownerLoginInitialTab, setOwnerLoginInitialTab] = useState<'login' | 'register'>('login');
   const [initialBusinessType, setInitialBusinessType] = useState<BusinessType>('Café');
   const [ownerStatus, setOwnerStatus] = useState<OwnerAuthStatus | null>(null);
@@ -1155,7 +1192,6 @@ export default function App() {
           onGoogleCustomerAuthenticated={handleGoogleCustomerAuthenticated}
           onUpdateOwnProfile={handleUpdateOwnProfile}
           onChangeOwnPassword={handleChangeCustomerPassword}
-          onOwnerAuthenticated={handleOwnerAuthenticated}
           onReservePromotion={handleReservePromotion}
           onCopyText={handleCopyText}
           unreadNotificationsCount={customerUnreadCount}

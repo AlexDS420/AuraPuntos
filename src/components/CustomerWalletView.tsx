@@ -25,7 +25,7 @@ import { buildCardUrl, findMemberByCardCode, formatRelativeDate } from '../utils
 import { normalizeAccentColor } from '../utils/paletteLogic';
 import { buildUnifiedMovements } from '../utils/realtimeLogic';
 import { getPlanDetails } from '../utils/plans';
-import { CustomerAuthSheet, OwnerAuthSuccessPayload } from './CustomerAuthSheet';
+import { CustomerAuthSheet } from './CustomerAuthSheet';
 import { CustomerProfileSheet } from './CustomerProfileSheet';
 import { CustomerPromotionsSection } from './CustomerPromotionsSection';
 import { BUSINESS_ICONS } from './LiquidCard';
@@ -80,7 +80,6 @@ interface CustomerWalletViewProps {
     },
   ) => Promise<{ ok: boolean; error?: string }>;
   onChangeOwnPassword?: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
-  onOwnerAuthenticated?: (payload: OwnerAuthSuccessPayload) => void;
   onReservePromotion: (
     promoId: string,
     input: { memberId?: string; memberName: string; phone: string },
@@ -112,7 +111,6 @@ export function CustomerWalletView({
   onGoogleCustomerAuthenticated,
   onUpdateOwnProfile,
   onChangeOwnPassword,
-  onOwnerAuthenticated,
   onReservePromotion,
   onCopyText,
   onSwitchToCard,
@@ -123,10 +121,10 @@ export function CustomerWalletView({
   membershipsLoading = false,
   onSwitchBusiness,
 }: CustomerWalletViewProps) {
-  const [authSheetOpen, setAuthSheetOpen] = useState(Boolean(openLogin));
+  const [authSheetOpen, setAuthSheetOpen] = useState(Boolean(openLogin) || mode === 'register');
   useEffect(() => { if (openLogin) setAuthSheetOpen(true); }, [openLogin]);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
-  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>(mode === 'register' ? 'register' : 'login');
   const [activeSection, setActiveSection] = useState<CustomerSectionId>('tarjeta');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [checkingIn, setCheckingIn] = useState(false);
@@ -328,7 +326,6 @@ export function CustomerWalletView({
           onRegister={onRegisterCustomer}
           onGoogleCustomerAuthenticated={onGoogleCustomerAuthenticated}
           onAuthenticated={onSwitchToCard}
-          onOwnerAuthenticated={onOwnerAuthenticated}
         />
       </div>
     );
@@ -527,7 +524,6 @@ export function CustomerWalletView({
           onRegister={onRegisterCustomer}
           onGoogleCustomerAuthenticated={onGoogleCustomerAuthenticated}
           onAuthenticated={onSwitchToCard}
-          onOwnerAuthenticated={onOwnerAuthenticated}
         />
       </div>
     );

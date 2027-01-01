@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Gift, Palette, QrCode, Smartphone, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Palette, Smartphone, Star } from 'lucide-react';
 import type { AppAspectMode, LoyaltyState } from '../../../../types/loyalty';
 import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
-import { BUSINESS_ICONS } from '../../../LiquidCard';
+import { AppScreen } from './Handset';
 import { DASHBOARD_PALETTES } from '../../../../utils/paletteLogic';
-import { PREVIEW_INDUSTRIES, REWARD_EXAMPLES } from './catalog';
+import { PREVIEW_INDUSTRIES } from './catalog';
 import './Journey.css';
 
 const pages = [
@@ -61,54 +61,26 @@ type PreviewImage = { src: string; width: number; height: number };
 
 interface Demo {
   sample: LoyaltyState;
-  card: PreviewImage | null;
   cashier: PreviewImage | null;
 }
 
-function PhoneScreen({ sample, card, index }: Pick<Demo, 'sample' | 'card'> & { index: number }) {
-  const { members: [member], rewards, config } = sample;
-  const next = rewards.find(reward => reward.pointsCost > member.points) ?? rewards[rewards.length - 1];
-  const industry = PREVIEW_INDUSTRIES.find(item => item.businessType === config.type);
-  const Icon = BUSINESS_ICONS[industry?.icon ?? 'store'];
-  const cover = (name: string, photo?: string) => (
-    <div className="ap-cover" style={{backgroundColor: config.accentColor}}>
-      {photo ? <img width="1200" height="896" src={photo} alt="" loading="lazy"/> : <Icon aria-hidden="true" />}
-      <span>{name}</span>
-    </div>
-  );
+const customerScreens = [
+  ['wallet', 'Tarjeta con saldo, visitas y código QR'],
+  ['catalog', 'Premios disponibles e historial de movimientos'],
+  null,
+  ['progress', 'Progreso hacia el siguiente premio'],
+  ['redeem', 'Premio desbloqueado con la opción de solicitarlo'],
+] as const;
+
+function PhoneScreen({ index }: { index: number }) {
+  const view = customerScreens[index];
+  if (!view) return null;
   return <div className="ap-device">
-    <div className="ap-screen">
-      <small>{config.name}</small>
-      <strong>{index === 0 ? 'Hola, ' + member.name.split(' ')[0] : pages[index][0]}</strong>
-      {index === 0 && <>
-        {card ? <div className="landing-journey-shot-frame"><img {...card} alt={'Tarjeta de ' + config.name} /></div>
-          : <div className="ap-balance"><Star/> {member.points} puntos</div>}
-        <div className="ap-stats"><span><b>{member.points}</b>Puntos</span><span><b>{member.visits}</b>Visitas</span></div>
-        {cover(config.name, industry?.imageUrl)}
-      </>}
-      {index === 1 && <>{rewards.map((reward, i) => <div className="ap-sample-perk" key={reward.id}>
-        {config.type === 'Café' && REWARD_EXAMPLES[i]
-          ? <img width="1200" height="896" src={REWARD_EXAMPLES[i].image} alt="" loading="lazy" />
-          : <span className="ap-perk-level" aria-hidden="true">{i + 1}</span>}
-        <span>{reward.name}<small>{reward.pointsCost} puntos</small></span>
-      </div>)}</>}
-      {index === 3 && <>
-        <div className="ap-progress" style={{backgroundImage: 'conic-gradient(var(--lime) ' + Math.min(100, member.points * 100 / next.pointsCost) + '%, #ffffff26 0)'}}>
-          <div><Gift/>{member.points} / {next.pointsCost}</div>
-        </div>
-        <b>{next.name}</b>
-        <p>{member.points >= next.pointsCost ? '¡Puedes canjearlo!' : 'Te faltan ' + (next.pointsCost - member.points) + ' puntos'}</p>
-      </>}
-      {index === 4 && <>
-        {cover(rewards[0].name, config.type === 'Café' ? REWARD_EXAMPLES[0].image : undefined)}
-        <div className="ap-balance"><QrCode/> {rewards[0].pointsCost} puntos</div>
-        <p>Ejemplo de canje en caja</p>
-      </>}
-    </div>
+    <div className="ap-screen"><AppScreen screen={view[0]} alt={view[1]} /></div>
   </div>;
 }
 
-export function Journey({ sample, card, cashier }: Demo) {
+export function Journey({ sample, cashier }: Demo) {
   const { active, panels, choose } = usePanels(pages.length);
   return <section className="ap-section ap-journey" id="landing-recorrido" aria-labelledby="landing-journey-title">
     <div className="ap-wrap">
@@ -130,7 +102,7 @@ export function Journey({ sample, card, cashier }: Demo) {
               {i === 2 ? <div className="ap-register-shot landing-journey-shot-frame">
                 {cashier ? <img {...cashier} alt={'Caja de ' + sample.config.name} /> :
                   <div><strong>Caja de {sample.config.name}</strong><p>Por cada S/ {sample.config.spendPerPoint} de compra, tu cliente recibe un punto.</p></div>}
-              </div> : <PhoneScreen sample={sample} card={card} index={i}/>}
+              </div> : <PhoneScreen index={i} />}
             </div>
             <figcaption>{desc}</figcaption>
           </figure>)}

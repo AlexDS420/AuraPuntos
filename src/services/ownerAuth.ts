@@ -283,6 +283,7 @@ export async function logoutOwner(token?: string | null): Promise<void> {
   if (!token) return;
   try {
     await fetch('/api/owner/logout', {
+      keepalive: true,
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });

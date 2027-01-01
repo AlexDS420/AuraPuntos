@@ -24,7 +24,7 @@ import {
   createLimitedPromotion,
   createRedemptionRequest,
   deleteMemberFromState,
-  findCustomerMembershipsAcrossTenants,
+  findBusinessMembership,
   findMemberByCardCode,
   findMemberByPhone,
   formatCurrency,
@@ -552,7 +552,7 @@ test('createIndependentBusinessState builds isolated tenant state and scoped URL
   );
 });
 
-test('findCustomerMembershipsAcrossTenants discovers same customer by normalized phone or email across AuraPuntos businesses', () => {
+test('findBusinessMembership keeps matching phone and email registrations separate', () => {
   const cafeState = createIndependentBusinessState({
     businessId: 'biz-cafe-origen',
     businessName: 'Café Origen',
@@ -601,7 +601,7 @@ test('findCustomerMembershipsAcrossTenants discovers same customer by normalized
     whatsappOptIn: false,
   });
 
-  const memberships = findCustomerMembershipsAcrossTenants({
+  const memberships = findBusinessMembership({
     sourceBusinessId: 'biz-cafe-origen',
     sourceMember,
     tenants: [
@@ -612,15 +612,14 @@ test('findCustomerMembershipsAcrossTenants discovers same customer by normalized
     ],
   });
 
-  assert.equal(memberships.length, 3);
+  assert.equal(memberships.length, 1);
   assert.equal(memberships[0].businessId, 'biz-cafe-origen');
   assert.equal(memberships[0].isCurrent, true);
-  assert.equal(memberships[1].businessId, 'biz-pan-aurora');
-  assert.equal(memberships[1].isCurrent, false);
-  assert.equal(memberships[1].cardCode, panReg.member!.code);
-  assert.ok(memberships[1].points > memberships[2].points);
-  assert.equal(memberships[2].businessId, 'biz-atelier');
-  assert.equal(memberships[2].businessType, 'Florería boutique');
+  assert.equal(memberships[0].cardCode, sourceMember.code);
+  assert.deepEqual(findBusinessMembership({
+    sourceBusinessId: 'biz-cafe-origen', sourceMember,
+    tenants: [{ businessId: 'biz-cafe-origen', state: panWithPoints }],
+  }), []);
 });
 
 

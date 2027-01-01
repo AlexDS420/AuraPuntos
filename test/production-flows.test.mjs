@@ -189,10 +189,43 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   const dashboard = await api('/api/admin/dashboard', { token: admin.token });
   assert.equal(dashboard.businesses.length, 2);
   assert.equal(dashboard.requests.find((item) => item.id === upgrade.pendingRequest.id)?.status, 'pending');
-  const setPlan = (plan, expectedPlan, status) => api(`/api/admin/businesses/${id}/plan`, {
-    method: 'PATCH', data: { plan, expectedPlan }, token: admin.token, status,
+  const readTenant = async () => (await fixture.db.query(
+    'select plan, version, state from public.aurapuntos_tenants where business_id = $1', [id],
+  )).rows[0];
+  const changes = [];
+  const setPlan = async (plan, expectedPlan, status = 200) => {
+    const before = await readTenant();
+    await api(`/api/admin/businesses/${id}/plan`, {
+      method: 'PATCH', data: { plan, expectedPlan }, token: admin.token, status,
+    });
+    const saved = await readTenant();
+    if (status !== 200 || expectedPlan === plan) {
+      assert.deepEqual(saved, before);
+      return;
+    }
+    assert.equal(before.plan, expectedPlan);
+    assert.equal(saved.plan, plan);
+    assert.equal(saved.version, before.version + 1);
+    assert.deepEqual(saved.state, { ...before.state, config: { ...before.state.config, plan } });
+    changes.push({ previous_plan: expectedPlan, new_plan: plan });
+    const current = await api('/api/admin/dashboard', { token: admin.token });
+    assert.equal(current.businesses.find((item) => item.businessId === id).plan, plan);
+    assert.equal(current.businesses.find((item) => item.businessId === other.businessId).plan, 'inicial');
+    const details = await api('/api/owner/plan', { token: owner.token });
+    assert.equal(details.plan, plan);
+    assert.equal(details.features.promotions, plan !== 'inicial');
+    assert.equal(details.limits.registers, plan === 'multisucursal' ? null : 1);
+    for (const token of [owner.token, updatedCustomerLogin.token]) {
+      const snapshot = await lookup(id, token);
+      assert.equal(snapshot.version, saved.version);
+      assert.equal(snapshot.state.config.plan, plan);
+    }
+  };
+  await api(`/api/admin/businesses/${id}/plan`, {
+    method: 'PATCH', data: { plan: 'negocio', expectedPlan: 'inicial' }, token: owner.token, status: 401,
   });
   await setPlan('negocio', 'inicial');
+  await setPlan('negocio', 'negocio');
   const afterApproval = await api('/api/admin/dashboard', { token: admin.token });
   assert.equal(afterApproval.requests.find((item) => item.id === upgrade.pendingRequest.id)?.status, 'approved');
   await setPlan('multisucursal', 'inicial', 409);
@@ -216,23 +249,149 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   await setPlan('multisucursal', 'negocio');
   await action(id, owner.token, { type: 'createPromo', input: { title: 'Cupo libre QA', rewardName: 'Café', totalQuota: null } });
   await action(id, owner.token, branch);
+  const addStaff = { type: 'addStaff', input: { name: 'Cajero QA', role: 'Cajero', pin: '7643' } };
+  await action(id, owner.token, addStaff);
   assert.match(await api('/api/owner/export/customers.csv', { token: owner.token, csv: true }), /Cliente QA/);
   assert.match(await api('/api/owner/export/branch-metrics.csv', { token: owner.token, csv: true }), /Sucursal QA/);
   assert.equal((await api('/api/owner/branch-metrics', { token: owner.token })).ok, true);
 
+  const multi = (await lookup(id, owner.token)).state;
+  const secondary = multi.registers.find((item) => item.id !== registerId);
+  await action(id, owner.token, { type: 'openRegister', registerId: secondary.id, password });
+  const unlimited = multi.promotions.find((item) => item.totalQuota === null);
+  const reserve = { type: 'reservePromotion', promoId: unlimited.id, input: { memberId } };
+  await setPlan('negocio', 'multisucursal');
+  const reduced = (await lookup(id, owner.token)).state;
+  assert.equal(reduced.staffMembers.length, 0);
+  await action(id, owner.token, addStaff, 403);
+  assert.deepEqual(reduced.registers.map((item) => item.id), [registerId]);
+  assert.equal(reduced.activeRegisterId, registerId);
+  const implicitSale = await action(id, owner.token, { type: 'awardPoints', memberId, amount: 13 });
+  assert.equal(implicitSale.state.transactions[0].registerId, registerId);
+  await action(id, owner.token, { type: 'reverseTransaction', transactionId: implicitSale.state.transactions[0].id });
+  assert.deepEqual(reduced.promotions.filter((item) => item.active).map((item) => item.title), ['Promo QA']);
+  await action(id, updatedCustomerLogin.token, reserve, 403);
+  await action(id, owner.token, { type: 'togglePromoActive', promoId: unlimited.id, active: true }, 403);
+  await action(id, owner.token, { ...purchase, registerId: secondary.id }, 403);
+  await action(id, owner.token, { type: 'toggleRegisterMode', registerId: secondary.id }, 403);
+  await action(id, owner.token, { type: 'setRegisterPassword', registerId: secondary.id, passwordHash: hashPassword(password) }, 403);
+  await api('/api/owner/branch-metrics', { token: owner.token, status: 403 });
+  await setPlan('multisucursal', 'negocio');
+  await action(id, updatedCustomerLogin.token, reserve);
+  await setPlan('inicial', 'multisucursal');
+  assert.equal((await lookup(id, owner.token)).state.promotions.length, 0);
+  await action(id, owner.token, promo, 403);
+  await action(id, owner.token, { type: 'closeRegister', registerId });
+  assert.equal((await lookup(id, owner.token)).state.activeRegisterId, undefined);
+  await action(id, owner.token, purchase, 400);
+  await action(id, owner.token, { type: 'awardPoints', memberId, amount: 12 }, 400);
+  await setPlan('multisucursal', 'inicial');
+
+  // Identical contact details are allowed across businesses, never a shared balance.
+  const profile = { name: 'Perfil Uno', email: 'shared@example.test', phone: '999888777',
+    birthday: '1995-09-05', whatsappOptIn: true };
+  await action(id, updatedCustomerLogin.token, { type: 'updateMember', source: 'customer', memberId, updates: profile });
+  const ownerProfile = { ownerName: 'Perfil Dueño', ownerRole: 'Gerente', shortDescription: 'Tienda de prueba' };
+  await action(id, owner.token, { type: 'updateConfig', partial: ownerProfile });
+  const second = await action(other.businessId, undefined, {
+    type: 'registerMember', input: { ...profile, whatsappOptIn: false, name: 'Perfil Dos', passwordHash: hashPassword(password) },
+  });
+  assert.notEqual(second.payload.memberId, memberId);
+  const otherWallet = await post('/api/customer/login', { businessId: other.businessId, phone: profile.phone, password });
+  assert.equal(otherWallet.memberId, second.payload.memberId);
+  await lookup(other.businessId, owner.token, 403);
+  await lookup(id, otherWallet.token, 403);
+  await action(other.businessId, owner.token, purchase, 403);
+  const otherRegister = other.state.registers[0].id;
+  await action(other.businessId, other.token, { type: 'setRegisterPassword', registerId: otherRegister, passwordHash: hashPassword(password) });
+  await action(other.businessId, other.token, { type: 'openRegister', registerId: otherRegister, password });
+  await action(other.businessId, other.token, {
+    type: 'awardPoints', memberId: otherWallet.memberId, amount: 39, registerId: otherRegister,
+  }, 200, saleId);
+  const memberships = await post('/api/customer/memberships', {
+    businessId: id, memberId, cardCode: wallet.state.members[0].code,
+  }, updatedCustomerLogin.token);
+  assert.deepEqual(memberships.memberships.map(m => m.businessId), [id]);
+  const contacts = await fixture.db.query(
+    'select business_id from public.aurapuntos_memberships_index where email = $1 and phone = $2',
+    [profile.email, profile.phone],
+  );
+  assert.deepEqual(contacts.rows.map(row => row.business_id).sort(), [id, other.businessId].sort());
+  const savedOwner = await fixture.db.query(
+    'select owner_name, owner_role from public.aurapuntos_owners where business_id = $1', [id],
+  );
+  assert.deepEqual(savedOwner.rows, [{ owner_name: ownerProfile.ownerName, owner_role: ownerProfile.ownerRole }]);
+  const { state: stored } = await readTenant();
+  const card = stored.members.find((item) => item.id === memberId);
+  assert.equal(card.points, reward.pointsCost);
+  const index = await fixture.db.query(
+    'select card_code, phone from public.aurapuntos_memberships_index where business_id = $1 and member_id = $2',
+    [id, memberId],
+  );
+  assert.deepEqual(index.rows, [{ card_code: card.code, phone: card.phone }]);
+  assert.ok(stored.rewards.find((item) => item.id === reward.id));
+  assert.equal(stored.redemptions.find((item) => item.id === approval.requestId).status, 'approved');
+  assert.equal(stored.transactions.find((item) => item.reversesId === redemption.id).type, 'reversal');
+  const sales = stored.transactions.filter((item) => item.type === 'earn' && !item.reversedById);
+  assert.equal(sales.length, 1);
+  assert.equal(sales[0].amountSpent, 12.5);
+  assert.equal(sales[0].registerId, registerId);
+  assert.equal(sales[0].branchId, owner.state.registers[0].branchId);
+
   await app.stop();
   app = await startApp(fixture.url);
   const afterRestart = await post('/api/owner/google-login', {}, ownerGoogle);
+  assert.equal((await action(id, afterRestart.token, purchase, 200, saleId)).duplicate, true);
+  assert.equal((await action(id, afterRestart.token, approval, 200, approvalId)).duplicate, true);
+  assert.deepEqual((await readTenant()).state, stored);
   assert.equal(afterRestart.state.config.plan, 'multisucursal');
   assert.equal(afterRestart.state.branches.length, 2);
+  assert.ok(afterRestart.state.staffMembers.some((item) => item.name === addStaff.input.name));
+  assert.deepEqual(afterRestart.state.registers.map(({ isOpen }) => isOpen), [false, true]);
+  assert.equal(afterRestart.state.promoReservations[0].promoId, unlimited.id);
+  assert.deepEqual(afterRestart.state.transactions, stored.transactions);
   assert.equal(afterRestart.state.promotions.length, 2);
   assert.equal(afterRestart.state.promotions.find(({ title }) => title === 'Cupo libre QA').totalQuota, null);
+  const loginResponse = await fetch(app.base + '/api/customer/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ businessId: id, phone: profile.phone, password: newCustomerPassword }),
+  });
+  const cookie = loginResponse.headers.get('set-cookie');
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /SameSite=Strict/i);
+  const loginData = await loginResponse.json();
+  async function resume(businessId, cardCode) {
+    const response = await fetch(app.base + '/api/session/resume', {
+      method: 'POST',
+      headers: { cookie: cookie.split(';')[0], 'Content-Type': 'application/json', 'x-aura-session': 'restore' },
+      body: JSON.stringify({ businessId, role: 'customer', cardCode }),
+    });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return response.json();
+  }
+  assert.equal((await resume(id, card.code)).token, loginData.token);
+  assert.deepEqual(await resume(other.businessId, card.code), { token: null });
+  assert.deepEqual(await resume(id, 'BAD-CARD'), { token: null });
+  await post('/api/owner/logout', {}, loginData.token);
+  assert.deepEqual(await resume(id, card.code), { token: null });
+  const secondAfterRestart = await post('/api/owner/login', { email: 'negocio-qa@example.test', password: newOwnerPassword });
+  assert.deepEqual(secondAfterRestart.state.members.map(m => m.name), ['Perfil Dos']);
+  assert.deepEqual(secondAfterRestart.state.transactions.filter(tx => tx.type === 'earn').map(tx => tx.amountSpent), [39]);
+  assert.equal(secondAfterRestart.state.redemptions.length, 0);
+  assert.equal(secondAfterRestart.state.config.ownerName, signup.ownerName);
+  for (const [key, value] of Object.entries(profile)) {
+    assert.equal(afterRestart.state.members.find(m => m.id === memberId)[key], value);
+  }
+  for (const [key, value] of Object.entries(ownerProfile)) assert.equal(afterRestart.state.config[key], value);
   assert.equal(afterRestart.state.members.length, 2);
   assert.equal(afterRestart.state.members.find((m) => m.id === memberId).points, reward.pointsCost);
   assert.ok(afterRestart.state.transactions.find((tx) => tx.id === redemption.id).reversedById);
   assert.equal((await lookup(other.businessId)).state.promotions.length, 0);
-  const persisted = await fixture.db.query('select count(*)::int as changes from public.aurapuntos_plan_history where business_id = $1', [id]);
-  assert.equal(persisted.rows[0].changes, 4);
+  const persisted = await fixture.db.query(
+    'select previous_plan, new_plan from public.aurapuntos_plan_history where business_id = $1 order by created_at', [id],
+  );
+  assert.deepEqual(persisted.rows, changes);
+  assert.equal(new Set(changes.map((change) => JSON.stringify(change))).size, 6);
 });
 
 test('sin Supabase local se oculta Google y el registro por celular es idempotente', async (t) => {

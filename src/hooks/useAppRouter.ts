@@ -78,7 +78,8 @@ export function useAppRouter() {
           url.searchParams.set('vista', 'cliente');
           url.searchParams.delete('card');
         } else if (nextVista === 'staff') {
-          url.searchParams.delete('vista');
+          if (nextBusinessId === DEFAULT_BUSINESS_ID) url.searchParams.set('vista', 'panel');
+          else url.searchParams.delete('vista');
           url.searchParams.delete('card');
           url.searchParams.delete('promo');
         }

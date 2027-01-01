@@ -27,7 +27,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
             <h3>Tarjeta digital</h3>
             <p>Cada cliente ve sus visitas, sus puntos y cuánto le falta para su próximo premio.</p>
             <div aria-hidden="true" className="ap-f-art ap-f-card">
-              <div className="ap-f-wide ap-f-brown">
+              <div className="ap-f-wide ap-f-ocean">
                 <span className="ap-f-line">Café Origen <Coffee /></span>
                 <span className="ap-f-line"><strong className="ap-f-dots">27 / 30</strong> puntos</span>
               </div>
@@ -52,12 +52,12 @@ export function Features({ onRegister }: { onRegister: () => void }) {
             <h3>Reserva con QR</h3>
             <p>Lanza una promoción con cupos. El cliente reserva desde su celular y muestra el QR en caja.</p>
             <div aria-hidden="true" className="ap-f-art ap-f-promo">
-              <div className="ap-f-wide ap-f-brown">
+              <div className="ap-f-wide ap-f-ocean">
                 <img width="1200" height="896" src={coldBrew} alt="" loading="lazy" />
                 <span>Promoción de hoy</span><b>2×1 en latte</b>
               </div>
-              <div className="ap-f-brown">6 de 20 cupos reservados<div className="ap-f-track"><i /></div></div>
-              <div className="ap-f-brown"><QrCode /></div>
+              <div className="ap-f-ocean">6 de 20 cupos reservados<div className="ap-f-track"><i /></div></div>
+              <div className="ap-f-ocean"><QrCode /></div>
             </div>
           </article>
           <article className="ap-f-rewards">
@@ -67,7 +67,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
               <button type="button" className="ap-button" onClick={onRegister}>Crear mi negocio gratis</button>
             </div>
             <div className="ap-f-art ap-f-catalog" aria-hidden="true">
-              <div className="ap-f-red">
+              <div className="ap-f-azure">
                 <span className="ap-f-line">Café Origen <Gift /></span>
                 <b>Mis premios</b>
                 {rewards.map(({ title, photo, points }) => (
@@ -76,11 +76,11 @@ export function Features({ onRegister }: { onRegister: () => void }) {
                   </div>
                 ))}
               </div>
-              <div className="ap-f-red">
+              <div className="ap-f-azure">
                 <span className="ap-f-line">Tu progreso <span>27 de 30 puntos</span></span>
                 <div className="ap-f-stamps">{[5, 10, 15, 20, 25, 30].map(n => <span key={n}>{n}</span>)}</div>
               </div>
-              <div className="ap-f-red">Próximo premio<b>Capuchino</b><div className="ap-f-track"><i /></div></div>
+              <div className="ap-f-azure">Próximo premio<b>Capuchino</b><div className="ap-f-track"><i /></div></div>
               <div><img width="1200" height="896" src={cappuccino} alt="" loading="lazy" /></div>
             </div>
           </article>
@@ -92,7 +92,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
                 <img width="1200" height="896" src={cafe} alt="" loading="lazy" />
                 <span className="ap-f-line"><Store /> Local principal <Check /></span>
               </div>
-              <div className="ap-f-purple">
+              <div className="ap-f-navy">
                 <span className="ap-f-line">Caja 01 <LockKeyhole /></span>
                 <Users /><span>PIN del cajero</span><b>••••</b>
               </div>

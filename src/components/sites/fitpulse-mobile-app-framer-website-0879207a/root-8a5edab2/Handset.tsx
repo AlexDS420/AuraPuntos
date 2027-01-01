@@ -1,6 +1,4 @@
-import { Bell, Coffee, Gift, Home, Menu, QrCode, Star, User } from 'lucide-react';
-import latte from '../../../../assets/images/reward_cappuccino_1798573003601.jpg';
-import cake from '../../../../assets/images/reward_coffee_cake_1798573005216.jpg';
+import { createContext, useContext } from 'react';
 import './Handset.css';
 
 // Original device coordinates in the 1440 × 945 stage. The cutouts keep fingers above the screen.
@@ -14,33 +12,18 @@ export function PhoneMask() {
   </svg>;
 }
 
-export function Handset() {
-  return (
-    <div className="ap-hand" aria-hidden="true">
-      <div className="ap-display">
-        <div className="ap-island" />
-        <div className="ap-appbar"><Coffee /><b>Café Origen</b><Bell /><Menu /></div>
-        <small>Mi tarjeta digital</small>
-        <strong>Hola, Camila</strong>
-        <div className="ap-wallet">
-          <span><Star /> MIS PUNTOS</span>
-          <b>27 <small>/ 30</small></b>
-          <small>Faltan 3 para tu café</small>
-          <div className="ap-meter"><Gift /></div>
-        </div>
-        <div className="ap-app-row">Mis premios <small>Ver todos</small></div>
-        <div className="ap-perks">
-          {[latte, cake].map((src, i) => (
-            <div key={src}>
-              <img width="1200" height="896" loading="lazy" src={src} alt="" />
-              <b>{i ? 'Café y torta' : 'Capuchino'}</b>
-              <span>{i ? '60' : '30'} puntos</span>
-            </div>
-          ))}
-        </div>
-        <div className="ap-app-row">Mis visitas <small>4 visitas</small></div>
-        <div className="ap-dock"><Home/><Gift/><QrCode/><User/></div>
-      </div>
-    </div>
-  );
+export const ScreenTheme = createContext<'light' | 'dark'>('light');
+
+type Screen = 'wallet' | 'owner' | 'login' | 'catalog' | 'progress' | 'redeem';
+
+export function AppScreen({ screen, priority = false, alt = '' }: { screen: Screen; priority?: boolean; alt?: string }) {
+  const theme = useContext(ScreenTheme);
+  return <img src={`/screens/${screen}-${theme}.jpg`} width="780" height="1688" alt={alt}
+    loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" />;
+}
+
+export function Handset({ screen }: { screen: Screen }) {
+  return <div className="ap-hand" aria-hidden="true">
+    <div className="ap-display"><AppScreen screen={screen} priority={screen === 'wallet'} /></div>
+  </div>;
 }

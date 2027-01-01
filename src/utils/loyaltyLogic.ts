@@ -1778,76 +1778,41 @@ function normalizePhoneMatchKey(phone: string): string {
   return digits;
 }
 
-export function findCustomerMembershipsAcrossTenants(params: {
+export function findBusinessMembership(params: {
   sourceBusinessId: string;
-  sourceMember: Pick<Member, 'id' | 'phone' | 'email' | 'code'>;
+  sourceMember: Pick<Member, 'id' | 'code'>;
   tenants: Array<{ businessId: string; state: LoyaltyState }>;
 }): CustomerBusinessMembership[] {
   const { sourceBusinessId, sourceMember, tenants } = params;
-  const sourceEmail = (sourceMember.email ?? '').trim().toLowerCase();
-  const sourcePhoneKey = normalizePhoneMatchKey(sourceMember.phone ?? '');
-  const sourceHasPhone = sourcePhoneKey.length >= 7;
+  const tenant = tenants.find(item => item.businessId === sourceBusinessId &&
+    item.state.config.businessId === sourceBusinessId);
+  if (!tenant) return [];
+  const matched = tenant.state.members.find(member => member.id === sourceMember.id &&
+    member.code.trim().toUpperCase() === sourceMember.code.trim().toUpperCase());
+  if (!matched) return [];
 
-  const memberships: CustomerBusinessMembership[] = [];
-  const seenBusinessIds = new Set<string>();
+  const preset = getBusinessTypePreset(tenant.state.config.type);
+  const businessType =
+    tenant.state.config.type === 'Otro tipo de negocio' &&
+    tenant.state.config.customBusinessType?.trim()
+      ? tenant.state.config.customBusinessType.trim()
+      : tenant.state.config.type;
+  const progress = getNextRewardProgress(matched.points, tenant.state.rewards);
 
-  for (const tenant of tenants) {
-    if (!tenant?.state?.config || !Array.isArray(tenant.state.members)) continue;
-    if (seenBusinessIds.has(tenant.businessId)) continue;
-
-    const isCurrent = tenant.businessId === sourceBusinessId;
-    const matched = isCurrent
-      ? tenant.state.members.find(
-          (m) =>
-            m.id === sourceMember.id ||
-            m.code.trim().toUpperCase() === sourceMember.code.trim().toUpperCase(),
-        )
-      : tenant.state.members.find((m) => {
-          const email = (m.email ?? '').trim().toLowerCase();
-          if (sourceEmail && email && email === sourceEmail) {
-            return true;
-          }
-          if (sourceHasPhone) {
-            const phoneKey = normalizePhoneMatchKey(m.phone ?? '');
-            if (phoneKey.length >= 7 && phoneKey === sourcePhoneKey) {
-              return true;
-            }
-          }
-          return false;
-        });
-
-    if (!matched) continue;
-    seenBusinessIds.add(tenant.businessId);
-
-    const preset = getBusinessTypePreset(tenant.state.config.type);
-    const businessType =
-      tenant.state.config.type === 'Otro tipo de negocio' &&
-      tenant.state.config.customBusinessType?.trim()
-        ? tenant.state.config.customBusinessType.trim()
-        : tenant.state.config.type;
-    const progress = getNextRewardProgress(matched.points, tenant.state.rewards);
-
-    memberships.push({
-      businessId: tenant.businessId,
-      businessName: tenant.state.config.name,
-      businessType,
-      businessIcon: preset.icon,
-      logoUrl: tenant.state.config.logoUrl,
-      accentColor: normalizeAccentColor(tenant.state.config.accentColor),
-      aspectMode: tenant.state.config.aspectMode === 'color' ? 'color' : 'dark',
-      memberId: matched.id,
-      cardCode: matched.code,
-      points: matched.points,
-      visits: matched.visits,
-      unlockedRewardsCount: progress.unlockedCount,
-      isCurrent,
-    });
-  }
-
-  return memberships.sort((a, b) => {
-    if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
-    if (b.points !== a.points) return b.points - a.points;
-    return a.businessName.localeCompare(b.businessName, 'es');
-  });
+  return [{
+    businessId: tenant.businessId,
+    businessName: tenant.state.config.name,
+    businessType,
+    businessIcon: preset.icon,
+    logoUrl: tenant.state.config.logoUrl,
+    accentColor: normalizeAccentColor(tenant.state.config.accentColor),
+    aspectMode: tenant.state.config.aspectMode === 'color' ? 'color' : 'dark',
+    memberId: matched.id,
+    cardCode: matched.code,
+    points: matched.points,
+    visits: matched.visits,
+    unlockedRewardsCount: progress.unlockedCount,
+    isCurrent: true,
+  }];
 }
 

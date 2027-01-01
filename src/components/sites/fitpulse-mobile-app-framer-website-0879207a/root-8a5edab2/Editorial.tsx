@@ -80,25 +80,25 @@ export function Impact() {
   return <section className="ap-wrap ap-section ap-impact" id="landing-impacto" aria-labelledby="ap-impact-title">
     <div className="ap-intro">
       <span className="ap-tag"><ChartNoAxesColumn aria-hidden="true" />Ejemplo</span>
-      <h2 className="ap-title" id="ap-impact-title">Un capuchino<br />a tres puntos</h2>
-      <p>Así ve Camila su progreso en Café Origen, donde cada S/ 5 de consumo suma un punto.</p>
+      <h2 className="ap-title" id="ap-impact-title">Cuatro visitas,<br />un premio listo</h2>
+      <p>En Café Miraflores, Valentina revisa las ventas e Isabella ve qué premios puede canjear.</p>
     </div>
     <div className="ap-results">
       <div className="ap-result-phone">
-        <Handset />
-        <h3>27 puntos en su tarjeta</h3>
-        <p>Camila revisa su saldo desde el celular antes de pedir su desayuno.</p>
+        <Handset screen="owner" />
+        <h3>El día en caja</h3>
+        <p>Valentina consulta las ventas, las compras y los puntos emitidos desde su panel.</p>
       </div>
       <div className="ap-result-progress">
-        <h3>90 %</h3>
-        <b>Del camino al premio</b>
-        <p>Con una compra de S/ 15, Camila alcanza la meta de 30 puntos.</p>
-        <div aria-hidden="true">27 <span>de 30 puntos</span></div>
+        <h3>87 %</h3>
+        <b>Del camino al siguiente premio</b>
+        <p>A Isabella le faltan 6 puntos para un cold brew de vainilla.</p>
+        <div aria-hidden="true">39 <span>de 45 puntos</span></div>
       </div>
       <div className="ap-result-history">
         <ol aria-label="Saldo acumulado después de cada visita">
-          {[9, 13, 21, 27].map((value, i) => (
-            <li key={value} style={{ bottom: 4 * value }}>
+          {[9, 18, 30, 39].map((value, i) => (
+            <li key={value} style={{ bottom: 2.8 * value }}>
               {value} pts<span>Visita {i + 1}</span>
             </li>
           ))}
@@ -109,7 +109,7 @@ export function Impact() {
       <div className="ap-result-photo">
         <img width="1200" height="896" loading="lazy" src={latte} alt="" />
         <h3>30 puntos por un capuchino</h3>
-        <p>Cuando llegue a la meta, podrá pedir el canje en caja.</p>
+        <p>Isabella ya puede pedirlo desde su tarjeta y recogerlo en caja.</p>
       </div>
     </div>
   </section>;
