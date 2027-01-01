@@ -44,32 +44,7 @@
 .ap-slides > figure > b, .ap-mobile-pager { display: none; }
 .ap-slides > figure > figcaption { margin: 8px auto; max-width: 540px; text-align: center; font-weight: 400; text-wrap: balance; }
 .ap-slide-body { display: grid; place-items: center; width: 100%; flex: 1; min-height: 0; }
-.ap-device {
-  position: relative; height: min(560px,100%); aspect-ratio: 1; container-type: inline-size;
-  filter: drop-shadow(0 14px 16px #04233d33);
-  background: var(--ap-frame-image) center / contain no-repeat;
-}
-.ap-screen {
-  position: absolute; inset: 5.7% 29.7%; border-radius: 5.3cqw; overflow: hidden;
-  background: var(--panel);
-}
-.ap-screen img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.ap-register-shot {
-  width: fit-content; max-width: 100%; color: var(--ink); background: var(--glass); padding: 8px;
-  border-radius: 28px; box-shadow: var(--glass-shadow), 0 24px 52px -15px #04233d47;
-}
-.ap-register-shot img { display: block; width: auto; height: auto; max-width: 100%; max-height: 532px; border-radius: 21px; }
-.ap-register-shot > div { padding: 24px; }
-.landing-capture-stage .ap-register-preview { min-height: 0; }
-.ap-register-preview .owner-main { width: auto; margin: 0; padding: 24px; }
-.landing-capture-stage * { transition: none !important; animation: none !important; }
-@media (max-width: 1023px) {
-  .landing-capture-stage .ap-register-preview { width: 420px; }
-  .ap-register-preview .owner-main { padding: 16px; }
-  /* Fit the entire transaction form on a phone, including the resulting points. */
-  .ap-register-preview .scroll-reveal:not(:has(#cashier-search)),
-  .ap-register-preview .order-2 { display: none; }
-}
+.ap-slide-body .ap-device { height: min(560px, 100%); }
 .ap-brand .ap-panels { grid-template-columns: 36.5% minmax(0,1fr); gap: 8%; }
 .ap-customize { top: clamp(96px,calc(50svh - 290px),144px); }
 .ap-customize h2 { margin-block: 20px; }
@@ -120,9 +95,7 @@
   .ap-slides > figure { height: 532px; padding: 16px; border-radius: 24px; }
   .ap-slides > figure > b { display: block; font: 500 15px/20px var(--heading); }
   .ap-slide-body { grid-template-columns: minmax(0,1fr); }
-  .ap-device { height: min(412px,100%); }
-  .ap-register-shot { padding: 6px; border-radius: 24px; }
-  .ap-register-shot img { max-height: 380px; border-radius: 18px; }
+  .ap-slide-body .ap-device { height: min(412px,100%); }
   .ap-slides > figure > figcaption { font-size: 14px; margin-block: 4px; }
   .ap-mobile-pager { margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 20px; font-size: 14px; }
   .ap-mobile-pager button { display: grid; place-items: center; height: 48px; width: 48px; border-radius: 50%; }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Coffee, Gift, Pause, Play } from 'lucide-react';
-import { Handset, PhoneMask } from './Handset';
+import { Handset } from './Handset';
 import { LANDING_PLANS } from '../../../../utils/landingLogic';
 import coldBrew from '../../../../assets/images/reward_cold_brew_1798573005061.jpg';
 import './Hero.css';
@@ -11,7 +11,6 @@ const promo = LANDING_PLANS.find(plan => plan.id === 'negocio')!;
 export function Hero({ onRegister, onPromo }: Pick<Actions,'onRegister'> & { onPromo: () => void }) {
   const [paused, setPaused] = useState(false);
   return <section className="ap-hero" aria-labelledby="landing-title">
-    <PhoneMask />
     <div className="ap-hero-copy">
       <div className="ap-promotion" data-paused={paused}>
         <a href="#landing-planes" onClick={event => { event.preventDefault(); onPromo(); }}

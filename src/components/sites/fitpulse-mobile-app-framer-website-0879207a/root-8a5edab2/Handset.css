@@ -1,25 +1,41 @@
 .ap-hand {
   position: relative;
+  display: grid;
+  justify-items: center;
   width: 100%;
   aspect-ratio: 1440 / 945;
+}
+.ap-hand .ap-device {
+  width: 24%;
+}
+.ap-stage .ap-hand {
+  aspect-ratio: 1440 / 850;
+}
+
+/* One glass edge around the entire 390 × 844 viewport, with a 13px bezel. */
+.ap-device {
+  position: relative;
+  aspect-ratio: 416 / 870;
   container-type: inline-size;
-  background: var(--ap-hand-image) center / 100% 100% no-repeat;
+  align-self: start;
+  background: linear-gradient(125deg, #eff7fd, #425264 22%, #96a8bb 48%, #314154 82%, #dce9f7);
+  border-radius: 13% / 6.22%;
+  box-shadow: inset 0 0 0 1px #17273566, 0 22px 36px -12px #04233d55, 0 5px 10px #04233d26;
 }
-.ap-display {
+.ap-device::before {
+  content: "";
   position: absolute;
-  top: 1.15%;
-  left: 41.45%;
-  width: 22.86%;
-  height: 73.1%;
-  transform-origin: top left;
-  transform: skew(-3.55deg,-.57deg);
-  border-radius: 3.2cqw;
-  overflow: hidden;
-  clip-path: url(#ap-screen);
+  inset: .7cqw;
+  border-radius: 12.5cqw;
+  background: #060a0f;
+  box-shadow: 0 0 0 .2cqw #eef7ff80;
 }
-.ap-display > img {
+.ap-device > img {
+  position: absolute;
+  inset: 3.125cqw;
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  width: 93.75%;
+  height: auto;
+  border-radius: 10cqw;
+  color: white;
 }

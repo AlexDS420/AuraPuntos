@@ -1,8 +1,8 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Palette, Smartphone, Star } from 'lucide-react';
-import type { AppAspectMode, LoyaltyState } from '../../../../types/loyalty';
+import type { AppAspectMode } from '../../../../types/loyalty';
 import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
-import { AppScreen, ScreenTheme } from './Handset';
+import { Device, ScreenTheme } from './Handset';
 import { DASHBOARD_PALETTES } from '../../../../utils/paletteLogic';
 import { PREVIEW_INDUSTRIES } from './catalog';
 import './Journey.css';
@@ -57,30 +57,15 @@ function usePanels(count: number) {
   return { active, panels, choose };
 }
 
-type PreviewImage = { src: string; width: number; height: number };
-
-interface JourneyProps {
-  sample: LoyaltyState;
-  cashier: PreviewImage | null;
-}
-
-const customerScreens = [
+const screens = [
   ['wallet', 'Tarjeta con saldo, visitas y código QR'],
   ['catalog', 'Premios disponibles e historial de movimientos'],
-  null,
+  ['cash', 'Caja del negocio con ventas, puntos emitidos y registro de compras'],
   ['progress', 'Progreso hacia el siguiente premio'],
   ['redeem', 'Premio desbloqueado con la opción de solicitarlo'],
 ] as const;
 
-function PhoneScreen({ index }: { index: number }) {
-  const view = customerScreens[index];
-  if (!view) return null;
-  return <div className="ap-device">
-    <div className="ap-screen"><AppScreen screen={view[0]} alt={view[1]} /></div>
-  </div>;
-}
-
-export function Journey({ sample, cashier }: JourneyProps) {
+export function Journey() {
   const { active, panels, choose } = usePanels(pages.length);
   return <section className="ap-section ap-journey" id="landing-recorrido" aria-labelledby="landing-journey-title">
     <div className="ap-wrap">
@@ -99,10 +84,7 @@ export function Journey({ sample, cashier }: JourneyProps) {
           {pages.map(([label, desc], i) => <figure key={label} data-current={active === i}>
             <b>0{i+1} {label}</b>
             <div className="ap-slide-body">
-              {i === 2 ? <div className="ap-register-shot">
-                {cashier ? <img {...cashier} alt={'Caja de ' + sample.config.name} /> :
-                  <div><strong>Caja de {sample.config.name}</strong><p>Por cada S/ {sample.config.spendPerPoint} de compra, tu cliente recibe un punto.</p></div>}
-              </div> : <PhoneScreen index={i} />}
+              <Device screen={screens[i][0]} alt={screens[i][1]} />
             </div>
             <figcaption>{desc}</figcaption>
           </figure>)}

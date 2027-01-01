@@ -17,21 +17,11 @@
 }
 
 .aura-landing, .aura-app {
-  --ap-hand-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.webp");
-  --ap-frame-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/frame.webp");
   --ap-sky-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.webp");
   --ap-aurora-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/aurora.webp");
 }
 @supports (background-image: image-set(url("image.avif") type("image/avif"))) {
   .aura-landing, .aura-app {
-    --ap-hand-image: image-set(
-      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.avif") type("image/avif"),
-      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.webp") type("image/webp")
-    );
-    --ap-frame-image: image-set(
-      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/frame.avif") type("image/avif"),
-      url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/frame.webp") type("image/webp")
-    );
     --ap-sky-image: image-set(
       url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.avif") type("image/avif"),
       url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.webp") type("image/webp")

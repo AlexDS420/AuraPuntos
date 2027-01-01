@@ -1002,20 +1002,6 @@ select.ios-input {
   }
 }
 
-.landing-capture-stage {
-  position: fixed;
-  top: 0;
-  left: -12000px;
-  z-index: -1;
-  width: 1080px;
-  pointer-events: none;
-}
-
-.landing-capture-stage .scroll-reveal {
-  opacity: 1 !important;
-  transform: none !important;
-}
-
 @media print {
   .no-print,
   .scroll-edge-top,

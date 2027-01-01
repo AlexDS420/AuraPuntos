@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { toCanvas } from 'html-to-image';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { BUSINESS_TYPE_PRESETS } from '../data/seed';
 import type { AppAspectMode, BusinessType, LoyaltyState } from '../types/loyalty';
@@ -8,7 +7,6 @@ import { createIndependentBusinessState, registerMemberInState } from '../utils/
 import { buildAccentCssVariables } from '../utils/paletteLogic';
 import { customerPassDetails, DashboardPass } from './DashboardPass';
 import { LiquidGlassDefs } from './LiquidGlassDefs';
-import { CashierView } from './CashierView';
 import './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/foundation.css';
 import { PREVIEW_INDUSTRIES } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/catalog';
 import { useLandingTheme } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/useLandingTheme';
@@ -32,11 +30,6 @@ function showSection(id: string, block: ScrollLogicalPosition = 'start') {
   const section = document.getElementById(id);
   section?.focus({ preventScroll: true });
   section?.scrollIntoView({ behavior: motion(), block, inline: 'start' });
-}
-
-async function capturePreview(node: HTMLElement) {
-  const canvas = await toCanvas(node, { pixelRatio: 2, skipFonts: true });
-  return { src: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height };
 }
 
 interface AuraLandingViewProps {
@@ -70,7 +63,6 @@ export function AuraLandingView({
   const [previewAspect, setPreviewAspect] = useState<AppAspectMode>(PREVIEW_INDUSTRIES[0].aspectMode);
   const [previewAccent, setPreviewAccent] = useState(PREVIEW_INDUSTRIES[0].accentHex);
   const [selectedIndustryId, setSelectedIndustryId] = useState<string>('cafe');
-  const cashierCaptureRef = useRef<HTMLDivElement>(null);
 
   const [audience, setAudience] = useState<Audience>('Todos');
   const [cycle, setCycle] = useState<LandingBillingCycle>('annual');
@@ -155,62 +147,11 @@ export function AuraLandingView({
         },
         members: [member],
         activeMemberId: member.id,
-        branches: reg.nextState.branches.map((branch) => ({ ...branch, isOpen: true })),
-        registers: reg.nextState.registers.map((register) => ({
-          ...register,
-          hasPassword: true,
-          passwordHash: 'preview-capture-only',
-          isOpen: true,
-        })),
       },
     };
   }, [selectedIndustry, previewAccent, previewAspect]);
 
   const { passProps } = customerPassDetails(previewSample.state, previewSample.member);
-  const [desktop, setDesktop] = useState(() => matchMedia('(min-width: 1024px)').matches);
-  useEffect(() => {
-    const media = matchMedia('(min-width: 1024px)');
-    const update = () => setDesktop(media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-
-  // Release the offscreen register after capture. Never show stale images for a new business.
-  const [capture, setCapture] = useState<{
-    sample: typeof previewSample;
-    theme: typeof theme;
-    desktop: boolean;
-    cashier: Awaited<ReturnType<typeof capturePreview>> | null;
-  } | null>(null);
-  const preview = capture?.sample === previewSample && capture.theme === screenTheme && capture.desktop === desktop ? capture : null;
-
-  useEffect(() => {
-    const cashierNode = cashierCaptureRef.current;
-    if (!cashierNode) return;
-
-    let isCurrentCapture = true;
-    const captureCashier = async () => {
-      try {
-        if ('fonts' in document) await document.fonts.ready;
-        await new Promise<void>((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-        });
-        if (!isCurrentCapture) return;
-        const cashier = await capturePreview(cashierNode);
-        if (isCurrentCapture) setCapture({ sample: previewSample, desktop, theme: screenTheme, cashier });
-      } catch {
-        if (isCurrentCapture) {
-          setCapture({ sample: previewSample, desktop, theme: screenTheme, cashier: null });
-        }
-      }
-    };
-
-    void captureCashier();
-    return () => {
-      isCurrentCapture = false;
-    };
-  }, [previewSample, screenTheme, desktop]);
-
   const handleSelectIndustry = (id: string) => {
     const preset = PREVIEW_INDUSTRIES.find(item => item.id === id);
     if (!preset) return;
@@ -306,7 +247,7 @@ export function AuraLandingView({
         }} />
         <Intro onChoose={previewIndustry} />
         <Features onRegister={onOpenOwnerRegister} />
-        <Journey sample={previewSample.state} cashier={preview?.cashier ?? null} />
+        <Journey />
         <Timeline />
         <Impact />
         <BrandPreview
@@ -554,26 +495,6 @@ export function AuraLandingView({
         </div>
       </Contact>
 
-      {!preview && <div className="landing-capture-stage" aria-hidden="true" inert>
-        <div style={previewCssVars} data-aspect={previewAspect}>
-          <div ref={cashierCaptureRef} className="aura-app owner-app ap-register-preview" data-theme={screenTheme}>
-            <div className="owner-main">
-              <CashierView
-                state={previewSample.state}
-                unlockedRegisterId={previewSample.state.registers[0]?.id ?? null}
-                onUnlockRegister={async () => ({ ok: true })}
-                onOpenSetRegisterPassword={() => undefined}
-                onLock={() => undefined}
-                onAwardPoints={async () => ({ ok: true })}
-                onResolveRedemption={() => undefined}
-                onToggleDoublePoints={() => undefined}
-                onOpenLedger={() => undefined}
-                onSelectTransaction={() => undefined}
-              />
-            </div>
-          </div>
-        </div>
-      </div>}
     </div>
   );
 }
