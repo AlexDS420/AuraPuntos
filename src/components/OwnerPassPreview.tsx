@@ -50,7 +50,7 @@ export function OwnerPassPreview({ businessType, name, color }: PassProps) {
           <div><small>Próximo premio</small><strong>{nextReward.name}</strong></div>
         </div>
       </div>
-      <figcaption>Ejemplo de tarjeta digital</figcaption>
+      <figcaption>Vista previa de tu tarjeta digital</figcaption>
     </figure>
   );
 }

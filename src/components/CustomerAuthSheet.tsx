@@ -1,3 +1,4 @@
+import { AgencySignature } from './AgencySignature';
 import React, { useEffect, useState } from 'react';
 import {
   Eye,
@@ -396,6 +397,7 @@ export function CustomerAuthSheet({
               tus puntos y premios, según la política de privacidad.
             </p>
         </form>
+        <AgencySignature />
       </div>
     </BottomSheet>
   );

@@ -1,0 +1,24 @@
+.agency-signature {
+  color: var(--muted, #40566c);
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: center;
+  text-wrap: balance;
+}
+.agency-signature span, .agency-signature a { white-space: nowrap; }
+.agency-signature a {
+  display: inline-block;
+  min-height: 24px;
+  font-weight: 650;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.agency-signature a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 3px; }
+.ap-access > footer, .admin-signature { padding-inline: 20px; }
+.admin-signature { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.owner-main > .agency-signature, .wallet-main > .agency-signature {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}

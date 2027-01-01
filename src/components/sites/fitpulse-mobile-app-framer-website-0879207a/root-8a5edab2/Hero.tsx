@@ -26,7 +26,7 @@ export function Hero({ onRegister, onPromo }: Pick<Actions,'onRegister'> & { onP
       <p>Da puntos por cada compra. Tus clientes ven su saldo y canjean premios desde el celular, sin descargar una app.</p>
       <div className="ap-actions">
         <button className="ap-button" onClick={onRegister}>Crear cuenta gratis</button>
-        <a className="ap-button secondary" href="#landing-recorrido"><Play size={12} fill="currentColor" aria-hidden="true"/>Ver demo</a>
+        <a className="ap-button secondary" href="#landing-recorrido"><Play size={12} fill="currentColor" aria-hidden="true"/>Ver recorrido</a>
       </div>
     </div>
     <HeroStage />

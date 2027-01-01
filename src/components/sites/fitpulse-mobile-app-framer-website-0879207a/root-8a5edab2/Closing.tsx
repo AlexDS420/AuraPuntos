@@ -1,5 +1,6 @@
+import { AgencySignature } from '../../../AgencySignature';
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, ArrowUpRight, CircleHelp, Gift, Plus, LogIn, PanelsTopLeft, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleHelp, Gift, Plus, LogIn, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
 import { REWARD_EXAMPLES } from './catalog';
 import type { Actions } from './Hero';
@@ -25,7 +26,7 @@ export function Rewards() {
       <div className="ap-intro">
         <span className="ap-tag"><Gift/>Premios</span>
         <h2 id="landing-premios-title" className="ap-title">Una razón para volver</h2>
-        <p>Prueba estas ideas para una cafetería y elige qué ofrecer a tus clientes más frecuentes.</p>
+        <p>Elige qué ofrecer a tus clientes más frecuentes con estas ideas para una cafetería.</p>
       </div>
       <div className="ap-reward-pair" aria-live="polite">
         {[start, (start + 1) % count].map(i => {
@@ -94,10 +95,7 @@ export function Contact({ children, onLogin, onRegister }: Actions & { children:
           <a href="#landing-contacto">Contacto</a>
         </nav>
         <div className="ap-credits">
-          <p>© {new Date().getFullYear()} AuraPuntos</p>
-          <a href="https://ds8.agency/" target="_blank" rel="noopener noreferrer">
-            <span>Desarrollado por <strong>DS8 Agency</strong></span><ArrowUpRight aria-hidden="true" size={20}/>
-          </a>
+          <AgencySignature />
         </div>
       </div>
     </footer>

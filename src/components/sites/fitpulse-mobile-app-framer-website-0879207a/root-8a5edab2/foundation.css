@@ -42,7 +42,7 @@
     );
   }
 }
-.aura-landing, .aura-app {
+.aura-landing, .aura-app, .ap-preview-window {
   color-scheme: light;
   --canvas: #f4f8fd;
   --panel: #fff;
@@ -66,8 +66,10 @@
   --spring: cubic-bezier(.2,.84,.24,1.08);
   --heading: "Aura Head", Arial, sans-serif;
   --mono: "Aura Mono", monospace;
-  background: var(--canvas);
   color: var(--ink);
+}
+.aura-landing, .aura-app {
+  background: var(--canvas);
   isolation: isolate;
   font: 370 16px/1.5 "Aura Text", Arial, sans-serif;
   font-synthesis: none;
@@ -80,7 +82,7 @@ html:has(.aura-landing[data-theme=dark]), body:has(.aura-landing[data-theme=dark
 }
 .aura-landing { overflow: clip; }
 .aura-landing:not(.ap-access) { display: flow-root; }
-.aura-landing[data-theme="dark"], .aura-app[data-theme="dark"] {
+.aura-landing[data-theme="dark"], .aura-app[data-theme="dark"], .ap-preview-window[data-theme="dark"] {
   color-scheme: dark;
   --canvas: var(--ap-night);
   --panel: #0d3b5a;
@@ -94,6 +96,8 @@ html:has(.aura-landing[data-theme=dark]), body:has(.aura-landing[data-theme=dark
   --rim: #e5f7ff73;
   --glint: #cbebff32;
   --shade: #0004;
+}
+.aura-landing[data-theme="dark"], .aura-app[data-theme="dark"] {
   --grain: url('./grain.svg');
   background-image: var(--grain), radial-gradient(ellipse 78% 43% at 54% 51%,#0b4060,transparent);
   background-size: 168px 168px, 100% 1460px;

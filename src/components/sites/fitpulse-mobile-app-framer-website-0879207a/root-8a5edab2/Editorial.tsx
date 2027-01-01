@@ -19,7 +19,7 @@ export function Intro({ onChoose }: { onChoose: (id: string) => void }) {
     <section className="ap-wrap ap-local" aria-labelledby="ap-local-title">
       <div className="ap-intro">
         <h2 className="ap-title" id="ap-local-title">Para negocios como el tuyo</h2>
-        <p>Elige tu giro para ver una tarjeta con puntos y premios de ejemplo.</p>
+        <p>Elige tu rubro para ver cómo se suman puntos y qué premios puedes ofrecer.</p>
       </div>
       <ul>
         {PREVIEW_INDUSTRIES.map(({ id, icon, businessType }) => {

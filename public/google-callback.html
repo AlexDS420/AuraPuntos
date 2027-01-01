@@ -1,8 +1,14 @@
 <!doctype html>
 <html lang="es">
-  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="referrer" content="no-referrer" /><title>Conectando con AuraPuntos</title></head>
+  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="referrer" content="no-referrer" /><title>Conectando con AuraPuntos</title><style>
+    body { margin: auto; padding: 12vh 24px; max-width: 34rem; color: #081f34; background: #f4f8fd; font: 1rem/1.55 system-ui,sans-serif; text-align: center; text-wrap: balance; }
+    footer { margin-top: 32px; color: #40566c; font-size: 14px; }
+    a { color: inherit; font-weight: 600; white-space: nowrap; }
+    @media (prefers-color-scheme: dark) { body { background: #082f49; color: #f3f9ff; } footer { color: #c3dbee; } }
+  </style></head>
   <body>
     <main>Verificando el acceso con Google… Puedes cerrar esta ventana si ya regresaste a AuraPuntos.</main>
+    <footer>© 2027 AuraPuntos. Plataforma desarrollada y gestionada por <a href="https://ds8.agency/" target="_blank" rel="noopener noreferrer">DS8 Agency</a></footer>
     <script>
       const params = new URLSearchParams(location.search);
       const channel = params.get('channel');

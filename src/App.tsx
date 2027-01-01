@@ -1,3 +1,4 @@
+import { AgencySignature } from './components/AgencySignature';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -1450,12 +1451,8 @@ function LoyaltyApp({ initial }: { initial: RestoredSession }) {
             />
           )}
         </div>
+        <AgencySignature />
       </main>
-
-      <footer className="no-print mx-auto hidden max-w-[1180px] items-center justify-between gap-4 px-6 pb-8 text-xs text-[#5c5c61] md:flex">
-        <span>AuraPuntos · {state.config.name}</span>
-        <span>Sistema de fidelización y puntos digitales</span>
-      </footer>
 
       <FloatingTabBar
         items={mobileNavItems}

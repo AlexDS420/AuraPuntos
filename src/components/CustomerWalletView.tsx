@@ -1,3 +1,4 @@
+import { AgencySignature } from './AgencySignature';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
@@ -314,6 +315,7 @@ export function CustomerWalletView({
               <ThreeUIAnimatedText text="Guarda tu cuenta" />
             </button>
           </div>
+          {!authSheetOpen && <AgencySignature />}
         </main>
 
         <CustomerAuthSheet
@@ -512,6 +514,7 @@ export function CustomerWalletView({
               </a>
             )}
           </footer>
+          {!authSheetOpen && <AgencySignature />}
         </main>
 
         <CustomerAuthSheet
@@ -768,7 +771,7 @@ export function CustomerWalletView({
                 <p className="mt-1 text-[12.5px] text-[var(--muted)]">
                   {historyFilter === 'all'
                     ? 'Cuando realices una compra o canje aparecerá aquí al instante.'
-                    : 'Prueba seleccionando "Todos" para ver el historial completo.'}
+                    : 'Selecciona "Todos" para ver el historial completo.'}
                 </p>
               </div>
             ) : (
@@ -869,6 +872,7 @@ export function CustomerWalletView({
             </a>
           </div>
         )}
+        <AgencySignature />
       </main>
 
       {/* Mobile-Only Thumb-Zone Bottom Navigation (<= 15% sticky height cap) */}

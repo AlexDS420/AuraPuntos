@@ -65,7 +65,7 @@ export const LANDING_PLANS: LandingPlan[] = [
     monthlyPricePen: 169,
     annualMonthlyEquivalentPen: 141,
     annualTotalPen: 1690,
-    ctaLabel: 'Solicitar demo guiada',
+    ctaLabel: 'Solicitar asesoría',
     features: [
       'Todo lo de Negocio: 4 premios iniciales, clientes y movimientos ilimitados',
       'Promociones con cupo ilimitado y reserva QR',

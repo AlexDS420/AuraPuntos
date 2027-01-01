@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Palette, Smartphone, Star } from 'lucide-react';
 import type { AppAspectMode, LoyaltyState } from '../../../../types/loyalty';
 import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
-import { AppScreen } from './Handset';
+import { AppScreen, ScreenTheme } from './Handset';
 import { DASHBOARD_PALETTES } from '../../../../utils/paletteLogic';
 import { PREVIEW_INDUSTRIES } from './catalog';
 import './Journey.css';
@@ -15,8 +15,8 @@ const pages = [
   ['Canje', 'El cliente elige su premio y el equipo confirma la entrega en caja.'],
 ];
 const steps = [
-  ['Elige un negocio', 'Elige tu giro para probar las reglas de puntos y los premios sugeridos.'],
-  ['Prueba tu paleta', 'El color que elijas aparecerá en los detalles de la tarjeta.'],
+  ['Elige un negocio', 'Consulta cuántos puntos se acumulan por compra y qué premios puedes ofrecer.'],
+  ['Elige tu paleta', 'El color que elijas aparecerá en los detalles de la tarjeta.'],
   ['Cambia el aspecto', 'Compara los modos Dark y Color con la misma paleta.'],
   ['Revisa tu tarjeta', 'Así verá tu cliente sus puntos y el avance hacia su próximo premio.'],
 ];
@@ -59,7 +59,7 @@ function usePanels(count: number) {
 
 type PreviewImage = { src: string; width: number; height: number };
 
-interface Demo {
+interface JourneyProps {
   sample: LoyaltyState;
   cashier: PreviewImage | null;
 }
@@ -80,7 +80,7 @@ function PhoneScreen({ index }: { index: number }) {
   </div>;
 }
 
-export function Journey({ sample, cashier }: Demo) {
+export function Journey({ sample, cashier }: JourneyProps) {
   const { active, panels, choose } = usePanels(pages.length);
   return <section className="ap-section ap-journey" id="landing-recorrido" aria-labelledby="landing-journey-title">
     <div className="ap-wrap">
@@ -128,6 +128,7 @@ interface CustomizerProps {
 }
 
 export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onAspect, children }: CustomizerProps) {
+  const screenTheme = useContext(ScreenTheme);
   const { active, panels, choose } = usePanels(steps.length);
   const example = PREVIEW_INDUSTRIES.find(item => item.id === industry) ?? PREVIEW_INDUSTRIES[0];
   const preset = BUSINESS_TYPE_PRESETS[example.businessType];
@@ -139,7 +140,7 @@ export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onA
   );
   const controls = [
     <div className="ap-business-choices">
-      {industryPicker('Giro del negocio de ejemplo')}
+      {industryPicker('Giro del negocio')}
       <p><Star aria-hidden="true" />1 punto por cada S/ {preset.spendPerPoint}</p>
       <ul aria-label="Premios sugeridos">
         {preset.rewards.map(reward => <li key={reward.name}>
@@ -151,7 +152,7 @@ export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onA
       {DASHBOARD_PALETTES.slice(0, 6).map(color => <button key={color.hex} type="button" onClick={() => onAccent(color.hex)}
         aria-label={'Color ' + color.label} aria-pressed={accent.toLowerCase() === color.hex.toLowerCase()} style={{background: color.hex}}/>)}
     </div>,
-    <div className="ap-looks" role="group" aria-label="Probar versión de aspecto">
+    <div className="ap-looks" role="group" aria-label="Aspecto de la tarjeta">
       {(['dark','color'] as const).map(mode => <button type="button" key={mode} aria-pressed={aspect === mode} onClick={() => onAspect(mode)}>
         {mode === 'dark' ? 'Dark' : 'Color'}
       </button>)}
@@ -162,7 +163,7 @@ export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onA
       <div className="ap-customize">
         <span className="ap-tag"><Palette/>Personalización</span>
         <h2 className="ap-title">Tu tarjeta con los colores de tu negocio</h2>
-        <p className="ap-description">Cambia el rubro y prueba tu estilo antes de crear una cuenta.</p>
+        <p className="ap-description">Elige tu rubro y personaliza la tarjeta que verán tus clientes.</p>
         <div className="ap-step-buttons">
           {steps.map(([title, copy], i) => <button key={title} type="button" onClick={() => choose(i)} aria-current={active === i}>
             {title}<span>{copy}</span>
@@ -171,7 +172,7 @@ export function BrandPreview({ industry, onChoose, accent, onAccent, aspect, onA
       </div>
       <div ref={panels} className="ap-slides" id="ap-brand-preview">
         {steps.map(([title], i) => <div key={title} className="ap-brand-slide">
-          <div className="ap-preview-window">
+          <div className="ap-preview-window" data-theme={screenTheme}>
             <h3>{title}</h3>
             {i === 0 ? controls[0] : <>
               {i === 3 && industryPicker('Giro de la tarjeta')}

@@ -1,3 +1,4 @@
+import { AgencySignature } from './AgencySignature';
 import { useEffect, useState } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ArrowLeft, Check, ChevronDown, LogOut, Search, ShieldCheck, Store } from 'lucide-react';
@@ -255,6 +256,7 @@ export default function SuperadminView() {
           </>
         )}
       </main>
+      <footer className="admin-signature"><AgencySignature /></footer>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { AgencySignature } from './AgencySignature';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { BUSINESS_TYPE_PRESETS } from '../data/seed';
@@ -462,6 +463,7 @@ export function OwnerLoginView({
           )}
         </section>
       </main>
+      <footer><AgencySignature /></footer>
     </div>
   );
 }

@@ -65,6 +65,8 @@ export function AuraLandingView({
     return () => { cancelled = true; };
   }, []);
   const { theme, toggleTheme } = useLandingTheme({ landing: true });
+  // Keep product screens in contrast with the surrounding page.
+  const screenTheme = theme === 'light' ? 'dark' : 'light';
   const [previewAspect, setPreviewAspect] = useState<AppAspectMode>(PREVIEW_INDUSTRIES[0].aspectMode);
   const [previewAccent, setPreviewAccent] = useState(PREVIEW_INDUSTRIES[0].accentHex);
   const [selectedIndustryId, setSelectedIndustryId] = useState<string>('cafe');
@@ -157,7 +159,7 @@ export function AuraLandingView({
         registers: reg.nextState.registers.map((register) => ({
           ...register,
           hasPassword: true,
-          passwordHash: 'demo-capture-only',
+          passwordHash: 'preview-capture-only',
           isOpen: true,
         })),
       },
@@ -180,7 +182,7 @@ export function AuraLandingView({
     desktop: boolean;
     cashier: Awaited<ReturnType<typeof capturePreview>> | null;
   } | null>(null);
-  const preview = capture?.sample === previewSample && capture.theme === theme && capture.desktop === desktop ? capture : null;
+  const preview = capture?.sample === previewSample && capture.theme === screenTheme && capture.desktop === desktop ? capture : null;
 
   useEffect(() => {
     const cashierNode = cashierCaptureRef.current;
@@ -195,10 +197,10 @@ export function AuraLandingView({
         });
         if (!isCurrentCapture) return;
         const cashier = await capturePreview(cashierNode);
-        if (isCurrentCapture) setCapture({ sample: previewSample, desktop, theme, cashier });
+        if (isCurrentCapture) setCapture({ sample: previewSample, desktop, theme: screenTheme, cashier });
       } catch {
         if (isCurrentCapture) {
-          setCapture({ sample: previewSample, desktop, theme, cashier: null });
+          setCapture({ sample: previewSample, desktop, theme: screenTheme, cashier: null });
         }
       }
     };
@@ -207,7 +209,7 @@ export function AuraLandingView({
     return () => {
       isCurrentCapture = false;
     };
-  }, [previewSample, theme, desktop]);
+  }, [previewSample, screenTheme, desktop]);
 
   const handleSelectIndustry = (id: string) => {
     const preset = PREVIEW_INDUSTRIES.find(item => item.id === id);
@@ -296,7 +298,7 @@ export function AuraLandingView({
       <LiquidGlassDefs />
       <Masthead onLogin={onOpenOwnerLogin} theme={theme} onThemeChange={toggleTheme} />
       <main id="ap-content" tabIndex={-1}>
-        <ScreenTheme.Provider value={theme}>
+        <ScreenTheme.Provider value={screenTheme}>
         <Hero onRegister={onOpenOwnerRegister} onPromo={() => {
           setAudience('Empresarial');
           setCycle('annual');
@@ -544,7 +546,7 @@ export function AuraLandingView({
                 disabled={leadSubmitting}
                 className="ap-button"
               >
-                {leadSubmitting ? 'Enviando solicitud…' : 'Solicitar demo para mi local'}
+                {leadSubmitting ? 'Enviando solicitud…' : 'Solicitar asesoría para mi negocio'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
@@ -554,7 +556,7 @@ export function AuraLandingView({
 
       {!preview && <div className="landing-capture-stage" aria-hidden="true" inert>
         <div style={previewCssVars} data-aspect={previewAspect}>
-          <div ref={cashierCaptureRef} className="aura-app owner-app ap-register-preview" data-theme={theme}>
+          <div ref={cashierCaptureRef} className="aura-app owner-app ap-register-preview" data-theme={screenTheme}>
             <div className="owner-main">
               <CashierView
                 state={previewSample.state}
