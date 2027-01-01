@@ -1,10 +1,22 @@
 import { AgencySignature } from '../../../AgencySignature';
-import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, CircleHelp, Gift, Plus, LogIn, PanelsTopLeft, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, CircleHelp, Mail, Gift, Plus, LogIn, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
 import { REWARD_EXAMPLES } from './catalog';
 import type { Actions } from './Hero';
 import './Closing.css';
+
+export const agencyEmail = 'hola@ds8.agency';
+const agencyPhone = '+51 977 568 915';
+const planMessage = 'Hola, DS8 Agency. Quisiera información sobre los planes de AuraPuntos y saber cuál me conviene para mi negocio.';
+const whatsapp = 'https://wa.me/' + agencyPhone.replace(/\D/g, '') + '?text=' + encodeURIComponent(planMessage);
+
+function WhatsAppIcon() {
+  return <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+    <path fillRule="evenodd" d="M12 1a11 11 0 0 0-9.5 16.56L1 23l5.6-1.46A11 11 0 1 0 12 1Zm0 2a9 9 0 1 1-5.1 16.42l-3.05.8.82-2.96A9 9 0 0 1 12 3Z"/>
+    <path d="M8.1 6.7c-.5 0-1.7 1.2-1.7 2.8 0 2.6 3.9 7.3 8.1 8 1.5.25 3.2-.72 3.35-2.26.04-.44-.06-.6-.38-.76l-2.55-1.22c-.37-.16-.6-.1-.8.17l-1 1.22a8.4 8.4 0 0 1-3.92-3.5l.82-1.08c.23-.3.26-.54.1-.92L9.15 7c-.14-.32-.46-.3-1.05-.3Z"/>
+  </svg>;
+}
 
 const questions = [
   ['¿Cómo empiezo gratis?', 'Crea la cuenta de tu negocio, elige tus premios y coloca tu QR en el mostrador. El plan Inicial incluye una caja, hasta 50 clientes y 5 niveles de premios.'],
@@ -72,12 +84,27 @@ export function FAQ() {
 }
 
 export function Contact({ children, onLogin, onRegister }: Actions & { children: ReactNode }) {
+  const contact = useRef<HTMLElement>(null);
+  const [showWidget, setShowWidget] = useState(true);
+  useEffect(() => {
+    if (!contact.current || !('IntersectionObserver' in window)) return;
+    // The contact section has its own WhatsApp link. Keep the form clear.
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowWidget(!entry.isIntersecting);
+    }, { rootMargin: '0px 0px 84px' });
+    observer.observe(contact.current);
+    return () => observer.disconnect();
+  }, []);
   return <>
-    <section className="ap-wrap ap-contact" id="landing-contacto" tabIndex={-1} aria-labelledby="ap-contact-title">
+    <section ref={contact} className="ap-wrap ap-contact" id="landing-contacto" tabIndex={-1} aria-labelledby="ap-contact-title">
       <div>
         <h2 className="ap-title" id="ap-contact-title">¿Qué plan te conviene?</h2>
-        <p className="ap-description">Cuéntanos cuántos locales y cajas tienes. Te ayudamos a elegir un plan y a resolver tus dudas sobre los premios.</p>
-        <p>Déjanos tu correo o WhatsApp para que podamos responderte.</p>
+        <p className="ap-description">DS8 Agency gestiona AuraPuntos. Cuéntanos cuántos locales y cajas tienes y te ayudaremos a elegir un plan.</p>
+        <address className="ap-agency">
+          <a href={'mailto:' + agencyEmail}><Mail size={21} aria-hidden="true" />{agencyEmail}</a>
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer"><WhatsAppIcon />{agencyPhone}</a>
+        </address>
+        <p>Si prefieres el formulario, indica tu correo o WhatsApp para recibir una respuesta.</p>
       </div>
       {children}
     </section>
@@ -103,5 +130,9 @@ export function Contact({ children, onLogin, onRegister }: Actions & { children:
         </div>
       </div>
     </footer>
+    {showWidget && <a className="ap-whatsapp" href={whatsapp} target="_blank" rel="noopener noreferrer"
+      aria-label="Consultar planes de AuraPuntos por WhatsApp con DS8 Agency (abre una pestaña nueva)">
+      <WhatsAppIcon /><span>WhatsApp</span>
+    </a>}
   </>;
 }

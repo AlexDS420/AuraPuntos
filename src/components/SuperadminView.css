@@ -41,3 +41,25 @@
 @media (max-width: 440px) {
   .sa-actions label { flex-basis: 100%; }
 }
+
+.sa-inbox { overflow-wrap: anywhere; }
+.sa-inquiry {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.sa-inquiry .sa-meta { display: block; margin-top: 6px; }
+.sa-inquiry a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .sa-inquiry { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}

@@ -2033,7 +2033,7 @@ async function startServer() {
     }
 
     const inquiryRecord = {
-      inquiryId: `inq-${crypto.randomBytes(6).toString('hex')}`,
+      inquiryId: crypto.randomUUID(),
       ...check.cleaned,
       createdAt: new Date().toISOString(),
     };
@@ -2041,6 +2041,7 @@ async function startServer() {
     try {
       if (useSupabase) {
         await insertLandingInquiryInSupabase({
+          id: inquiryRecord.inquiryId,
           plan_id: check.cleaned.planId ?? null,
           business_name: check.cleaned.businessName,
           contact_name: check.cleaned.name,

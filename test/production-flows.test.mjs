@@ -78,9 +78,14 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
     businessType: 'Café', planId: 'negocio', notes: 'Rubro de negocio · Café\nFacturación anual',
   };
   await post('/api/landing/inquiry', { ...inquiry, phone: 'incorrecto' }, undefined, 400);
-  await post('/api/landing/inquiry', inquiry, undefined, 201);
-  const savedInquiry = await fixture.db.query('select plan_id, email, phone, message from public.aurapuntos_landing_inquiries');
+  const { inquiryId } = await post('/api/landing/inquiry', inquiry, undefined, 201);
+  const savedInquiry = await fixture.db.query(
+    'select id, business_name, contact_name, plan_id, email, phone, message, created_at from public.aurapuntos_landing_inquiries',
+  );
+  const inquiryCreatedAt = savedInquiry.rows[0].created_at;
+  assert.ok(Number.isFinite(Date.parse(inquiryCreatedAt)));
   assert.deepEqual(savedInquiry.rows, [{
+    id: inquiryId, business_name: inquiry.businessName, contact_name: inquiry.name, created_at: inquiryCreatedAt,
     plan_id: inquiry.planId, email: inquiry.email.toLowerCase(), phone: inquiry.phone, message: inquiry.notes,
   }]);
 
@@ -99,6 +104,16 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   const other = await post('/api/owner/register', {
     ...signup, businessName: 'Segundo negocio', email: 'negocio-qa@example.test', password, confirmPassword: password,
   }, undefined, 201);
+  const initialOwner = await fixture.db.query(
+    `select t.business_name, t.business_type, t.plan, o.owner_name, o.email,
+      (o.password_hash is not null and o.password_hash <> $2) as password_protected
+     from public.aurapuntos_tenants t join public.aurapuntos_owners o using (business_id)
+     where t.business_id = $1`, [other.businessId, password],
+  );
+  assert.deepEqual(initialOwner.rows, [{
+    business_name: 'Segundo negocio', business_type: signup.businessType, plan: 'inicial',
+    owner_name: signup.ownerName, email: 'negocio-qa@example.test', password_protected: true,
+  }]);
   await post('/api/owner/password', { currentPassword: 'incorrecta', newPassword: 'NuevaClaveQA-2026!' }, other.token, 401);
   const newOwnerPassword = 'NuevaClaveQA-2026!';
   await post('/api/owner/password', { currentPassword: password, newPassword: newOwnerPassword }, other.token);
@@ -113,6 +128,7 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   await action('invalid/tenant', undefined, {
     type: 'registerMember', input: { name: 'No guardar', phone: '999000111', passwordHash: hashPassword(password) },
   }, 400);
+  await api('/api/admin/dashboard', { status: 401 });
   await api('/api/admin/dashboard', { token: owner.token, status: 401 });
   await post('/api/admin/login', {}, ownerGoogle, 403);
   await post('/api/customer/google-auth', { businessId: id }, customerGoogle, 403);
@@ -187,6 +203,12 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(upgrade.pendingRequest.id, duplicateUpgrade.pendingRequest.id);
   const admin = await post('/api/admin/login', {}, adminGoogle);
   const dashboard = await api('/api/admin/dashboard', { token: admin.token });
+  assert.deepEqual(dashboard.inquiries, [{
+    id: inquiryId, plan: inquiry.planId, businessName: inquiry.businessName, contactName: inquiry.name,
+    email: inquiry.email.toLowerCase(), phone: inquiry.phone, message: inquiry.notes,
+    createdAt: new Date(inquiryCreatedAt).toISOString(),
+  }]);
+  await api('/api/admin/dashboard', { token: updatedCustomerLogin.token, status: 401 });
   assert.equal(dashboard.businesses.length, 2);
   assert.equal(dashboard.requests.find((item) => item.id === upgrade.pendingRequest.id)?.status, 'pending');
   const readTenant = async () => (await fixture.db.query(

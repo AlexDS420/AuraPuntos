@@ -20,7 +20,7 @@ import { Journey, BrandPreview } from './sites/fitpulse-mobile-app-framer-websit
 import { Timeline } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Timeline';
 import { Pricing, type Audience } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Pricing';
 import { Industries } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Industries';
-import { Rewards, FAQ, Contact } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Closing';
+import { Rewards, FAQ, Contact, agencyEmail } from './sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Closing';
 
 const BUSINESS_TYPES = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[];
 const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
@@ -107,7 +107,7 @@ export function AuraLandingView({
       businessId: `preview-${selectedIndustry.id}`,
       businessName: selectedIndustry.businessName,
       ownerName: 'Dueño',
-      ownerEmail: 'hola@aurapuntos.app',
+      ownerEmail: agencyEmail,
       accentColor: previewAccent,
       businessType: selectedIndustry.businessType,
     });

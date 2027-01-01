@@ -143,7 +143,7 @@ html:has(.aura-landing[data-theme=dark]), body:has(.aura-landing[data-theme=dark
   text-wrap: balance;
 }
 .aura-landing .ap-title {
-  font: 500 48px/56px var(--heading);
+  font: 410 48px/56px var(--heading);
   letter-spacing: -.035em;
   text-wrap: balance;
 }

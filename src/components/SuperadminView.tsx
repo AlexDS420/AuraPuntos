@@ -28,9 +28,21 @@ interface PlanRequest {
   resolvedAt: string | null;
 }
 
+interface Inquiry {
+  id: string;
+  plan: BusinessPlanId | null;
+  businessName: string;
+  contactName: string;
+  email: string;
+  phone: string | null;
+  message: string | null;
+  createdAt: string;
+}
+
 interface Dashboard {
   businesses: AdminBusiness[];
   requests: PlanRequest[];
+  inquiries: Inquiry[];
 }
 
 const PLAN_LABELS = Object.fromEntries(LANDING_PLANS.map(({ id, name }) => [id, name])) as Record<BusinessPlanId, string>;
@@ -102,6 +114,54 @@ function PlanBadge({ plan }: { plan: BusinessPlanId }) {
   return <span className="accent-tint-pill rounded-full px-3 py-1 text-xs font-semibold">{PLAN_LABELS[plan]}</span>;
 }
 
+const PAGE_SIZE = 3;
+
+function ContactInbox({ inquiries, busy, onRefresh }: {
+  inquiries: Inquiry[];
+  busy: string | null;
+  onRefresh: () => void;
+}) {
+  const [page, setPage] = useState(0);
+  const offset = page < inquiries.length ? page : 0;
+  const last = Math.min(offset + PAGE_SIZE, inquiries.length);
+  return (
+    <section aria-labelledby="admin-inquiries" className="glass-regular sa-sheet sa-inbox">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="admin-inquiries">Consultas de la web</h2>
+        <button type="button" className={SECONDARY + ' flex items-center gap-2'} disabled={Boolean(busy)} onClick={() => { setPage(0); onRefresh(); }}>
+          <RefreshCw size={16} aria-hidden="true" />{busy === 'inquiries' ? 'Actualizando…' : 'Actualizar consultas'}
+        </button>
+      </div>
+      <p className="sa-meta" role="status">{inquiries.length
+        ? `Consultas ${offset + 1}–${last} de ${inquiries.length} · ${inquiries.length === 100 ? 'Últimas 100' : 'Más recientes primero'} · Hora de Lima`
+        : 'Aquí aparecerán los mensajes del formulario de contacto de AuraPuntos.'}</p>
+      <ul aria-busy={busy === 'inquiries'}>
+        {inquiries.slice(offset, last).map(item => (
+          <li key={item.id} className="sa-inquiry">
+            <div>
+              <h3>{item.businessName}</h3>
+              <p>{item.contactName}</p>
+              <time className="sa-meta" dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time>
+            </div>
+            <div>
+              {item.plan && <PlanBadge plan={item.plan} />}
+              {item.message && <p className="sa-meta whitespace-pre-wrap">{item.message}</p>}
+            </div>
+            <div className="grid content-start">
+              {item.email && <a href={'mailto:' + encodeURIComponent(item.email).replace('%40', '@')}>{item.email}</a>}
+              {item.phone && <a href={'tel:' + item.phone.replace(/[^+\d]/g, '')}>{item.phone}</a>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {inquiries.length > PAGE_SIZE && <div className="flex flex-wrap gap-2">
+        <button className={SECONDARY} type="button" disabled={!offset} onClick={() => setPage(offset - PAGE_SIZE)}>Anteriores</button>
+        <button className={SECONDARY} type="button" disabled={last === inquiries.length} onClick={() => setPage(last)}>Siguientes</button>
+      </div>}
+    </section>
+  );
+}
+
 export default function SuperadminView() {
   const [restoring, setRestoring] = useState(true);
   const [session, setSession] = useState<{token: string; admin: {email: string; name: string}} | null>(null);
@@ -150,6 +210,17 @@ export default function SuperadminView() {
     const fresh = await adminFetch<Dashboard>('/dashboard', token);
     setData(fresh);
     setDrafts({}); setTerms({});
+  }
+
+  async function refreshInquiries() {
+    if (!session || busy) return;
+    setBusy('inquiries'); setError(''); setStatus('');
+    try {
+      const { inquiries } = await adminFetch<Dashboard>('/dashboard', session.token);
+      setData(current => current && { ...current, inquiries });
+      setStatus('Consultas actualizadas.');
+    } catch (reason) { reportFailure(reason); }
+    finally { setBusy(null); }
   }
 
   async function login() {
@@ -274,6 +345,7 @@ export default function SuperadminView() {
                   })}
                 </ul>}
             </section>
+            <ContactInbox inquiries={data?.inquiries ?? []} busy={busy} onRefresh={refreshInquiries} />
             <section aria-labelledby="admin-businesses" className="sa-sheet glass-regular" aria-busy={Boolean(busy)}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="admin-businesses">Negocios</h2>

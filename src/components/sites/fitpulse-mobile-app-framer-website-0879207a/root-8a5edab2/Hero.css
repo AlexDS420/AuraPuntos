@@ -14,7 +14,7 @@
   content: ""; width: 7px; height: 7px; background: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb,var(--brand) 16%,transparent); border-radius: 50%;
 }
 .ap-promotion strong { font-weight: 550; }
-.ap-hero h1 { font: 510 clamp(62px,6.15vw,88px)/.99 var(--heading); letter-spacing: -.053em; text-wrap: balance; }
+.ap-hero h1 { font: 410 clamp(62px,6.15vw,88px)/.99 var(--heading); letter-spacing: -.053em; text-wrap: balance; }
 .ap-hero-copy p { max-width: 620px; font-size: 20px; line-height: 1.5; text-wrap: balance; }
 .ap-actions { display: flex; justify-content: center; gap: 12px; }
 .ap-actions .ap-button { min-height: 48px; padding: 12px 26px; }

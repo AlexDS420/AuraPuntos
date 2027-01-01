@@ -31,6 +31,7 @@ export interface SupabaseTenantRow extends PlanTermRow {
 }
 
 export interface SupabaseInquiryInput {
+  id: string;
   plan_id?: string | null;
   business_name: string;
   contact_name: string;
