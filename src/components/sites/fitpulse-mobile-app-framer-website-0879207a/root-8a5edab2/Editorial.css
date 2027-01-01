@@ -245,6 +245,6 @@
     }
   }
 }
-@keyframes ap-reveal-word { from { opacity: .22; } to { opacity: 1; } }
+@keyframes ap-reveal-word { from { opacity: .72; } to { opacity: 1; } }
 @keyframes ap-strip-drift { from { transform: translateY(-68px); } to { transform: translateY(68px); } }
 @keyframes ap-editorial-entry { from { transform: translateY(40px); } to { transform: none; } }

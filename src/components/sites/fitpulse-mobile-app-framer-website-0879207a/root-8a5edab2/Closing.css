@@ -33,6 +33,19 @@
   border-radius: 12px; font-size: 16px; color: var(--ink); min-width: 0;
 }
 .ap-contact select:not([id]) { width: auto; }
+.aura-landing :is(.ap-contact select.ios-input, .ap-industry-picker) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2.35rem;
+  background-image: linear-gradient(45deg, transparent 45%, currentColor 46% 64%, transparent 65%),
+                    linear-gradient(-45deg, transparent 45%, currentColor 46% 64%, transparent 65%);
+  background-position: right 20px center, right 15px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+}
+.ap-contact .ios-input:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.ap-contact .ios-input[aria-invalid=true] { border-color: #a0172d; }
+[data-theme=dark] .ap-contact .ios-input[aria-invalid=true] { border-color: #ffcdd2; }
 .ap-contact input::placeholder { color: var(--muted); }
 .ap-contact form button { width: 100%; }
 .ap-contact [role="status"] { background: var(--soft); color: var(--ink); }

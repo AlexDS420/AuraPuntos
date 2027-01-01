@@ -88,17 +88,13 @@ export function projectPlanNotifications(state: LoyaltyState, notifications: App
 
 export function summarizeBranchSales(branches: LoyaltyState['branches'], transactions: Transaction[]) {
   const totals = new Map(branches.map((branch) => [branch.id, { branchId: branch.id, name: branch.name, sales: 0, spend: 0, points: 0 }]));
-  let unassignedSales = 0;
+  const unassigned = { sales: 0, spend: 0, points: 0 };
   for (const transaction of transactions) {
     if (transaction.type !== 'earn' || transaction.reversedById) continue;
-    const total = transaction.branchId ? totals.get(transaction.branchId) : undefined;
-    if (!total) {
-      unassignedSales += 1;
-      continue;
-    }
+    const total = (transaction.branchId && totals.get(transaction.branchId)) || unassigned;
     total.sales += 1;
-    total.spend += transaction.amountSpent;
+    total.spend = Math.round((total.spend + transaction.amountSpent) * 100) / 100;
     total.points += transaction.pointsDelta;
   }
-  return { branches: [...totals.values()], unassignedSales };
+  return { branches: [...totals.values()], unassignedSales: unassigned.sales, unassigned };
 }

@@ -47,7 +47,7 @@ export function Intro({ onChoose }: { onChoose: (id: string) => void }) {
       </div>
       <div className="ap-facts">
         <div className="ap-fact-price">
-          <img loading="lazy" src={cafe} alt="" />
+          <img width="1200" height="896" loading="lazy" src={cafe} alt="" />
           <strong><Star fill="currentColor" aria-hidden="true" />S/ 0</strong>
           <div>
             <small>Plan gratuito</small>
@@ -55,7 +55,7 @@ export function Intro({ onChoose }: { onChoose: (id: string) => void }) {
           </div>
         </div>
         <div className="ap-fact-reward">
-          <img loading="lazy" src={brunch} alt="" />
+          <img width="1200" height="896" loading="lazy" src={brunch} alt="" />
           <div>
             <strong>4</strong>
             <small>Premios iniciales</small>
@@ -107,7 +107,7 @@ export function Impact() {
         <p>El historial muestra cuánto sumó en cada compra.</p>
       </div>
       <div className="ap-result-photo">
-        <img loading="lazy" src={latte} alt="" />
+        <img width="1200" height="896" loading="lazy" src={latte} alt="" />
         <h3>30 puntos por un capuchino</h3>
         <p>Cuando llegue a la meta, podrá pedir el canje en caja.</p>
       </div>
@@ -119,7 +119,7 @@ export function Gallery() {
   return <div className="ap-wrap ap-photo-strip" aria-hidden="true">
     {gallery.map((column, i) => (
       <div key={i}>
-        {column.map(src => <img key={src} src={src} loading="lazy" alt="" />)}
+        {column.map(src => <img width={src === HERO_COUNTER_IMAGE ? 1376 : 1200} height={src === HERO_COUNTER_IMAGE ? 768 : 896} key={src} src={src} loading="lazy" alt="" />)}
       </div>
     ))}
   </div>;

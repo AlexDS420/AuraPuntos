@@ -56,11 +56,21 @@ export function GlassSegmentedControl<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onKeyDown={event => {
+              const index = event.key === 'ArrowRight' ? (activeIndex + 1) % count
+                : event.key === 'ArrowLeft' ? (activeIndex + count - 1) % count
+                : event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : -1;
+              if (index < 0) return;
+              event.preventDefault();
+              event.currentTarget.parentElement?.querySelectorAll('button')[index]?.focus();
+              onChange(options[index].id);
+            }}
             onClick={() => onChange(option.id)}
             className={`relative z-10 inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 font-semibold transition-colors ${
               size === 'sm' ? 'min-h-[34px] text-[12px]' : 'min-h-[38px] text-[13px]'
             } ${active ? '' : 'btn-inactive-hover text-[#5c5c61]'}`}
-            style={active ? { color: 'var(--brand-fill-ink)' } : undefined}
+
           >
             <span className="truncate">{option.label}</span>
             {typeof option.badge === 'number' && option.badge > 0 && (

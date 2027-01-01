@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 interface BottomSheetProps {
@@ -20,29 +20,27 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
-  useEffect(() => {
-    if (!open) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const keepEditing = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!open || !element) {
       setConfirmDiscard(false);
       return;
     }
-    const prevOverflow = document.body.style.overflow;
+    const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (dirty) {
-          setConfirmDiscard(true);
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKey);
+    element.showModal();
     return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKey);
+      element.close();
+      document.body.style.overflow = previous;
     };
-  }, [open, dirty, onClose]);
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (confirmDiscard) keepEditing.current?.focus();
+  }, [confirmDiscard]);
 
   if (!open) return null;
 
@@ -55,18 +53,17 @@ export function BottomSheet({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
       aria-label={title}
+      className="fixed inset-0 m-auto max-h-none max-w-none w-full h-full bg-transparent text-inherit open:flex items-end justify-center md:items-center md:p-6 backdrop:bg-black/40 backdrop:backdrop-blur-[3px]"
+      onCancel={e => {
+        e.preventDefault();
+        if (confirmDiscard) setConfirmDiscard(false);
+        else requestClose();
+      }}
+      onClick={e => { if (e.target === e.currentTarget) requestClose(); }}
     >
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-[3px] transition-opacity"
-        onClick={requestClose}
-        aria-hidden="true"
-      />
-
       <div className="sheet-enter relative z-10 flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] bg-white shadow-[0_-12px_42px_-12px_rgba(0,0,0,0.28)] md:max-h-[86vh] md:rounded-[28px] md:shadow-[0_24px_64px_-16px_rgba(0,0,0,0.34)]">
         <div className="flex justify-center pt-2.5 md:hidden" aria-hidden="true">
           <span className="h-[5px] w-10 rounded-full bg-black/15" />
@@ -100,6 +97,7 @@ export function BottomSheet({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                ref={keepEditing}
                 onClick={() => setConfirmDiscard(false)}
                 className="min-h-[40px] cursor-pointer rounded-full bg-white px-3.5 font-semibold text-[#111113] ring-1 ring-black/10"
               >
@@ -119,10 +117,10 @@ export function BottomSheet({
           </div>
         )}
 
-        <div className="overflow-y-auto px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 md:px-6 md:pb-6">
+        <div className="overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 md:px-6 md:pb-6">
           {children}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

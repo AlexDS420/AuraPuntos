@@ -45,6 +45,8 @@ export interface DashboardMetrics {
   todaySales: number;
   todayPointsIssued: number;
   todayTransactions: number;
+  todayPurchases: number;
+  todayCustomers: number;
 }
 
 export function parseBusinessIdFromSearch(search: string): string {
@@ -98,9 +100,12 @@ export function calculatePointsForPurchase(
   if (!Number.isFinite(amountSpent) || amountSpent <= 0) {
     return 0;
   }
-  const safeSpendPerPoint = spendPerPoint > 0 ? spendPerPoint : 5;
-  const basePoints = Math.floor(amountSpent / safeSpendPerPoint);
-  return doublePointsActive ? basePoints * 2 : basePoints;
+  // Work in céntimos so exact multiples such as 3.30 / 1.10 don't lose a point.
+  const cents = Math.round(amountSpent * 100);
+  const rateCents = Math.round((spendPerPoint > 0 ? spendPerPoint : 5) * 100);
+  if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(rateCents) || rateCents < 1) return 0;
+  const points = Math.floor(cents / rateCents) * (doublePointsActive ? 2 : 1);
+  return Number.isSafeInteger(points) ? points : 0;
 }
 
 export function calculateRewardBudget(
@@ -156,6 +161,11 @@ export function getNextRewardProgress(
   };
 }
 
+function reservedPointsFor(requests: RedemptionRequest[], memberId: string): number {
+  return requests.reduce((sum, req) =>
+    req.memberId === memberId && req.status === 'pending' ? sum + req.pointsCost : sum, 0);
+}
+
 export function canRedeemReward(
   memberPoints: number,
   reward: Reward,
@@ -165,9 +175,10 @@ export function canRedeemReward(
   if (!reward.active) {
     return { allowed: false, reason: 'Este premio no está disponible.' };
   }
-  const reservedPoints = pendingRequests
-    .filter((req) => req.memberId === memberId && req.status === 'pending')
-    .reduce((sum, req) => sum + req.pointsCost, 0);
+  if (!Number.isSafeInteger(reward.pointsCost) || reward.pointsCost < 1) {
+    return { allowed: false, reason: 'El costo del premio no es válido.' };
+  }
+  const reservedPoints = reservedPointsFor(pendingRequests, memberId);
 
   if (memberPoints < reward.pointsCost) {
     const missing = reward.pointsCost - memberPoints;
@@ -185,9 +196,23 @@ export function canRedeemReward(
   return { allowed: true };
 }
 
+// Receipts are stored as UTC instants. Group them by the same local date
+// shown by formatDateTime, including at month boundaries.
+export function localDay(date: Date): string {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+export function parsePurchaseAmount(input: string): number {
+  const value = input.trim();
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(value)) return 0;
+  const amount = Number(value.replace(',', '.'));
+  return Number.isSafeInteger(Math.round(amount * 100)) ? amount : 0;
+}
+
 export function computeDashboardMetrics(
   state: LoyaltyState,
-  referenceDayIso = new Date().toISOString().slice(0, 10),
+  referenceDayIso = localDay(new Date()),
 ): DashboardMetrics {
   const totalMembers = state.members.length;
   const returningMembers = state.members.filter((m) => m.visits >= 2).length;
@@ -197,27 +222,26 @@ export function computeDashboardMetrics(
   const purchaseTransactions = state.transactions.filter(
     (tx) => tx.type === 'earn' && tx.amountSpent > 0 && !tx.reversedById,
   );
-  const totalRevenue = purchaseTransactions.reduce(
-    (sum, tx) => sum + tx.amountSpent,
+  const revenueCents = purchaseTransactions.reduce(
+    (sum, tx) => sum + Math.round(tx.amountSpent * 100),
     0,
   );
   const averageTicket =
     purchaseTransactions.length > 0
-      ? Math.round(totalRevenue / purchaseTransactions.length)
+      ? Math.round(revenueCents / purchaseTransactions.length) / 100
       : 0;
 
   const todayTx = state.transactions.filter(
-    (tx) => tx.createdAt.slice(0, 10) === referenceDayIso && !tx.reversedById,
+    (tx) => localDay(new Date(tx.createdAt)) === referenceDayIso && !tx.reversedById,
   );
-  const todaySales = todayTx
-    .filter((tx) => tx.type === 'earn')
-    .reduce((sum, tx) => sum + tx.amountSpent, 0);
+  const purchases = todayTx.filter((tx) => tx.type === 'earn' && tx.amountSpent > 0);
+  const todaySales = purchases.reduce((sum, tx) => sum + Math.round(tx.amountSpent * 100), 0) / 100;
   const todayPointsIssued = todayTx
-    .filter((tx) => tx.pointsDelta > 0)
+    .filter((tx) => tx.pointsDelta > 0 && tx.type !== 'reversal')
     .reduce((sum, tx) => sum + tx.pointsDelta, 0);
 
-  const approvedRedemptions = state.redemptions.filter(
-    (r) => r.status === 'approved',
+  const approvedRedemptions = state.transactions.filter(
+    (tx) => tx.type === 'redeem' && !tx.reversedById,
   ).length;
   const pendingRedemptions = state.redemptions.filter(
     (r) => r.status === 'pending',
@@ -239,15 +263,17 @@ export function computeDashboardMetrics(
     todaySales,
     todayPointsIssued,
     todayTransactions: todayTx.length,
+    todayPurchases: purchases.length,
+    todayCustomers: new Set(purchases.map(tx => tx.memberId)).size,
   };
 }
 
 export function formatCurrency(amount: number, symbol = 'S/'): string {
-  const rounded = Math.round(amount);
-  const absFormatted = Math.abs(rounded)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const sign = rounded < 0 ? '-' : '';
+  const absFormatted = Math.abs(amount).toLocaleString('en-US', {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  const sign = amount < 0 ? '-' : '';
   const prefix = symbol === 'S/' ? 'S/ ' : symbol;
   return `${sign}${prefix}${absFormatted}`;
 }
@@ -360,8 +386,8 @@ export function validateRewardInput(input: {
   if (input.name.trim().length < 2) {
     return { valid: false, error: 'Escribe un nombre para el premio.' };
   }
-  if (!Number.isFinite(input.pointsCost) || input.pointsCost < 1) {
-    return { valid: false, error: 'Los puntos requeridos deben ser mayores a 0.' };
+  if (!Number.isSafeInteger(input.pointsCost) || input.pointsCost < 1) {
+    return { valid: false, error: 'Ingresa una cantidad entera de puntos mayor a 0.' };
   }
   return { valid: true };
 }
@@ -650,7 +676,10 @@ export function awardPurchasePoints(
   if (!member) {
     return { nextState: state, pointsEarned: 0, error: 'Cliente no encontrado.' };
   }
-  const amount = Math.round((amountSpent + Number.EPSILON) * 100) / 100;
+  const amount = parsePurchaseAmount(String(amountSpent));
+  if (!amount) {
+    return { nextState: state, pointsEarned: 0, error: 'Ingresa un monto positivo con hasta dos decimales.' };
+  }
   const pointsEarned = calculatePointsForPurchase(
     amount,
     state.config.spendPerPoint,
@@ -709,15 +738,20 @@ export function adjustMemberPoints(
   if (!member) {
     return { nextState: state, appliedDelta: 0, error: 'Cliente no encontrado.' };
   }
-  const rounded = Math.round(delta);
-  if (!Number.isFinite(rounded) || rounded === 0) {
-    return { nextState: state, appliedDelta: 0, error: 'Ingresa un número de puntos distinto de 0.' };
+  if (!Number.isSafeInteger(delta) || delta === 0) {
+    return { nextState: state, appliedDelta: 0, error: 'Ingresa un número entero de puntos distinto de 0.' };
   }
-  const cleanReason = reason.trim();
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
   if (cleanReason.length < 3) {
     return { nextState: state, appliedDelta: 0, error: 'Escribe el motivo del ajuste para el registro.' };
   }
-  const nextPoints = Math.max(0, member.points + rounded);
+  const nextPoints = Math.max(0, member.points + delta);
+  if (!Number.isSafeInteger(nextPoints) || !Number.isSafeInteger(member.totalEarned + Math.max(0, delta))) {
+    return { nextState: state, appliedDelta: 0, error: 'La cantidad de puntos excede el máximo permitido.' };
+  }
+  if (delta < 0 && nextPoints < reservedPointsFor(state.redemptions, memberId)) {
+    return { nextState: state, appliedDelta: 0, error: 'Hay puntos reservados. Resuelve los canjes pendientes antes de descontarlos.' };
+  }
   const appliedDelta = nextPoints - member.points;
   if (appliedDelta === 0) {
     return { nextState: state, appliedDelta: 0, error: 'El saldo ya está en 0 puntos.' };
@@ -772,8 +806,13 @@ export function reverseTransaction(
     return { nextState: state, error: 'El cliente asociado ya no existe.' };
   }
 
-  const reverseDelta = -target.pointsDelta;
-  const nextPoints = Math.max(0, member.points + reverseDelta);
+  const nextPoints = member.points - target.pointsDelta;
+  if (nextPoints < 0) {
+    return { nextState: state, error: 'El saldo actual no alcanza para anular este movimiento.' };
+  }
+  if (target.pointsDelta > 0 && nextPoints < reservedPointsFor(state.redemptions, member.id)) {
+    return { nextState: state, error: 'Hay puntos reservados. Resuelve los canjes pendientes antes de anular este movimiento.' };
+  }
   const reversalId = `tx-${crypto.randomUUID()}`;
   const reversalTx: Transaction = {
     id: reversalId,
@@ -795,6 +834,7 @@ export function reverseTransaction(
           ? {
               ...m,
               points: nextPoints,
+              totalEarned: Math.max(0, m.totalEarned - Math.max(0, target.pointsDelta)),
               totalSpent: Math.max(0, Math.round((m.totalSpent - Math.max(0, target.amountSpent)) * 100) / 100),
               visits: target.type === 'earn' ? Math.max(0, m.visits - 1) : m.visits,
             }
@@ -871,6 +911,10 @@ export function resolveRedemptionRequest(
         ),
       },
     };
+  }
+
+  if (decision !== 'approved' || !Number.isSafeInteger(target.pointsCost) || target.pointsCost < 1) {
+    return { nextState: state, error: 'No se pudo validar la decisión o el costo del canje.' };
   }
 
   const member = state.members.find((m) => m.id === target.memberId);
@@ -1005,10 +1049,24 @@ export function updateRewardInState(
   }
 
   const nextName = (updates.name ?? target.name).trim();
-  const nextPointsCost = Math.round(updates.pointsCost ?? target.pointsCost);
+  const nextPointsCost = updates.pointsCost ?? target.pointsCost;
   const check = validateRewardInput({ name: nextName, pointsCost: nextPointsCost });
   if (!check.valid) {
     return { nextState: state, error: check.error };
+  }
+
+  if (nextPointsCost > target.pointsCost) {
+    const reserved = new Map<string, number>();
+    const affected = new Set<string>();
+    for (const req of state.redemptions) {
+      if (req.status !== 'pending') continue;
+      if (req.rewardId === rewardId) affected.add(req.memberId);
+      const cost = req.rewardId === rewardId ? nextPointsCost : req.pointsCost;
+      reserved.set(req.memberId, (reserved.get(req.memberId) ?? 0) + cost);
+    }
+    if (state.members.some((m) => affected.has(m.id) && (reserved.get(m.id) ?? 0) > m.points)) {
+      return { nextState: state, error: 'El nuevo costo supera el saldo de un cliente. Resuelve los canjes pendientes antes de subirlo.' };
+    }
   }
 
   const budget = calculateRewardBudget(
@@ -1098,17 +1156,17 @@ export function computeDailySalesSeries(
   transactions: Transaction[],
   referenceDate = new Date(),
 ): DailySalesBar[] {
-  const year = referenceDate.getUTCFullYear();
-  const month = referenceDate.getUTCMonth();
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
   const totals = new Array<number>(daysInMonth).fill(0);
 
   for (const tx of transactions) {
     if (tx.type !== 'earn' || tx.reversedById || tx.amountSpent <= 0) continue;
     const d = new Date(tx.createdAt);
     if (Number.isNaN(d.getTime())) continue;
-    if (d.getUTCFullYear() === year && d.getUTCMonth() === month) {
-      totals[d.getUTCDate() - 1] += tx.amountSpent;
+    if (d.getFullYear() === year && d.getMonth() === month) {
+      totals[d.getDate() - 1] += Math.round(tx.amountSpent * 100);
     }
   }
 
@@ -1117,8 +1175,33 @@ export function computeDailySalesSeries(
 
   return totals.map((total, idx) => ({
     day: idx + 1,
-    total,
+    total: total / 100,
     isBest: idx === bestDayIdx,
+  }));
+}
+
+export function monthlyActivity(transactions: Transaction[], now = new Date()) {
+  const months = Array.from({ length: 4 }, (_, i) => ({
+    date: new Date(now.getFullYear(), now.getMonth() - 3 + i, 1),
+    visits: new Map<string, number>(), sales: 0, cents: 0, redemptions: 0,
+  }));
+  for (const tx of transactions) {
+    if (tx.reversedById) continue;
+    const date = new Date(tx.createdAt);
+    const offset = (now.getFullYear() - date.getFullYear()) * 12 + now.getMonth() - date.getMonth();
+    const month = months[3 - offset];
+    if (!month) continue;
+    if (tx.type === 'redeem') month.redemptions++;
+    if (tx.type !== 'earn' || tx.amountSpent <= 0) continue;
+    month.sales++;
+    month.cents += Math.round(tx.amountSpent * 100);
+    month.visits.set(tx.memberId, (month.visits.get(tx.memberId) ?? 0) + 1);
+  }
+  return months.map(({ date, visits, sales, cents, redemptions }) => ({
+    month: date.toLocaleDateString('es-PE', { month: 'short' }),
+    repeatRate: visits.size ? Math.round(100 * [...visits.values()].filter(count => count > 1).length / visits.size) : 0,
+    avgTicket: sales ? Math.round(cents / sales) / 100 : 0,
+    redemptions,
   }));
 }
 

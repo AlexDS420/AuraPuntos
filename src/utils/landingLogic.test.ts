@@ -67,3 +67,18 @@ test('validateLandingInquiryInput enforces required contact fields and formats c
   assert.equal(valid.cleaned?.email, 'lucia@cafe.pe');
   assert.equal(valid.cleaned?.name, 'Lucía Gómez');
 });
+
+test('a valid email does not mask a malformed WhatsApp number', () => {
+  const inquiry = {
+    name: 'Lucía Gómez', businessName: 'Café Central', email: 'lucia@example.com',
+    businessType: 'Café', planId: 'negocio',
+  } as const;
+  for (const phone of ['hola', '123', '999-888-777abc', '12+345678', '0123456789012345']) {
+    const result = validateLandingInquiryInput({ ...inquiry, phone });
+    assert.equal(result.ok, false);
+    assert.equal(result.field, 'phone');
+  }
+  assert.equal(validateLandingInquiryInput({ ...inquiry, phone: '' }).ok, true);
+  assert.equal(validateLandingInquiryInput({ ...inquiry, email: '', phone: '+51 (999) 888-777' }).ok, true);
+  assert.equal(validateLandingInquiryInput({ ...inquiry, email: '', phone: '' }).field, 'email');
+});

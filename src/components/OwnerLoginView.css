@@ -2,12 +2,14 @@
 .aura-landing.ap-access {
   position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column;
   padding: calc(20px + env(safe-area-inset-top, 0px)) 0 calc(32px + env(safe-area-inset-bottom, 0px));
+}
+.aura-landing.ap-access, .aura-app {
   --sheet: #f8fcffcc;
   --field: #fff;
   --control: #ebf4fc;
   --input-edge: #829bb3;
 }
-.ap-access[data-theme=dark] {
+.ap-access[data-theme=dark], .aura-app[data-theme=dark] {
   --sheet: #06243fd9;
   --field: #082441;
   --control: #041b32ab;

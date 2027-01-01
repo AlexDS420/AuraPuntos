@@ -38,7 +38,7 @@ export function FloatingTabBar({
   );
 
   return (
-    <div className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-[max(0.55rem,env(safe-area-inset-bottom))] md:hidden">
+    <div className="owner-dock no-print pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-[max(0.55rem,env(safe-area-inset-bottom))]">
       {/* .tabViewBottomAccessory — frosted monochrome capsule above tab bar */}
       {accessory && !minimized && (
         <button
@@ -60,9 +60,9 @@ export function FloatingTabBar({
       {/* iOS 26 Monochrome Floating Pill Tab Bar (58px normal -> 46px compact on scroll down) */}
       <nav
         aria-label="Navegación móvil"
-        className={`glass-regular glass-refract pointer-events-auto relative grid items-center rounded-full transition-all duration-300 ease-out ${
+        className={`glass-regular glass-refract pointer-events-auto relative grid items-center rounded-full transition-transform duration-300 ease-out ${
           minimized
-            ? 'h-[46px] w-[224px] px-1.5'
+            ? 'h-[46px] w-[238px] px-1.5'
             : 'h-[58px] w-full max-w-[388px] px-1.5'
         }`}
         style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
@@ -70,7 +70,7 @@ export function FloatingTabBar({
         {/* ThreeUI glossy active sliding lens inside floating pill bar */}
         <span
           aria-hidden="true"
-          className="threeui-active-pill pointer-events-none absolute bottom-[5px] top-[5px] rounded-full transition-all duration-300 ease-out"
+          className="threeui-active-pill pointer-events-none absolute bottom-[5px] top-[5px] rounded-full transition-transform duration-300 ease-out"
           style={{
             width: `calc((100% - 12px) / ${items.length})`,
             left: '6px',
@@ -97,7 +97,7 @@ export function FloatingTabBar({
               className={`relative z-10 flex h-full min-w-[44px] cursor-pointer flex-col items-center justify-center rounded-full transition-colors ${
                 minimized ? 'gap-0' : 'gap-0.5'
               } ${active ? '' : 'btn-inactive-hover text-[#5c5c61]'}`}
-              style={active ? { color: 'var(--brand-fill-ink)' } : undefined}
+
             >
               <span className="relative">
                 <Icon

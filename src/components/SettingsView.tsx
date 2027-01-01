@@ -31,7 +31,7 @@ import {
   normalizeAccentColor,
   normalizeAspectMode,
 } from '../utils/paletteLogic';
-import { LiquidCard } from './LiquidCard';
+import { customerPassDetails, DashboardPass } from './DashboardPass';
 import { QrCodeSvg } from './QrCodeSvg';
 import { GlassSegmentedControl } from './GlassSegmentedControl';
 import { ScrollReveal } from './ScrollReveal';
@@ -43,6 +43,7 @@ interface SettingsViewProps {
   state: LoyaltyState;
   ownerToken: string;
   initialTab?: SettingsTab;
+  onManageRegisters: () => void;
   onChangePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   onUpdateConfig: (partial: Partial<BusinessConfig>) => Promise<{ ok: boolean; error?: string }>;
   onApplySuggestedRewards: (businessType: BusinessType) => void;
@@ -55,6 +56,7 @@ export function SettingsView({
   state,
   ownerToken,
   initialTab = 'brand',
+  onManageRegisters,
   onChangePassword,
   onUpdateConfig,
   onApplySuggestedRewards,
@@ -270,8 +272,7 @@ export function SettingsView({
                   <div className="surface-inset flex flex-col gap-3 rounded-[16px] p-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3">
                       <div
-                        className="brand-fill flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[16px]"
-                        style={{ border: `2px solid ${currentAccent}` }}
+                        className="ap-mark flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[16px]"
                       >
                         {state.config.logoUrl ? (
                           <img
@@ -455,17 +456,11 @@ export function SettingsView({
                 </div>
 
                 <div>
-                  <label htmlFor="cfg-pin" className="block text-xs font-medium text-[#3a3a3c]">
-                    PIN de caja
-                  </label>
-                  <input
-                    id="cfg-pin"
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={8}
-                    {...editSetting('cashierPin', (value) => value)}
-                    className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px] tabular-nums"
-                  />
+                  <p className="text-xs font-medium text-[#3a3a3c]">Contraseña de cada caja</p>
+                  <button type="button" onClick={onManageRegisters}
+                    className="btn-secondary mt-1.5 min-h-[44px] w-full rounded-full px-4 text-sm font-semibold">
+                    Gestionar cajas
+                  </button>
                 </div>
 
                 <div className="sm:col-span-2">
@@ -526,30 +521,30 @@ export function SettingsView({
               <div className="space-y-2.5 border-t border-black/[0.075] pt-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xs font-semibold text-[#3a3a3c]">
-                    Aspecto de AuraPuntos
+                    Estilo de los botones
                   </p>
                   <span className="text-[11px] font-medium text-[#5c5c61]">
-                    {currentAspect === 'color' ? 'Versión Color activa' : 'Versión Dark activa'}
+                    {currentAspect === 'color' ? 'Color del negocio' : 'Azul AuraPuntos'}
                   </span>
                 </div>
 
                 <div
                   role="radiogroup"
-                  aria-label="Aspecto de AuraPuntos"
+                  aria-label="Estilo de los botones"
                   className="grid grid-cols-1 gap-3 sm:grid-cols-2"
                 >
                   {(
                     [
                       {
                         id: 'dark' as AppAspectMode,
-                        title: 'Dark',
-                        desc: 'Rellenos oscuros con detalles en tu color.',
+                        title: 'AuraPuntos',
+                        desc: 'Usa el azul de AuraPuntos en ambos modos.',
                         icon: Moon,
                       },
                       {
                         id: 'color' as AppAspectMode,
                         title: 'Color',
-                        desc: 'Reemplaza los rellenos oscuros por tu color.',
+                        desc: 'Usa el color de tu negocio en ambos modos.',
                         icon: Palette,
                       },
                     ] as const
@@ -576,7 +571,7 @@ export function SettingsView({
                           style={{
                             background: isColorOpt
                               ? currentAccent
-                              : 'linear-gradient(180deg, #242426 0%, #1b1b1d 100%)',
+                              : 'var(--action)',
                             borderColor: isColorOpt
                               ? 'rgba(255,255,255,0.28)'
                               : currentAccent,
@@ -596,11 +591,9 @@ export function SettingsView({
                           <span
                             className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
                             style={{
-                              backgroundColor: isColorOpt
-                                ? accentInk === '#111113'
-                                  ? 'rgba(17,17,19,0.12)'
-                                  : 'rgba(255,255,255,0.2)'
-                                : 'rgba(255,255,255,0.12)',
+                              backgroundColor: isColorOpt && accentInk === '#111113'
+                                ? 'rgba(255,255,255,0.36)'
+                                : 'rgba(0,0,0,0.24)',
                             }}
                           >
                             Botón
@@ -698,6 +691,7 @@ export function SettingsView({
                       <button
                         key={themeId}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => onUpdateConfig({ theme: themeId })}
                         className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[12px] px-3.5 text-[13px] font-semibold transition-all ${
                           active
@@ -711,15 +705,15 @@ export function SettingsView({
                           }`}
                           style={{
                             backgroundColor:
-                              themeId === 'grafito' && currentAspect === 'color'
-                                ? currentAccent
-                                : spec.barHex,
+                              themeId === 'grafito'
+                                ? currentAspect === 'color' ? currentAccent : '#006bc9'
+                                : spec.accentHex,
                           }}
                           aria-hidden="true"
                         />
                         <span>
-                          {themeId === 'grafito' && currentAspect === 'color'
-                            ? 'Tu color'
+                          {themeId === 'grafito'
+                            ? currentAspect === 'color' ? 'Tu color' : 'Azul AuraPuntos'
                             : spec.label}
                         </span>
                         {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -730,18 +724,6 @@ export function SettingsView({
               </div>
 
               <div className="space-y-2 border-t border-black/[0.075] pt-4">
-                <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] text-[#1d1d1f]">
-                  <input
-                    type="checkbox"
-                    checked={state.config.requirePinInCashier}
-                    onChange={(e) =>
-                      onUpdateConfig({ requirePinInCashier: e.target.checked })
-                    }
-                    className="h-4 w-4 rounded accent-[#111113]"
-                  />
-                  Bloquear pantalla de caja con PIN
-                </label>
-
                 <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] text-[#1d1d1f]">
                   <input
                     type="checkbox"
@@ -758,16 +740,12 @@ export function SettingsView({
           </ScrollReveal>
 
           <div className="space-y-4 lg:col-span-5">
-            {previewMember && (
-              <ScrollReveal delayMs={60}>
-                <LiquidCard
-                  config={state.config}
-                  member={previewMember}
-                  rewards={state.rewards}
-                  compact
-                />
-              </ScrollReveal>
-            )}
+            <ScrollReveal delayMs={60}>
+              <DashboardPass
+                {...customerPassDetails(state, previewMember).passProps}
+                caption="Vista previa de la tarjeta del cliente"
+              />
+            </ScrollReveal>
             <ScrollReveal delayMs={120}>
               <div className="surface-content rounded-[22px] p-5 text-[13px] leading-relaxed text-[#6e6e73]">
                 <p className="font-semibold text-[#111113]">Reserva financiera estimada</p>

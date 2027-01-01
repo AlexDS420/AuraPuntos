@@ -1,123 +1,88 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Gift } from 'lucide-react';
-import { Reward } from '../types/loyalty';
-import { ThreeUIAnimatedText } from './ThreeUIButtonContent';
+import type { Reward } from '../types/loyalty';
 
 interface RewardCardProps {
   reward: Reward;
   memberPoints: number;
   hasPending: boolean;
-  onRequest?: (rewardId: string) => void;
-  actionLabel?: string;
+  requestingReward?: string;
+  onRequest: (rewardId: string) => void;
 }
 
 export function RewardCard({
   reward,
   memberPoints,
   hasPending,
+  requestingReward,
   onRequest,
-  actionLabel = 'Solicitar premio',
 }: RewardCardProps) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const canAfford = memberPoints >= reward.pointsCost;
+  const [failedImage, setFailedImage] = useState<string>();
   const missing = Math.max(0, reward.pointsCost - memberPoints);
-  const pct = Math.min(100, Math.round((Math.max(0, memberPoints) / reward.pointsCost) * 100));
+  const canRequest = !hasPending && !missing && !requestingReward;
+  const progress = hasPending ? reward.pointsCost : Math.min(memberPoints, reward.pointsCost);
+  const label = requestingReward === reward.id
+    ? 'Solicitando…'
+    : hasPending ? 'En espera de caja'
+    : missing ? missing === 1 ? 'Falta 1 punto' : `Faltan ${missing} puntos`
+    : 'Solicitar premio';
 
   return (
-    <article className="surface-content group flex h-full flex-col overflow-hidden rounded-[22px] transition-shadow duration-200 hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.16)]">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#f2f2f7]">
-        {reward.imageUrl && !imgFailed ? (
+    <article className="surface-content group flex h-full flex-col overflow-hidden rounded-[22px]">
+      <div className="relative grid aspect-[4/3] w-full place-items-center overflow-hidden bg-[var(--control)]">
+        {reward.imageUrl && reward.imageUrl !== failedImage ? (
           <img
             src={reward.imageUrl}
-            alt={reward.name}
+            width="480"
+            height="360"
+            loading="lazy"
+            alt=""
             referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+            onError={() => setFailedImage(reward.imageUrl)}
+            className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="relative flex h-full w-full items-center justify-center bg-[#f4f4f6] p-4">
-            <div className="flex flex-col items-center gap-2 text-center">
-              <span
-                className={`flex h-12 w-12 items-center justify-center rounded-[16px] ${
-                  canAfford ? 'brand-fill shadow-sm' : 'bg-white text-[#3a3a3c] shadow-sm'
-                }`}
-              >
-                <Gift className="h-5 w-5 stroke-[1.75]" aria-hidden="true" />
-              </span>
-              <span className="max-w-[180px] truncate text-[12px] font-medium text-[#5c5c61]">
-                {reward.name}
-              </span>
-            </div>
-          </div>
+          <span className="grid size-12 place-items-center rounded-full bg-[var(--panel)] text-[var(--brand)] shadow-sm">
+            <Gift className="size-5" aria-hidden="true" />
+          </span>
         )}
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-[#5c5c61]">
+        <div className="flex items-center justify-between gap-2 text-[12px] font-medium text-[var(--muted)]">
           <span className="truncate">{reward.levelLabel}</span>
-          <span className="shrink-0 font-mono font-semibold text-[#111113] tabular-nums">
+          <span className="shrink-0 font-mono font-semibold text-[var(--ink)] tabular-nums">
             {reward.pointsCost} pts
           </span>
         </div>
-
-        <h3 className="mt-1 text-[15.5px] font-semibold leading-snug tracking-[-0.015em] text-[#111113]">
-          {reward.name}
-        </h3>
-
-        <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#5c5c61]">
+        <h3 className="mt-1 text-base leading-snug text-[var(--ink)]">{reward.name}</h3>
+        <p className="mt-1 mb-4 text-[13px] leading-relaxed text-[var(--muted)]">
           {reward.description}
         </p>
 
-        <div className="mt-auto space-y-3 border-t border-black/[0.06] pt-3.5">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-[11.5px] tabular-nums">
-              <span className={canAfford ? 'font-semibold text-[#111113]' : 'text-[#5c5c61]'}>
-                {hasPending
-                  ? 'Solicitud en caja'
-                  : canAfford
-                  ? 'Listo para canjear'
-                  : `Faltan ${missing} ${missing === 1 ? 'punto' : 'puntos'}`}
-              </span>
-              <span className="text-[#5c5c61]">{pct}%</span>
-            </div>
+        <div className="mt-auto space-y-4">
+          <div
+            className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--line)]"
+            role="progressbar"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={reward.pointsCost}
+            aria-label={`Progreso para ${reward.name}`}
+          >
             <div
-              className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.075]"
-              role="progressbar"
-              aria-valuenow={pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`Progreso para ${reward.name}`}
-            >
-              <div
-                className="h-full rounded-full transition-all duration-500"
-                style={{
-                  width: `${Math.max(canAfford ? 100 : pct, pct > 0 ? 4 : 0)}%`,
-                  backgroundColor: canAfford ? 'var(--brand-fill-base)' : '#8e8e93',
-                }}
-              />
-            </div>
+              className="h-full rounded-full bg-[var(--brand)] motion-safe:transition-[width] motion-safe:duration-300"
+              style={{ width: `${100 * progress / reward.pointsCost}%` }}
+            />
           </div>
-
-          {onRequest && (
-            <button
-              type="button"
-              disabled={!canAfford || hasPending}
-              onClick={() => onRequest(reward.id)}
-              className={`inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap rounded-[13px] px-4 text-[13.5px] font-semibold transition-colors ${
-                canAfford && !hasPending
-                  ? 'btn-ink cursor-pointer'
-                  : 'cursor-not-allowed bg-black/[0.055] text-[#5c5c61]'
-              }`}
-            >
-              {hasPending ? (
-                <span>En espera de caja</span>
-              ) : canAfford ? (
-                <ThreeUIAnimatedText text={actionLabel} />
-              ) : (
-                <span>Faltan {missing} pts</span>
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={!canRequest}
+            aria-label={`${label} · ${reward.name}`}
+            onClick={() => onRequest(reward.id)}
+            className={canRequest ? 'ap-auth-next w-full' : 'ap-auth-back w-full'}
+          >
+            {label}
+          </button>
         </div>
       </div>
     </article>

@@ -32,7 +32,7 @@ export function Handset() {
         <div className="ap-perks">
           {[latte, cake].map((src, i) => (
             <div key={src}>
-              <img loading="lazy" src={src} alt="" />
+              <img width="1200" height="896" loading="lazy" src={src} alt="" />
               <b>{i ? 'Café y torta' : 'Capuchino'}</b>
               <span>{i ? '60' : '30'} puntos</span>
             </div>

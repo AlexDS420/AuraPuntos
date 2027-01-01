@@ -16,14 +16,14 @@
   font-display: swap;
 }
 
-.aura-landing {
+.aura-landing, .aura-app {
   --ap-hand-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.webp");
   --ap-frame-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/frame.webp");
   --ap-sky-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/sky.webp");
   --ap-aurora-image: url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/aurora.webp");
 }
 @supports (background-image: image-set(url("image.avif") type("image/avif"))) {
-  .aura-landing {
+  .aura-landing, .aura-app {
     --ap-hand-image: image-set(
       url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.avif") type("image/avif"),
       url("/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/hand.webp") type("image/webp")
@@ -42,7 +42,7 @@
     );
   }
 }
-.aura-landing {
+.aura-landing, .aura-app {
   color-scheme: light;
   --canvas: #f4f8fd;
   --panel: #fff;
@@ -69,12 +69,12 @@
   background: var(--canvas);
   color: var(--ink);
   isolation: isolate;
-  overflow: clip;
   font: 370 16px/1.5 "Aura Text", Arial, sans-serif;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
-.aura-landing[data-theme="dark"] {
+.aura-landing { overflow: clip; }
+.aura-landing[data-theme="dark"], .aura-app[data-theme="dark"] {
   color-scheme: dark;
   --canvas: #082f49;
   --panel: #0d3b5a;
@@ -95,17 +95,17 @@
 }
 
 /* The same sky surrounds the public page and the owner access screens. */
-.aura-landing .ap-hero, .aura-landing.ap-access {
+.aura-landing .ap-hero, .aura-landing.ap-access, .dashboard-sky {
   background: radial-gradient(ellipse 76% 62% at 102% 32%,#e1fffe, transparent 77%),
               radial-gradient(ellipse 65% 65% at 0 50%, #7ec3fd, transparent 84%),
               linear-gradient(160deg,#e1f3ff,#acd8fe 45%,var(--canvas));
 }
-.ap-hero::before, .ap-access::before {
+.ap-hero::before, .ap-access::before, .dashboard-sky::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: var(--ap-sky-image) center bottom / cover no-repeat;
   mix-blend-mode: screen; opacity: .95;
 }
-.aura-landing[data-theme=dark] .ap-hero, .aura-landing.ap-access[data-theme=dark] {
+.aura-landing[data-theme=dark] .ap-hero, .aura-landing.ap-access[data-theme=dark], [data-theme=dark] .dashboard-sky {
   background:
     var(--grain) repeat,
     linear-gradient(transparent 49%, var(--canvas) 96%),
@@ -114,7 +114,7 @@
     linear-gradient(135deg,#061f3a,#075681 64%,var(--canvas));
   background-blend-mode: soft-light, normal, normal, normal, normal;
 }
-[data-theme=dark] .ap-hero::before, .ap-access[data-theme=dark]::before {
+[data-theme=dark] .ap-hero::before, .ap-access[data-theme=dark]::before, [data-theme=dark] .dashboard-sky::before {
   background-size: 105% 48%; background-position: center 76%; opacity: .24;
   mix-blend-mode: screen; filter: blur(4px);
   mask-image: linear-gradient(transparent 48%, black 61%, transparent 72%);
@@ -208,10 +208,10 @@
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .aura-landing[data-theme] { --glass: var(--panel); --glass-filter: none; --glass-shadow: 0 0 0 1px var(--muted); }
+  .aura-landing[data-theme], .aura-app[data-theme] { --glass: var(--panel); --glass-filter: none; --glass-shadow: 0 0 0 1px var(--muted); }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .aura-landing[data-theme] { --glass: var(--panel); }
+  .aura-landing[data-theme], .aura-app[data-theme] { --glass: var(--panel); }
 }
 @media (forced-colors: active) {
   .aura-landing :is(button, a, select, input) { border: 1px solid ButtonText; }

@@ -11,24 +11,26 @@ interface CustomerPromotionsSectionProps {
   memberId?: string;
   memberPhone?: string;
   onReserveGuest?: () => void;
-  onReserveMember?: (promoId: string) => void;
+  onReserveMember?: (promoId: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 function PromotionMediaBanner({
   promo,
   remaining,
   isReserved,
+  redeemed,
   featured,
 }: {
   promo: LimitedPromotion;
   remaining: number;
   isReserved: boolean;
+  redeemed: boolean;
   featured: boolean;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImage = Boolean(promo.imageUrl && !imgFailed);
 
-  const statusText = isReserved
+  const statusText = redeemed ? 'Beneficio retirado' : isReserved
     ? 'Cupo reservado'
     : promo.totalQuota === null
     ? 'Cupo ilimitado'
@@ -49,7 +51,7 @@ function PromotionMediaBanner({
       {showImage ? (
         <>
           <img
-            src={promo.imageUrl}
+            src={promo.imageUrl} width="480" height="270" loading="lazy"
             alt={promo.title}
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
@@ -137,6 +139,23 @@ export function CustomerPromotionsSection({
   onReserveGuest,
   onReserveMember,
 }: CustomerPromotionsSectionProps) {
+  const [reserving, setReserving] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ id: string; message: string } | null>(null);
+
+  async function reserve(promoId: string) {
+    if (!onReserveMember || reserving) return;
+    setReserving(promoId);
+    setFailure(null);
+    try {
+      const result = await onReserveMember(promoId);
+      if (!result.ok) setFailure({ id: promoId, message: result.error ?? 'No se pudo reservar el cupo.' });
+    } catch {
+      setFailure({ id: promoId, message: 'Revisa tu conexión y vuelve a intentar la reserva.' });
+    } finally {
+      setReserving(null);
+    }
+  }
+
   if (promotions.length === 0) return null;
 
   const isFeaturedSingle = promotions.length === 1;
@@ -157,19 +176,19 @@ export function CustomerPromotionsSection({
       className="scroll-mt-[72px] space-y-4 sm:scroll-mt-[84px]"
     >
       {/* Editorial Section Header (unboxed metadata, no decorative dots or all-caps) */}
-      <div className="flex flex-col gap-1 border-b border-black/[0.08] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-1 border-b border-[var(--line)] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h2
             id={`promos-heading-${variant}`}
-            className="text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111113] sm:text-[25px]"
+            className="text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[var(--ink)] sm:text-[25px]"
           >
             Promociones especiales
           </h2>
-          <p className="max-w-[56ch] text-[13.5px] leading-snug text-[#5c5c61]">
+          <p className="max-w-[56ch] text-[13.5px] leading-snug text-[var(--muted)]">
             Reserva tu beneficio antes de que se agoten los cupos y preséntalo en caja.
           </p>
         </div>
-        <p className="shrink-0 text-[12.5px] font-medium text-[#5c5c61] tabular-nums">
+        <p className="shrink-0 text-[12.5px] font-medium text-[var(--muted)] tabular-nums">
           {allUnlimited ? 'Cupos ilimitados' : 'Cupos con reserva'} · {countLabel}
         </p>
       </div>
@@ -208,39 +227,40 @@ export function CustomerPromotionsSection({
                 promo={promo}
                 remaining={remaining}
                 isReserved={isReserved}
+                redeemed={reservation?.status === 'redeemed'}
                 featured={isFeaturedSingle}
               />
 
               <div className="flex flex-1 flex-col p-5 sm:p-6">
-                <p className="text-[12.5px] font-medium text-[#5c5c61]">
-                  Incluye · <span className="font-semibold text-[#111113]">{promo.rewardName}</span>
+                <p className="text-[12.5px] font-medium text-[var(--muted)]">
+                  Incluye · <span className="font-semibold text-[var(--ink)]">{promo.rewardName}</span>
                 </p>
 
-                <h3 className="mt-1.5 text-[19px] font-bold leading-[1.2] tracking-[-0.025em] text-[#111113] sm:text-[21px]">
+                <h3 className="mt-1.5 text-[19px] font-bold leading-[1.2] tracking-[-0.025em] text-[var(--ink)] sm:text-[21px]">
                   {promo.title}
                 </h3>
 
                 {promo.description?.trim() && (
-                  <p className="mt-2 max-w-[54ch] text-[13.5px] leading-relaxed text-[#5c5c61]">
+                  <p className="mt-2 max-w-[54ch] text-[13.5px] leading-relaxed text-[var(--muted)]">
                     {promo.description.trim()}
                   </p>
                 )}
 
                 <div className="mt-auto space-y-4 pt-5">
                   {/* Clean hairline-divided Quota Readout */}
-                  <div className="space-y-2 border-t border-black/[0.07] pt-3.5">
+                  <div className="space-y-2 border-t border-[var(--line)] pt-3.5">
                     <div className="flex items-center justify-between gap-2 text-[12.5px] tabular-nums">
-                      <span className="font-semibold text-[#111113]">
+                      <span className="font-semibold text-[var(--ink)]">
                         {unlimited
                           ? 'Cupo ilimitado'
                           : soldOut
                           ? 'Sin cupos disponibles'
                           : `Quedan ${remaining} de ${promo.totalQuota} cupos`}
                       </span>
-                      {!unlimited && <span className="text-[#5c5c61]">{claimedPercent}% reclamados</span>}
+                      {!unlimited && <span className="text-[var(--muted)]">{claimedPercent}% reclamados</span>}
                     </div>
                     {!unlimited && <div
-                      className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.075]"
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--soft)]"
                       role="progressbar"
                       aria-valuenow={claimedPercent}
                       aria-valuemin={0}
@@ -248,7 +268,7 @@ export function CustomerPromotionsSection({
                       aria-label={`Cupos reclamados de ${promo.title}`}
                     >
                       <div
-                        className="brand-bar h-full rounded-full transition-all duration-500"
+                        className="brand-bar h-full rounded-full transition-colors duration-500"
                         style={{
                           width: `${soldOut ? 100 : Math.max(4, claimedPercent)}%`,
                         }}
@@ -258,8 +278,8 @@ export function CustomerPromotionsSection({
 
                   {/* Unboxed reservation readout inside card (no nested bordered card!) */}
                   {isReserved && reservation && (
-                    <div className="flex items-center justify-between gap-3 border-t border-black/[0.07] pt-3 text-[13px]">
-                      <span className="flex min-w-0 items-center gap-2 font-semibold text-[#111113]">
+                    <div className="flex items-center justify-between gap-3 border-t border-[var(--line)] pt-3 text-[13px]">
+                      <span className="flex min-w-0 items-center gap-2 font-semibold text-[var(--ink)]">
                         <CheckCircle2
                           className="h-4 w-4 shrink-0 text-[var(--accent-primary)]"
                           aria-hidden="true"
@@ -270,13 +290,13 @@ export function CustomerPromotionsSection({
                             : 'Tu código de reserva'}
                         </span>
                       </span>
-                      <span className="shrink-0 font-mono text-[13px] font-bold tracking-wide text-[#111113] tabular-nums">
+                      <span className="shrink-0 font-mono text-[13px] font-bold tracking-wide text-[var(--ink)] tabular-nums">
                         {reservation.code}
                       </span>
                     </div>
                   )}
 
-                  {/* Primary Action Button */}
+                  {failure?.id === promo.id && <p role="alert" className="text-sm text-[var(--danger)]">{failure.message}</p>}
                   {variant === 'guest' ? (
                     <button
                       type="button"
@@ -284,7 +304,7 @@ export function CustomerPromotionsSection({
                       onClick={onReserveGuest}
                       className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-5 text-[14px] font-semibold sm:w-auto sm:self-start ${
                         soldOut
-                          ? 'cursor-not-allowed bg-black/[0.06] text-[#5c5c61]'
+                          ? 'cursor-not-allowed bg-[var(--soft)] text-[var(--muted)]'
                           : 'threeui-btn cursor-pointer'
                       }`}
                     >
@@ -300,18 +320,18 @@ export function CustomerPromotionsSection({
                   ) : (
                     <button
                       type="button"
-                      disabled={isReserved || soldOut}
-                      onClick={() => onReserveMember?.(promo.id)}
+                      disabled={!onReserveMember || isReserved || soldOut || !!reserving}
+                      onClick={() => reserve(promo.id)}
                       className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-5 text-[14px] font-semibold sm:w-auto sm:self-start ${
                         isReserved || soldOut
-                          ? 'cursor-not-allowed bg-black/[0.06] text-[#5c5c61]'
+                          ? 'cursor-not-allowed bg-[var(--soft)] text-[var(--muted)]'
                           : 'threeui-btn cursor-pointer'
                       }`}
                     >
-                      {isReserved ? (
+                      {reserving === promo.id ? <span>Reservando…</span> : isReserved ? (
                         <>
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          <span>Cupo reservado</span>
+                          <span>{reservation?.status === 'redeemed' ? 'Beneficio retirado' : 'Cupo reservado'}</span>
                         </>
                       ) : soldOut ? (
                         <span>Cupos agotados</span>

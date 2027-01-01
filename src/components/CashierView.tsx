@@ -15,6 +15,7 @@ import { getBusinessTypePreset } from '../data/seed';
 import { LoyaltyState } from '../types/loyalty';
 import {
   calculatePointsForPurchase,
+  parsePurchaseAmount,
   computeDashboardMetrics,
   formatCurrency,
   formatDateTime,
@@ -266,8 +267,8 @@ export function CashierView({
   const checkedInMembers = state.members.filter((m) => m.checkedIn);
   const pendingRedemptions = state.redemptions.filter((r) => r.status === 'pending');
 
+  const q = searchQuery.trim().toLowerCase();
   const filteredMembers = state.members.filter((m) => {
-    const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
       m.name.toLowerCase().includes(q) ||
@@ -276,10 +277,9 @@ export function CashierView({
     );
   });
 
-  const selectedMember =
-    state.members.find((m) => m.id === selectedMemberId) ?? state.members[0];
+  const selectedMember = filteredMembers.find((m) => m.id === selectedMemberId);
 
-  const numericAmount = Number(amountInput.replace(/[^\d]/g, '')) || 0;
+  const numericAmount = parsePurchaseAmount(amountInput);
   const calculatedPoints = calculatePointsForPurchase(
     numericAmount,
     state.config.spendPerPoint,
@@ -288,7 +288,7 @@ export function CashierView({
 
   const handleAwardSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMember || awarding) return;
+    if (!selectedMember || awarding || calculatedPoints <= 0) return;
     setAwarding(true);
     const res = await onAwardPoints(
       selectedMember.id,
@@ -301,6 +301,8 @@ export function CashierView({
       return;
     }
     setAwardError(null);
+    setAmountInput('');
+    setNoteInput(businessPreset.defaultPurchaseNote);
   };
 
   return (
@@ -368,7 +370,7 @@ export function CashierView({
           </div>
 
           <div className="bg-white px-4 py-3.5 sm:px-5">
-            <p className="text-[12px] font-medium text-[#5c5c61]">Canjes hoy</p>
+            <p className="text-[12px] font-medium text-[#5c5c61]">Canjes pendientes</p>
             <p className="mt-0.5 text-[24px] font-bold tracking-tight text-[#111113] tabular-nums">
               {metrics.pendingRedemptions}
             </p>
@@ -419,13 +421,19 @@ export function CashierView({
             </div>
 
             <div className="no-scrollbar -mx-1 mt-1 flex gap-2 overflow-x-auto px-1 py-1.5">
+              {!filteredMembers.length && (
+                <p role="status" className="py-2 text-sm text-[#5c5c61]">
+                  {q ? 'No hay clientes que coincidan con tu búsqueda.' : 'Registra un cliente para sumar puntos.'}
+                </p>
+              )}
               {filteredMembers.slice(0, 8).map((m) => {
                 const active = selectedMember?.id === m.id;
                 return (
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => setSelectedMemberId(m.id)}
+                    aria-pressed={active}
+                    onClick={() => { setSelectedMemberId(m.id); setAwardError(null); }}
                     className={`min-h-[42px] shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 text-[12px] font-semibold transition-all ${
                       active
                         ? 'threeui-btn threeui-btn--active'
@@ -472,14 +480,16 @@ export function CashierView({
                 </label>
                 <input
                   id="purchase-amount"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={1}
+                  type="text"
+                  inputMode="decimal"
+                  aria-invalid={Boolean(amountInput && !numericAmount)}
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
                   className="ios-input mt-1 min-h-[48px] w-full rounded-[14px] px-4 text-[22px] font-bold tracking-tight tabular-nums"
                 />
+              {amountInput && !numericAmount && (
+                <p role="alert" className="mt-1 text-sm text-red-700">Escribe un importe positivo con hasta dos decimales, por ejemplo 12,50.</p>
+              )}
 
                 <div className="no-scrollbar -mx-1 mt-1 flex gap-2 overflow-x-auto px-1 py-1.5">
                   {businessPreset.quickAmounts.map((preset) => {
@@ -592,8 +602,10 @@ export function CashierView({
                         <button
                           type="button"
                           onClick={() => {
+                            setSearchQuery('');
                             setSelectedMemberId(m.id);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                            setAwardError(null);
+                            requestAnimationFrame(() => document.getElementById('purchase-amount')?.focus());
                           }}
                           className={`surface-row flex min-h-[58px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left ${
                             isSelected ? 'bg-black/[0.04]' : ''
@@ -751,13 +763,18 @@ export function CashierView({
               {state.transactions.slice(0, 5).map((tx) => (
                 <tr
                   key={tx.id}
-                  onClick={() => onSelectTransaction(tx.id)}
-                  className="cursor-pointer transition-colors hover:bg-black/[0.025]"
+                  className="relative transition-colors hover:bg-black/[0.025]"
                 >
                   <td className="whitespace-nowrap py-3 pl-5 pr-3 text-xs text-[#6e6e73] tabular-nums">
                     {formatDateTime(tx.createdAt)}
                   </td>
-                  <td className="px-3 py-3 font-semibold text-[#111113]">{tx.memberName}</td>
+                  <td className="px-3 py-3 font-semibold text-[#111113]">
+                    <button type="button" className="text-left after:absolute after:inset-0"
+                      onClick={() => onSelectTransaction(tx.id)}
+                      aria-label={'Ver movimiento de ' + tx.memberName + ', ' + formatDateTime(tx.createdAt)}>
+                      {tx.memberName}
+                    </button>
+                  </td>
                   <td className="px-3 py-3 text-xs text-[#6e6e73]">{tx.note}</td>
                   <td className="px-3 py-3 text-right text-xs text-[#3a3a3c] tabular-nums">
                     {tx.amountSpent !== 0

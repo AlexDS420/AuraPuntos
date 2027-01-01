@@ -86,7 +86,7 @@ function HeroStage() {
       <div><Coffee/><Coffee/><Coffee/><Coffee/></div>
     </div>
     <div className="ap-widget ap-cappuccino" aria-hidden="true">
-      <img src={cappuccino} alt=""/>
+      <img width="1200" height="896" src={cappuccino} alt=""/>
       <strong>Capuchino</strong><span>30 puntos</span>
     </div>
     <Handset />

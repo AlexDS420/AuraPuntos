@@ -148,6 +148,8 @@
 .landing-card-capture *, .landing-capture-stage * { transition: none !important; animation: none !important; }
 
 @container (max-width: 340px) {
+  .landing-card-capture .minimal-first-layer button { padding-inline: 8px; }
+  .landing-card-capture .minimal-first-layer button span.truncate { white-space: normal; }
   .landing-card-capture .minimal-first-layer { padding: 15px; border-radius: 22px; }
   .landing-card-capture .minimal-first-layer p.truncate { white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
   .landing-card-capture .minimal-first-layer > div:nth-child(2) > div:first-child > div:first-child { width: 42px; height: 42px; border-radius: 14px; }

@@ -57,10 +57,12 @@ function usePanels(count: number) {
   return { active, panels, choose };
 }
 
+type PreviewImage = { src: string; width: number; height: number };
+
 interface Demo {
   sample: LoyaltyState;
-  card: string | null;
-  cashier: string | null;
+  card: PreviewImage | null;
+  cashier: PreviewImage | null;
 }
 
 function PhoneScreen({ sample, card, index }: Pick<Demo, 'sample' | 'card'> & { index: number }) {
@@ -70,7 +72,7 @@ function PhoneScreen({ sample, card, index }: Pick<Demo, 'sample' | 'card'> & { 
   const Icon = BUSINESS_ICONS[industry?.icon ?? 'store'];
   const cover = (name: string, photo?: string) => (
     <div className="ap-cover" style={{backgroundColor: config.accentColor}}>
-      {photo ? <img src={photo} alt="" loading="lazy"/> : <Icon aria-hidden="true" />}
+      {photo ? <img width="1200" height="896" src={photo} alt="" loading="lazy"/> : <Icon aria-hidden="true" />}
       <span>{name}</span>
     </div>
   );
@@ -79,14 +81,14 @@ function PhoneScreen({ sample, card, index }: Pick<Demo, 'sample' | 'card'> & { 
       <small>{config.name}</small>
       <strong>{index === 0 ? 'Hola, ' + member.name.split(' ')[0] : pages[index][0]}</strong>
       {index === 0 && <>
-        {card ? <div className="landing-journey-shot-frame"><img src={card} alt={'Tarjeta de ' + config.name} /></div>
+        {card ? <div className="landing-journey-shot-frame"><img {...card} alt={'Tarjeta de ' + config.name} /></div>
           : <div className="ap-balance"><Star/> {member.points} puntos</div>}
         <div className="ap-stats"><span><b>{member.points}</b>Puntos</span><span><b>{member.visits}</b>Visitas</span></div>
         {cover(config.name, industry?.imageUrl)}
       </>}
       {index === 1 && <>{rewards.map((reward, i) => <div className="ap-sample-perk" key={reward.id}>
         {config.type === 'Café' && REWARD_EXAMPLES[i]
-          ? <img src={REWARD_EXAMPLES[i].image} alt="" loading="lazy" />
+          ? <img width="1200" height="896" src={REWARD_EXAMPLES[i].image} alt="" loading="lazy" />
           : <span className="ap-perk-level" aria-hidden="true">{i + 1}</span>}
         <span>{reward.name}<small>{reward.pointsCost} puntos</small></span>
       </div>)}</>}
@@ -126,7 +128,7 @@ export function Journey({ sample, card, cashier }: Demo) {
             <b>0{i+1} {label}</b>
             <div className="ap-slide-body">
               {i === 2 ? <div className="ap-register-shot landing-journey-shot-frame">
-                {cashier ? <img src={cashier} alt={'Caja de ' + sample.config.name} /> :
+                {cashier ? <img {...cashier} alt={'Caja de ' + sample.config.name} /> :
                   <div><strong>Caja de {sample.config.name}</strong><p>Por cada S/ {sample.config.spendPerPoint} de compra, tu cliente recibe un punto.</p></div>}
               </div> : <PhoneScreen sample={sample} card={card} index={i}/>}
             </div>

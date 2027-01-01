@@ -211,9 +211,7 @@ export function LiquidCard({
   const handleCopyCode = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(member.code);
-      }
+      await navigator.clipboard.writeText(member.code);
       setCopiedCode(true);
       if (copyTimerRef.current) {
         window.clearTimeout(copyTimerRef.current);

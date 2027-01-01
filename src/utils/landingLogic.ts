@@ -110,6 +110,7 @@ export function getPlanDisplayPrice(
 export function validateLandingInquiryInput(input: LandingInquiryInput): {
   ok: boolean;
   error?: string;
+  field?: 'name' | 'businessName' | 'email' | 'phone';
   cleaned?: {
     name: string;
     businessName: string;
@@ -128,22 +129,23 @@ export function validateLandingInquiryInput(input: LandingInquiryInput): {
   const notes = input.notes?.trim() || undefined;
 
   if (name.length < 2) {
-    return { ok: false, error: 'Escribe tu nombre completo (mínimo 2 caracteres).' };
+    return { ok: false, field: 'name', error: 'Escribe tu nombre completo (mínimo 2 caracteres).' };
   }
   if (businessName.length < 2) {
-    return { ok: false, error: 'Escribe el nombre de tu negocio o marca.' };
+    return { ok: false, field: 'businessName', error: 'Escribe el nombre de tu negocio o marca.' };
   }
-  if (!email && phoneDigits.length < 7) {
+  if (!email && !phone) {
     return {
       ok: false,
+      field: 'email',
       error: 'Ingresa un correo electrónico o un WhatsApp válido para contactarte.',
     };
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { ok: false, error: 'El correo electrónico no tiene un formato válido.' };
+    return { ok: false, field: 'email', error: 'El correo electrónico no tiene un formato válido.' };
   }
-  if (phone && phoneDigits.length > 0 && phoneDigits.length < 7) {
-    return { ok: false, error: 'El número de WhatsApp debe tener al menos 7 dígitos.' };
+  if (phone && (!/^\+?[\d\s().-]+$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
+    return { ok: false, field: 'phone', error: 'Escribe un número de WhatsApp de 7 a 15 dígitos, sin letras.' };
   }
 
   return {

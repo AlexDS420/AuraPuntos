@@ -53,7 +53,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
             <p>Lanza una promoción con cupos. El cliente reserva desde su celular y muestra el QR en caja.</p>
             <div aria-hidden="true" className="ap-f-art ap-f-promo">
               <div className="ap-f-wide ap-f-brown">
-                <img src={coldBrew} alt="" loading="lazy" />
+                <img width="1200" height="896" src={coldBrew} alt="" loading="lazy" />
                 <span>Promoción de hoy</span><b>2×1 en latte</b>
               </div>
               <div className="ap-f-brown">6 de 20 cupos reservados<div className="ap-f-track"><i /></div></div>
@@ -72,7 +72,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
                 <b>Mis premios</b>
                 {rewards.map(({ title, photo, points }) => (
                   <div className="ap-f-reward" key={title}>
-                    <img src={photo} alt="" loading="lazy" />{title}<span>{points} pts</span>
+                    <img width="1200" height="896" src={photo} alt="" loading="lazy" />{title}<span>{points} pts</span>
                   </div>
                 ))}
               </div>
@@ -81,7 +81,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
                 <div className="ap-f-stamps">{[5, 10, 15, 20, 25, 30].map(n => <span key={n}>{n}</span>)}</div>
               </div>
               <div className="ap-f-red">Próximo premio<b>Capuchino</b><div className="ap-f-track"><i /></div></div>
-              <div><img src={cappuccino} alt="" loading="lazy" /></div>
+              <div><img width="1200" height="896" src={cappuccino} alt="" loading="lazy" /></div>
             </div>
           </article>
           <article className="ap-f-branches">
@@ -89,7 +89,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
             <p>Con Multi-sucursal, protege cada caja con una clave y asigna un PIN a cada cajero.</p>
             <div className="ap-f-art ap-f-branch-art" aria-hidden="true">
               <div>
-                <img src={cafe} alt="" loading="lazy" />
+                <img width="1200" height="896" src={cafe} alt="" loading="lazy" />
                 <span className="ap-f-line"><Store /> Local principal <Check /></span>
               </div>
               <div className="ap-f-purple">

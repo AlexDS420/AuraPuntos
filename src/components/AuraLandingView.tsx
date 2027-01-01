@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { toPng } from 'html-to-image';
+import { toCanvas } from 'html-to-image';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { BUSINESS_TYPE_PRESETS } from '../data/seed';
 import type { AppAspectMode, BusinessType, LoyaltyState } from '../types/loyalty';
@@ -25,11 +25,17 @@ import { Rewards, FAQ, Contact } from './sites/fitpulse-mobile-app-framer-websit
 
 const BUSINESS_TYPES = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[];
 const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+type InquiryError = Pick<ReturnType<typeof validateLandingInquiryInput>, 'field'> & { message: string };
 
 function showSection(id: string, block: ScrollLogicalPosition = 'start') {
   const section = document.getElementById(id);
   section?.focus({ preventScroll: true });
   section?.scrollIntoView({ behavior: motion(), block, inline: 'start' });
+}
+
+async function capturePreview(node: HTMLElement, pixelRatio: number) {
+  const canvas = await toCanvas(node, { pixelRatio, skipFonts: true, backgroundColor: '#f2f2f7' });
+  return { src: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height };
 }
 
 interface AuraLandingViewProps {
@@ -43,12 +49,24 @@ export function AuraLandingView({
 }: AuraLandingViewProps) {
   const root = useRef<HTMLDivElement>(null);
   useSectionReveal(root);
+  // On a direct visit the browser can look for the fragment before React mounts.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith('landing-') && !id.startsWith('ap-')) return;
+    const section = document.getElementById(id);
+    if (!section || !root.current?.contains(section)) return;
+    let cancelled = false;
+    void document.fonts.ready.then(() => {
+      if (!cancelled && window.scrollY === 0 && window.location.hash === '#' + id) {
+        section.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
   const { theme, toggleTheme } = useLandingTheme();
   const [previewAspect, setPreviewAspect] = useState<AppAspectMode>(PREVIEW_INDUSTRIES[0].aspectMode);
   const [previewAccent, setPreviewAccent] = useState(PREVIEW_INDUSTRIES[0].accentHex);
   const [selectedIndustryId, setSelectedIndustryId] = useState<string>('cafe');
-  const [productCardScreenshot, setProductCardScreenshot] = useState<string | null>(null);
-  const [cashierScreenshot, setCashierScreenshot] = useState<string | null>(null);
   const productCardCaptureRef = useRef<HTMLDivElement>(null);
   const cashierCaptureRef = useRef<HTMLDivElement>(null);
 
@@ -63,9 +81,24 @@ export function AuraLandingView({
   const onOpenOwnerLogin = () => openLogin(leadBusinessType);
   const [leadPlan, setLeadPlan] = useState<LandingPlanId>('negocio');
   const [leadNotes, setLeadNotes] = useState('');
-  const [leadError, setLeadError] = useState<string | null>(null);
+  const [leadError, setLeadError] = useState<InquiryError | null>(null);
   const [leadSubmitting, setLeadSubmitting] = useState(false);
   const [leadSuccessMessage, setLeadSuccessMessage] = useState<string | null>(null);
+  const confirmation = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (leadSuccessMessage) confirmation.current?.focus();
+  }, [leadSuccessMessage]);
+
+  const fieldProps = (name: NonNullable<InquiryError['field']>) => ({
+    name,
+    'aria-invalid': leadError?.field === name || undefined,
+    'aria-describedby': leadError?.field === name ? 'lead-error' : undefined,
+  });
+  const errorMessage = (field?: InquiryError['field']) => leadError && leadError.field === field && (
+    <p id="lead-error" role="alert" className="mt-2 rounded-[13px] border border-red-200 px-3.5 py-2.5 text-[13px] font-medium">
+      {leadError.message}
+    </p>
+  );
 
   const selectedIndustry =
     PREVIEW_INDUSTRIES.find((p) => p.id === selectedIndustryId) ?? PREVIEW_INDUSTRIES[0];
@@ -138,14 +171,20 @@ export function AuraLandingView({
     };
   }, [selectedIndustry, previewAccent, previewAspect]);
 
+  // Release the offscreen register after capture. Never show stale images for a new business.
+  const [capture, setCapture] = useState<{
+    sample: typeof previewSample;
+    card: Awaited<ReturnType<typeof capturePreview>> | null;
+    cashier: Awaited<ReturnType<typeof capturePreview>> | null;
+  } | null>(null);
+  const preview = capture?.sample === previewSample ? capture : null;
+
   useEffect(() => {
     const cardNode = productCardCaptureRef.current;
     const cashierNode = cashierCaptureRef.current;
     if (!cardNode || !cashierNode) return;
 
     let isCurrentCapture = true;
-    setCashierScreenshot(null);
-    setProductCardScreenshot(null);
     const captureCard = async () => {
       try {
         if ('fonts' in document) await document.fonts.ready;
@@ -153,23 +192,20 @@ export function AuraLandingView({
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
         });
         if (!isCurrentCapture) return;
-        const captureOptions = {
-          pixelRatio: 2,
-          skipFonts: true,
-          backgroundColor: '#f2f2f7',
-        } as const;
         const [cardImage, cashierImage] = await Promise.allSettled([
-          toPng(cardNode, captureOptions),
-          toPng(cashierNode, { ...captureOptions, pixelRatio: 1 }),
+          capturePreview(cardNode, 2),
+          capturePreview(cashierNode, 1),
         ]);
         if (isCurrentCapture) {
-          setProductCardScreenshot(cardImage.status === 'fulfilled' ? cardImage.value : null);
-          setCashierScreenshot(cashierImage.status === 'fulfilled' ? cashierImage.value : null);
+          setCapture({
+            sample: previewSample,
+            card: cardImage.status === 'fulfilled' ? cardImage.value : null,
+            cashier: cashierImage.status === 'fulfilled' ? cashierImage.value : null,
+          });
         }
       } catch {
         if (isCurrentCapture) {
-          setProductCardScreenshot(null);
-          setCashierScreenshot(null);
+          setCapture({ sample: previewSample, card: null, cashier: null });
         }
       }
     };
@@ -200,11 +236,12 @@ export function AuraLandingView({
       return;
     }
     setLeadPlan(planId);
+    setLeadError(null);
     setLeadSuccessMessage(null);
     showSection('landing-contacto');
   };
 
-  const handleInquirySubmit = async (e: React.FormEvent) => {
+  const handleInquirySubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (leadSubmitting) return;
     setLeadError(null);
@@ -224,7 +261,9 @@ export function AuraLandingView({
       ].filter(Boolean).join('\n'),
     });
     if (!check.ok || !check.cleaned) {
-      setLeadError(check.error ?? 'Revisa los datos ingresados.');
+      setLeadError({ field: check.field, message: check.error ?? 'Revisa los datos ingresados.' });
+      const invalid = check.field && e.currentTarget.elements.namedItem(check.field);
+      if (invalid instanceof HTMLInputElement) invalid.focus();
       return;
     }
 
@@ -241,7 +280,7 @@ export function AuraLandingView({
         message?: string;
       };
       if (!res.ok || !data.ok) {
-        setLeadError(data.error ?? 'No se pudo enviar tu solicitud. Intenta nuevamente.');
+        setLeadError({ message: data.error ?? 'No se pudo enviar tu solicitud. Intenta nuevamente.' });
         return;
       }
       setLeadSuccessMessage(
@@ -253,7 +292,7 @@ export function AuraLandingView({
       setLeadPhone('');
       setLeadNotes('');
     } catch {
-      setLeadError('No se pudo conectar con el servidor. Intenta de nuevo en unos segundos.');
+      setLeadError({ message: 'No se pudo conectar con el servidor. Intenta de nuevo en unos segundos.' });
     } finally {
       setLeadSubmitting(false);
     }
@@ -271,7 +310,7 @@ export function AuraLandingView({
         }} />
         <Intro onChoose={previewIndustry} />
         <Features onRegister={onOpenOwnerRegister} />
-        <Journey sample={previewSample.state} card={productCardScreenshot} cashier={cashierScreenshot} />
+        <Journey sample={previewSample.state} card={preview?.card ?? null} cashier={preview?.cashier ?? null} />
         <Timeline />
         <Impact />
         <BrandPreview
@@ -298,6 +337,8 @@ export function AuraLandingView({
           {leadSuccessMessage ? (
             <div
               role="status"
+              tabIndex={-1}
+              ref={confirmation}
               className="surface-inset flex h-full flex-col justify-center rounded-[20px] p-6 sm:p-8"
             >
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
@@ -320,7 +361,10 @@ export function AuraLandingView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLeadSuccessMessage(null)}
+                  onClick={() => {
+                    setLeadSuccessMessage(null);
+                    requestAnimationFrame(() => document.getElementById('lead-name')?.focus());
+                  }}
                   className="ap-button secondary"
                 >
                   Enviar otra consulta
@@ -328,7 +372,7 @@ export function AuraLandingView({
               </div>
             </div>
           ) : (
-            <form onSubmit={handleInquirySubmit} className="space-y-4" noValidate>
+            <form onSubmit={handleInquirySubmit} className="space-y-4" noValidate aria-busy={leadSubmitting}>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label
@@ -339,16 +383,19 @@ export function AuraLandingView({
                   </label>
                   <input
                     id="lead-name"
+                    {...fieldProps('name')}
+                    autoComplete="name"
                     type="text"
                     value={leadName}
                     onChange={(e) => {
                       setLeadName(e.target.value);
-                      if (leadError) setLeadError(null);
+                      if (leadError?.field === 'name') setLeadError(null);
                     }}
                     placeholder="Nombre y apellido"
                     className="ios-input mt-1.5 min-h-[46px] w-full rounded-[13px] px-3.5 text-[14.5px]"
                     required
                   />
+                  {errorMessage('name')}
                 </div>
                 <div>
                   <label
@@ -359,16 +406,19 @@ export function AuraLandingView({
                   </label>
                   <input
                     id="lead-business"
+                    {...fieldProps('businessName')}
+                    autoComplete="organization"
                     type="text"
                     value={leadBusiness}
                     onChange={(e) => {
                       setLeadBusiness(e.target.value);
-                      if (leadError) setLeadError(null);
+                      if (leadError?.field === 'businessName') setLeadError(null);
                     }}
                     placeholder="Ej. Café Origen"
                     className="ios-input mt-1.5 min-h-[46px] w-full rounded-[13px] px-3.5 text-[14.5px]"
                     required
                   />
+                  {errorMessage('businessName')}
                 </div>
               </div>
 
@@ -382,15 +432,19 @@ export function AuraLandingView({
                   </label>
                   <input
                     id="lead-email"
+                    {...fieldProps('email')}
+                    autoComplete="email"
+                    spellCheck={false}
                     type="email"
                     value={leadEmail}
                     onChange={(e) => {
                       setLeadEmail(e.target.value);
-                      if (leadError) setLeadError(null);
+                      if (leadError?.field === 'email') setLeadError(null);
                     }}
                     placeholder="hola@tunegocio.com"
                     className="ios-input mt-1.5 min-h-[46px] w-full rounded-[13px] px-3.5 text-[14.5px]"
                   />
+                  {errorMessage('email')}
                 </div>
                 <div>
                   <label
@@ -401,15 +455,18 @@ export function AuraLandingView({
                   </label>
                   <input
                     id="lead-phone"
+                    {...fieldProps('phone')}
+                    autoComplete="tel"
                     type="tel"
                     value={leadPhone}
                     onChange={(e) => {
                       setLeadPhone(e.target.value);
-                      if (leadError) setLeadError(null);
+                      if (leadError?.field === 'phone' || (!leadEmail && leadError?.field === 'email')) setLeadError(null);
                     }}
                     placeholder="+51 999 123 456"
                     className="ios-input mt-1.5 min-h-[46px] w-full rounded-[13px] px-3.5 text-[14.5px] tabular-nums"
                   />
+                  {errorMessage('phone')}
                 </div>
               </div>
 
@@ -483,14 +540,7 @@ export function AuraLandingView({
                 />
               </div>
 
-              {leadError && (
-                <p
-                  role="alert"
-                  className="rounded-[13px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800"
-                >
-                  {leadError}
-                </p>
-              )}
+              {errorMessage()}
 
               <button
                 type="submit"
@@ -505,7 +555,7 @@ export function AuraLandingView({
         </div>
       </Contact>
 
-      <div className="landing-capture-stage" aria-hidden="true" inert>
+      {!preview && <div className="landing-capture-stage" aria-hidden="true" inert>
         <div ref={cashierCaptureRef} style={previewCssVars} data-aspect={previewAspect}>
           <CashierView
             state={previewSample.state}
@@ -520,7 +570,7 @@ export function AuraLandingView({
             onSelectTransaction={() => undefined}
           />
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

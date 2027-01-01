@@ -73,6 +73,17 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   const customerGoogle = 'qa-google-customer-credential';
   const adminGoogle = 'qa-google-admin-credential';
 
+  const inquiry = {
+    name: 'Cliente QA', businessName: 'Café QA', email: 'CLIENTE@example.test', phone: '+51 998 123 456',
+    businessType: 'Café', planId: 'negocio', notes: 'Rubro de negocio · Café\nFacturación anual',
+  };
+  await post('/api/landing/inquiry', { ...inquiry, phone: 'incorrecto' }, undefined, 400);
+  await post('/api/landing/inquiry', inquiry, undefined, 201);
+  const savedInquiry = await fixture.db.query('select plan_id, email, phone, message from public.aurapuntos_landing_inquiries');
+  assert.deepEqual(savedInquiry.rows, [{
+    plan_id: inquiry.planId, email: inquiry.email.toLowerCase(), phone: inquiry.phone, message: inquiry.notes,
+  }]);
+
   const owner = await post('/api/owner/google-register', signup, ownerGoogle, 201);
   const { businessId: id } = owner;
   assert.equal((await post('/api/owner/google-login', {}, ownerGoogle)).businessId, id);
@@ -122,6 +133,7 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   });
   const { memberId } = customer.payload;
   const purchase = { type: 'awardPoints', memberId, amount: 12.5, registerId };
+  await action(id, owner.token, { ...purchase, amount: 12.555 }, 400);
   const saleId = randomUUID();
   await action(id, owner.token, purchase, 200, saleId);
   await action(id, owner.token, purchase, 200, saleId);
@@ -131,6 +143,25 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(wallet.state.transactions.filter(({ type }) => type === 'earn').length, 1);
   assert.equal(wallet.state.transactions.find(({ type }) => type === 'earn').amountSpent, 12.5);
   assert.equal((await lookup(id)).state.members.length, 0);
+  const reward = wallet.state.rewards[0];
+  const additional = reward.pointsCost - wallet.state.members[0].points;
+  assert.ok(additional > 0);
+  await action(id, owner.token, { type: 'adjustPoints', memberId, delta: additional, reason: 'Cortesía QA' });
+  const request = await action(id, wallet.token, { type: 'requestReward', memberId, rewardId: reward.id });
+  const approval = { type: 'resolveRedemption', requestId: request.payload.requestId, decision: 'approved' };
+  await action(id, owner.token, { ...approval, decision: 'invalid' }, 400);
+  await action(id, owner.token, { type: 'adjustPoints', memberId, delta: -1, reason: 'Ajuste QA' }, 400);
+  const approvalId = randomUUID();
+  await action(id, owner.token, approval, 200, approvalId);
+  const retry = await action(id, owner.token, approval, 200, approvalId);
+  assert.equal(retry.duplicate, true);
+  assert.equal(retry.state.members[0].points, 0);
+  assert.equal(retry.state.transactions.filter(({ type }) => type === 'redeem').length, 1);
+  const redemption = retry.state.transactions.find(({ type }) => type === 'redeem');
+  const reverse = { type: 'reverseTransaction', transactionId: redemption.id };
+  await action(id, owner.token, reverse);
+  await action(id, owner.token, reverse, 400);
+  assert.equal((await lookup(id, wallet.token)).state.members[0].points, reward.pointsCost);
   await post('/api/customer/password', {
     businessId: other.businessId,
     currentPassword: password,
@@ -197,32 +228,63 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(afterRestart.state.promotions.length, 2);
   assert.equal(afterRestart.state.promotions.find(({ title }) => title === 'Cupo libre QA').totalQuota, null);
   assert.equal(afterRestart.state.members.length, 2);
+  assert.equal(afterRestart.state.members.find((m) => m.id === memberId).points, reward.pointsCost);
+  assert.ok(afterRestart.state.transactions.find((tx) => tx.id === redemption.id).reversedById);
   assert.equal((await lookup(other.businessId)).state.promotions.length, 0);
   const persisted = await fixture.db.query('select count(*)::int as changes from public.aurapuntos_plan_history where business_id = $1', [id]);
   assert.equal(persisted.rows[0].changes, 4);
 });
 
-test('Google devuelve indisponibilidad cuando Supabase Auth no está configurado', async (t) => {
+test('sin Supabase local se oculta Google y el registro por celular es idempotente', async (t) => {
   const cwd = await mkdtemp(join(tmpdir(), 'aurapuntos-auth-disabled-'));
   let app;
   t.after(async () => {
     await app?.stop();
     await rm(cwd, { recursive: true, force: true });
   });
-  app = await startApp('', { cwd, env: { NODE_ENV: 'development' } });
+  app = await startApp('', { cwd, env: {
+    NODE_ENV: 'development', SUPABASE_PUBLISHABLE_KEY: '', SUPABASE_ANON_KEY: '',
+  } });
+  const config = await fetch(`${app.base}/api/auth/config`);
+  assert.equal(config.status, 200);
+  assert.equal(config.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await config.json(), { googleEnabled: false });
   const response = await fetch(`${app.base}/api/owner/google-login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer qa-google-owner-credential' }, body: '{}',
   });
   assert.equal(response.status, 503);
   assert.equal((await response.json()).ok, false);
+  const post = async (path, body, expectedStatus) => {
+    const result = await fetch(app.base + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(result.status, expectedStatus);
+    return result.json();
+  };
+  const { businessId } = await post('/api/owner/register', {
+    businessName: 'Tienda Local QA', ownerName: 'Dueño QA', businessType: 'Tienda',
+    email: 'local-qa@example.test', password, confirmPassword: password,
+  }, 201);
+  const input = { name: 'Cliente QA', phone: '999888777', passwordHash: hashPassword(password), whatsappOptIn: false };
+  const body = { businessId, eventId: randomUUID(), action: { type: 'registerMember', input } };
+  const first = await post('/api/action', body, 200);
+  const retry = await post('/api/action', body, 200);
+  assert.equal(retry.duplicate, true);
+  assert.equal(retry.payload.memberId, first.payload.memberId);
+  assert.ok(retry.payload.token);
+  assert.equal(retry.state.transactions.filter(({ type }) => type === 'welcome').length, 1);
 });
 
 test('La configuración pública de Auth solo expone claves publicables y evita filtrar secretos', async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), 'aurapuntos-auth-config-'));
   const apps = [];
-  t.after(async () => Promise.all(apps.map((app) => app.stop())));
-  const publicApp = await startApp('', { env: {
+  t.after(async () => {
+    await Promise.all(apps.map((app) => app.stop()));
+    await rm(cwd, { recursive: true, force: true });
+  });
+  const publicApp = await startApp('', { cwd, env: {
     NODE_ENV: 'development', SUPABASE_URL: 'https://project.supabase.co',
-    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key', SUPABASE_ANON_KEY: '',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key', SUPABASE_ANON_KEY: '', SUPABASE_GOOGLE_AUTH_ENABLED: 'false',
     SUPABASE_SECRET_KEY: '', SUPABASE_SERVICE_ROLE_KEY: '',
   } });
   apps.push(publicApp);
@@ -233,7 +295,7 @@ test('La configuración pública de Auth solo expone claves publicables y evita 
     url: 'https://project.supabase.co', publishableKey: 'sb_publishable_test_key', googleEnabled: false,
   });
 
-  const enabledApp = await startApp('', { env: {
+  const enabledApp = await startApp('', { cwd, env: {
     NODE_ENV: 'development', SUPABASE_URL: 'https://project.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key', SUPABASE_ANON_KEY: '',
     SUPABASE_SECRET_KEY: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_GOOGLE_AUTH_ENABLED: 'true',
@@ -241,7 +303,7 @@ test('La configuración pública de Auth solo expone claves publicables y evita 
   apps.push(enabledApp);
   assert.equal((await (await fetch(`${enabledApp.base}/api/auth/config`)).json()).googleEnabled, true);
 
-  const unsafeApp = await startApp('', { env: {
+  const unsafeApp = await startApp('', { cwd, env: {
     NODE_ENV: 'development', SUPABASE_URL: 'https://project.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_secret_never_expose', SUPABASE_ANON_KEY: '',
     SUPABASE_SECRET_KEY: '', SUPABASE_SERVICE_ROLE_KEY: '',

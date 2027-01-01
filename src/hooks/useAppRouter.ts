@@ -56,6 +56,7 @@ export function useAppRouter() {
     ) => {
       try {
         const url = new URL(window.location.href);
+        if (nextVista) url.hash = '';
         if (nextVista === 'landing') {
           url.searchParams.delete('business');
           url.searchParams.delete('vista');
@@ -114,18 +115,23 @@ export function useAppRouter() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const selectTab = useCallback((tab: ViewId) => {
-    setActiveTab((prev) => {
-      // Tapping active tab pops to root of that tab (native iOS tab behavior)
-      if (prev === tab) {
-        setStacks((curr) => ({ ...curr, [tab]: [] }));
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'auto' });
-      }
-      return tab;
-    });
+  const selectTab = useCallback((tab: ViewId, resetStack = false) => {
+    const reselected = activeTab === tab;
+    if (resetStack || reselected) {
+      setStacks((curr) => ({ ...curr, [tab]: [] }));
+    }
+    setActiveTab(tab);
     setIsTabBarMinimized(false);
+    const animate = reselected && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: animate ? 'smooth' : 'instant' });
+  }, [activeTab]);
+
+  const resetNavigation = useCallback(() => {
+    setStacks(EMPTY_STACKS);
+    setActiveSheet(null);
+    setActiveTab('inicio');
+    setIsTabBarMinimized(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
   const pushRoute = useCallback((tab: ViewId, destination: RouteDestination) => {
@@ -161,6 +167,7 @@ export function useAppRouter() {
     setEntryMode,
     activeTab,
     selectTab,
+    resetNavigation,
     stacks,
     pushRoute,
     popRoute,

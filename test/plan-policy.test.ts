@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkPlanAction, checkPlanResult, projectPlanState } from '../server/planPolicy.ts';
+import { checkPlanAction, checkPlanResult, projectPlanState, summarizeBranchSales } from '../server/planPolicy.ts';
 import { INITIAL_STATE } from '../src/data/seed.ts';
 import type { LoyaltyState } from '../src/types/loyalty.ts';
 import type { RealtimeAction } from '../src/utils/realtimeLogic.ts';
 import { getPlanDetails, isBusinessPlanId } from '../src/utils/plans.ts';
+
+test('branch totals preserve unassigned sales, cents and points but exclude reversed sales', () => {
+  const sale = INITIAL_STATE.transactions.find((item) => item.type === 'earn')!;
+  const branch = INITIAL_STATE.branches[0];
+  const report = summarizeBranchSales([branch], [
+    { ...sale, branchId: undefined, amountSpent: 12.10, pointsDelta: 2 },
+    { ...sale, branchId: 'previous-branch', amountSpent: 8.20, pointsDelta: 1 },
+    { ...sale, branchId: 'previous-branch', reversedById: 'tx-reversal' },
+    { ...sale, branchId: branch.id, amountSpent: 5.30, pointsDelta: 1 },
+  ]);
+  assert.equal(report.unassignedSales, 2);
+  assert.deepEqual(report.unassigned, { sales: 2, spend: 20.30, points: 3 });
+  assert.equal(report.branches[0].sales, 1);
+  assert.equal(report.branches[0].spend, 5.30);
+});
 
 test('Inicial admits the 50th customer and rejects the 51st; Negocio removes the limit', () => {
   const member = INITIAL_STATE.members[0];

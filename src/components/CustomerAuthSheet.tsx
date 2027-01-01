@@ -450,6 +450,8 @@ export function CustomerAuthSheet({
         }
         onAuthenticated(res.cardCode);
         onClose();
+      } catch {
+        setError('No se pudo iniciar sesión. Revisa tu conexión e inténtalo de nuevo.');
       } finally {
         setSubmitting(false);
       }
@@ -482,11 +484,14 @@ export function CustomerAuthSheet({
       }
       onAuthenticated(res.cardCode);
       onClose();
+    } catch {
+      setError('No se pudo guardar tu cuenta. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
       setSubmitting(false);
     }
   };
 
+  const showCustomerGoogle = googleEnabled && (mode === 'login' || allowGoogleRegistration);
   const sheetTitle =
     role === 'owner'
       ? ownerMode === 'register'
@@ -506,8 +511,8 @@ export function CustomerAuthSheet({
           : 'Paso 3 de 3 · Crea el acceso a tu negocio.'
         : 'Accede al panel de tu negocio.'
       : mode === 'register'
-      ? 'Regístrate con Gmail o con tu número de celular.'
-      : 'Ingresa con tu cuenta de Gmail o tu número de celular.';
+      ? showCustomerGoogle ? 'Regístrate con Gmail o con tu número de celular.' : 'Usa tu celular para crear tu tarjeta.'
+      : showCustomerGoogle ? 'Ingresa con tu cuenta de Gmail o tu número de celular.' : 'Ingresa tu celular y contraseña para ver tu tarjeta.';
 
   return (
     <BottomSheet
@@ -518,17 +523,19 @@ export function CustomerAuthSheet({
     >
       <div className="space-y-3.5">
         {onOwnerAuthenticated && (
-          <div className="flex items-center justify-between gap-2 rounded-[14px] bg-black/[0.04] p-1">
+          <div className="ap-auth-choice" role="group" aria-label="Tipo de cuenta">
             <button
               type="button"
+              aria-pressed={role === 'customer'}
               onClick={() => {
                 setRole('customer');
                 setError(null);
               }}
-              className={`flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-semibold transition-all ${
+              disabled={googleLoading || submitting}
+              className={`flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-semibold transition-colors ${
                 role === 'customer'
-                  ? 'bg-white text-[#111113] shadow-sm'
-                  : 'text-[#5c5c61] hover:text-[#111113]'
+                  ? 'bg-[var(--panel)] text-[var(--ink)] shadow-sm'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
               <User className="h-3.5 w-3.5" aria-hidden="true" />
@@ -536,15 +543,17 @@ export function CustomerAuthSheet({
             </button>
             <button
               type="button"
+              aria-pressed={role === 'owner'}
               onClick={() => {
                 setRole('owner');
                 setError(null);
                 setOfferRegister(false);
               }}
-              className={`flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-semibold transition-all ${
+              disabled={googleLoading || submitting}
+              className={`flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-semibold transition-colors ${
                 role === 'owner'
-                  ? 'bg-white text-[#111113] shadow-sm'
-                  : 'text-[#5c5c61] hover:text-[#111113]'
+                  ? 'bg-[var(--panel)] text-[var(--ink)] shadow-sm'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
               <Store className="h-3.5 w-3.5" aria-hidden="true" />
@@ -560,6 +569,7 @@ export function CustomerAuthSheet({
             size="sm"
             value={mode}
             onChange={(next) => {
+              if (submitting || googleLoading) return;
               setMode(next);
               setError(null);
               setOfferRegister(false);
@@ -592,7 +602,7 @@ export function CustomerAuthSheet({
         <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
           {role === 'customer' ? (
             <>
-              {googleEnabled && (mode === 'login' || allowGoogleRegistration) && <>
+              {showCustomerGoogle && <>
               <GoogleSignInButton
                 enabled
                 label={mode === 'register' ? 'Registrarme con Gmail' : 'Ingresar con Gmail'}
@@ -601,21 +611,21 @@ export function CustomerAuthSheet({
                 disabled={submitting}
               />
 
-              <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6e6e73]">
-                <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
+              <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
+                <span className="h-px flex-1 bg-[var(--soft)]" aria-hidden="true" />
                 <span>o con tu celular</span>
-                <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
+                <span className="h-px flex-1 bg-[var(--soft)]" aria-hidden="true" />
               </div>
               </>}
 
               {mode === 'register' && (
                 <div>
-                  <label htmlFor="auth-name" className="block text-xs font-medium text-[#3a3a3c]">
+                  <label htmlFor="auth-name" className="block text-xs font-medium text-[var(--ink)]">
                     Tu nombre *
                   </label>
                   <div className="relative mt-1.5">
                     <User
-                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
                       aria-hidden="true"
                     />
                     <input
@@ -632,12 +642,12 @@ export function CustomerAuthSheet({
               )}
 
               <div>
-                <label htmlFor="auth-phone" className="block text-xs font-medium text-[#3a3a3c]">
+                <label htmlFor="auth-phone" className="block text-xs font-medium text-[var(--ink)]">
                   Número de celular *
                 </label>
                 <div className="relative mt-1.5">
                   <Phone
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
                     aria-hidden="true"
                   />
                   <input
@@ -650,22 +660,22 @@ export function CustomerAuthSheet({
                     className="ios-input min-h-[50px] w-full rounded-[16px] pl-10 pr-4 text-[16px] font-medium tabular-nums"
                   />
                 </div>
-                <p className="mt-1.5 text-[11.5px] text-[#5c5c61]">
+                <p className="mt-1.5 text-[11.5px] text-[var(--muted)]">
                   Si no es de Perú, escríbelo con + y el código del país.
                 </p>
               </div>
 
               <div>
-                <label htmlFor="auth-password" className="block text-xs font-medium text-[#3a3a3c]">
+                <label htmlFor="auth-password" className="block text-xs font-medium text-[var(--ink)]">
                   {mode === 'register' ? 'Crea tu contraseña *' : 'Tu contraseña *'}
                 </label>
                 <div className="relative mt-1.5">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
                     aria-hidden="true"
                   />
                   <input
-                    id="auth-password"
+                    id="auth-password" maxLength={64}
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                     value={password}
@@ -677,7 +687,7 @@ export function CustomerAuthSheet({
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                    className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#5c5c61] hover:bg-black/[0.06] hover:text-[#111113]"
+                    className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -689,12 +699,12 @@ export function CustomerAuthSheet({
               </div>
 
               {mode === 'register' && allowWhatsApp && (
-                <label className="flex min-h-[52px] cursor-pointer items-start gap-3 rounded-[16px] bg-black/[0.045] px-3.5 py-3 text-[12.5px] leading-snug text-[#1d1d1f]">
+                <label className="flex min-h-[52px] cursor-pointer items-start gap-3 rounded-[16px] bg-[var(--soft)] px-3.5 py-3 text-[12.5px] leading-snug text-[var(--ink)]">
                   <input
                     type="checkbox"
                     checked={whatsappOptIn}
                     onChange={(e) => setWhatsappOptIn(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#111113]"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--action)]"
                   />
                   <span>
                     Quiero que <strong>{businessName}</strong> me escriba por WhatsApp sobre puntos,
@@ -713,19 +723,19 @@ export function CustomerAuthSheet({
                 disabled={submitting}
               />}
 
-              <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6e6e73]">
-                <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
+              <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
+                <span className="h-px flex-1 bg-[var(--soft)]" aria-hidden="true" />
                 <span>o con correo y contraseña</span>
-                <span className="h-px flex-1 bg-black/[0.08]" aria-hidden="true" />
+                <span className="h-px flex-1 bg-[var(--soft)]" aria-hidden="true" />
               </div>
 
               <div>
-                <label htmlFor="sheet-owner-email" className="block text-xs font-medium text-[#3a3a3c]">
+                <label htmlFor="sheet-owner-email" className="block text-xs font-medium text-[var(--ink)]">
                   Correo electrónico *
                 </label>
                 <div className="relative mt-1.5">
                   <Mail
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
                     aria-hidden="true"
                   />
                   <input
@@ -744,12 +754,12 @@ export function CustomerAuthSheet({
               </div>
 
               <div>
-                <label htmlFor="sheet-owner-password" className="block text-xs font-medium text-[#3a3a3c]">
+                <label htmlFor="sheet-owner-password" className="block text-xs font-medium text-[var(--ink)]">
                   Contraseña *
                 </label>
                 <div className="relative mt-1.5">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
                     aria-hidden="true"
                   />
                   <input
@@ -768,7 +778,7 @@ export function CustomerAuthSheet({
                     type="button"
                     onClick={() => setShowOwnerPassword((prev) => !prev)}
                     aria-label={showOwnerPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                    className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#5c5c61] hover:bg-black/[0.06] hover:text-[#111113]"
+                    className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)]"
                   >
                     {showOwnerPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -779,7 +789,7 @@ export function CustomerAuthSheet({
                 </div>
               </div>
 
-              <div className="rounded-[14px] bg-black/[0.035] px-3.5 py-2.5 text-[12px] text-[#5c5c61]">
+              <div className="rounded-[14px] bg-[var(--soft)] px-3.5 py-2.5 text-[12px] text-[var(--muted)]">
                 ¿Nuevo negocio? Cambia a{' '}
                 <button
                   type="button"
@@ -789,7 +799,7 @@ export function CustomerAuthSheet({
                     setRegisterStep(1);
                     setError(null);
                   }}
-                  className="cursor-pointer font-semibold text-[#111113] underline underline-offset-2"
+                  className="cursor-pointer font-semibold text-[var(--ink)] underline underline-offset-2"
                 >
                   Crear mi negocio
                 </button>{' '}
@@ -847,7 +857,7 @@ export function CustomerAuthSheet({
                     setError(null);
                     setOfferRegister(false);
                   }}
-                  className="cursor-pointer font-semibold text-[#111113] underline underline-offset-2"
+                  className="cursor-pointer font-semibold text-[var(--ink)] underline underline-offset-2"
                 >
                   Ir a «Guarda tu cuenta» con este número
                 </button>
@@ -865,7 +875,7 @@ export function CustomerAuthSheet({
                     setRegisterStep((prev) => (prev > 1 ? ((prev - 1) as OwnerRegisterStep) : 1));
                     setError(null);
                   }}
-                  className="btn-secondary inline-flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] px-4 text-[14px] font-semibold text-[#111113]"
+                  className="btn-secondary inline-flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] px-4 text-[14px] font-semibold text-[var(--ink)]"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   Atrás
@@ -897,7 +907,7 @@ export function CustomerAuthSheet({
                 >
                   <ThreeUISparkleIcon className="h-4 w-4" />
                   <ThreeUIAnimatedText
-                    text={submitting ? 'Creando...' : 'Crear mi negocio'}
+                    text={submitting ? 'Creando…' : 'Crear mi negocio'}
                   />
                 </button>
               )}
@@ -913,7 +923,7 @@ export function CustomerAuthSheet({
               <ThreeUIAnimatedText
                 text={
                   submitting
-                    ? 'Validando...'
+                    ? 'Validando…'
                     : role === 'owner'
                     ? 'Entrar al panel'
                     : mode === 'register'
@@ -925,7 +935,7 @@ export function CustomerAuthSheet({
           )}
 
           {role === 'customer' && (
-            <p className="text-center text-[11.5px] leading-relaxed text-[#5c5c61]">
+            <p className="text-center text-[11.5px] leading-relaxed text-[var(--muted)]">
               Al {mode === 'register' ? 'guardarla' : 'ingresar'} autorizas el uso de tu cuenta para
               tus puntos y premios, según la política de privacidad.
             </p>

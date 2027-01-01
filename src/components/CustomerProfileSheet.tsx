@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Camera,
@@ -85,21 +85,6 @@ export function CustomerProfileSheet({
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setName(member.name);
-    setEmail(member.email ?? '');
-    setPhone(member.phone ?? '');
-    setAvatarUrl(member.avatarUrl ?? '');
-    setWhatsappOptIn(member.whatsappOptIn);
-    setError(null);
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmNewPassword('');
-    setPasswordError(null);
-    setPasswordSuccess(false);
-  }, [open, member]);
-
   const resolvedMemberships = useMemo<CustomerBusinessMembership[]>(() => {
     if (memberships && memberships.length > 0) {
       return memberships;
@@ -173,22 +158,58 @@ export function CustomerProfileSheet({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || uploadingPhoto) return;
     setError(null);
     setSaving(true);
-    const res = await onSave({
-      name: name.trim(),
-      phone: phone.trim(),
-      email: email.trim() || undefined,
-      avatarUrl: avatarUrl || null,
-      whatsappOptIn,
-    });
-    setSaving(false);
-    if (!res.ok) {
-      setError(res.error ?? 'Revisa tus datos antes de guardar.');
+    try {
+      const res = await onSave({
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim() || undefined,
+        avatarUrl: avatarUrl || null,
+        whatsappOptIn,
+      });
+      if (!res.ok) {
+        setError(res.error ?? 'Revisa tus datos antes de guardar.');
+        return;
+      }
+      onClose();
+    } catch {
+      setError('No se pudo guardar tu perfil. Revisa tu conexión e inténtalo de nuevo.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePasswordChange = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (savingPassword) return;
+    setPasswordError(null);
+    setPasswordSuccess(false);
+    if (newPassword.length < 4 || newPassword.length > 64) {
+      setPasswordError('La nueva contraseña debe tener entre 4 y 64 caracteres.');
       return;
     }
-    onClose();
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('Las contraseñas nuevas no coinciden.');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      const result = await onChangePassword(currentPassword, newPassword);
+      if (!result.ok) {
+        setPasswordError(result.error ?? 'No se pudo cambiar la contraseña.');
+        return;
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPasswordSuccess(true);
+    } catch {
+      setPasswordError('No se pudo actualizar tu contraseña. Revisa tu conexión e inténtalo de nuevo.');
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   return (
@@ -196,7 +217,7 @@ export function CustomerProfileSheet({
       open={open}
       title="Mi perfil"
       subtitle="Consulta tu tarjeta y actualiza los datos de tu cuenta."
-      dirty={isDirty}
+      dirty={isDirty || !!(currentPassword || newPassword || confirmNewPassword)}
       onClose={onClose}
     >
       <div className="space-y-5">
@@ -204,12 +225,12 @@ export function CustomerProfileSheet({
         <section aria-label="Negocios donde estás registrado" className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-[13px] font-bold tracking-[-0.01em] text-[#111113]">
+              <h3 className="text-[13px] font-bold tracking-[-0.01em] text-[var(--ink)]">
                 {otherBusinessesCount > 0
                   ? `Tus negocios en AuraPuntos (${resolvedMemberships.length})`
                   : 'Negocio registrado'}
               </h3>
-              <p className="text-[11.5px] text-[#5c5c61]">
+              <p className="text-[11.5px] text-[var(--muted)]">
                 {membershipsLoading
                   ? 'Consultando tu tarjeta…'
                   : otherBusinessesCount > 0
@@ -230,11 +251,11 @@ export function CustomerProfileSheet({
                 return (
                   <div
                     key={biz.businessId}
-                    className="surface-inset flex items-center justify-between gap-3 rounded-[16px] border border-black/[0.08] px-3.5 py-3"
+                    className="surface-inset flex items-center justify-between gap-3 rounded-[16px] border border-[var(--line)] px-3.5 py-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div
-                        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-black/[0.08]"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-[var(--line)]"
                         style={{
                           backgroundColor: biz.logoUrl ? '#ffffff' : biz.accentColor,
                           color: biz.logoUrl ? '#111113' : getContrastTextHex(biz.accentColor),
@@ -242,7 +263,7 @@ export function CustomerProfileSheet({
                       >
                         {biz.logoUrl ? (
                           <img
-                            src={biz.logoUrl}
+                            src={biz.logoUrl} width="44" height="44"
                             alt={biz.businessName}
                             className="h-full w-full object-cover"
                           />
@@ -252,25 +273,25 @@ export function CustomerProfileSheet({
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-[13.5px] font-semibold text-[#111113]">
+                          <span className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
                             {biz.businessName}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-black/[0.08] px-2 py-0.5 text-[10.5px] font-semibold text-[#111113]">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink)]">
                             <Check className="h-2.5 w-2.5" aria-hidden="true" />
                             Actual
                           </span>
                         </div>
-                        <p className="mt-0.5 truncate text-[11.5px] text-[#5c5c61]">
+                        <p className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]">
                           {biz.businessType} · <span className="font-mono">{biz.cardCode}</span>
                         </p>
                       </div>
                     </div>
 
                     <div className="shrink-0 text-right">
-                      <p className="text-[13px] font-bold text-[#111113] tabular-nums">
+                      <p className="text-[13px] font-bold text-[var(--ink)] tabular-nums">
                         {biz.points} pts
                       </p>
-                      <p className="text-[11px] text-[#5c5c61] tabular-nums">
+                      <p className="text-[11px] text-[var(--muted)] tabular-nums">
                         {biz.visits} {biz.visits === 1 ? 'visita' : 'visitas'}
                       </p>
                     </div>
@@ -287,11 +308,11 @@ export function CustomerProfileSheet({
                     onClose();
                   }}
                   aria-label={`Cambiar a ${biz.businessName}, ${statsText}`}
-                  className="btn-secondary flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 rounded-[16px] px-3.5 py-3 text-left transition-all hover:border-black/20"
+                  className="btn-secondary flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 rounded-[16px] px-3.5 py-3 text-left transition-colors hover:border-black/20"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div
-                      className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-black/[0.08]"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-[var(--line)]"
                       style={{
                         backgroundColor: biz.logoUrl ? '#ffffff' : biz.accentColor,
                         color: biz.logoUrl ? '#111113' : getContrastTextHex(biz.accentColor),
@@ -299,7 +320,7 @@ export function CustomerProfileSheet({
                     >
                       {biz.logoUrl ? (
                         <img
-                          src={biz.logoUrl}
+                          src={biz.logoUrl} width="44" height="44"
                           alt={biz.businessName}
                           className="h-full w-full object-cover"
                         />
@@ -308,10 +329,10 @@ export function CustomerProfileSheet({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-[#111113]">
+                      <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
                         {biz.businessName}
                       </p>
-                      <p className="mt-0.5 truncate text-[11.5px] text-[#5c5c61]">
+                      <p className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]">
                         {biz.businessType} · <span className="font-mono">{biz.cardCode}</span>
                       </p>
                     </div>
@@ -319,14 +340,14 @@ export function CustomerProfileSheet({
 
                   <div className="flex shrink-0 items-center gap-2.5">
                     <div className="text-right">
-                      <p className="text-[13px] font-bold text-[#111113] tabular-nums">
+                      <p className="text-[13px] font-bold text-[var(--ink)] tabular-nums">
                         {biz.points} pts
                       </p>
-                      <p className="text-[11px] font-medium text-[#3a3a3c]">
+                      <p className="text-[11px] font-medium text-[var(--ink)]">
                         Ver movimientos
                       </p>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#3a3a3c]" aria-hidden="true" />
+                    <ArrowRight className="h-4 w-4 text-[var(--ink)]" aria-hidden="true" />
                   </div>
                 </button>
               );
@@ -334,14 +355,14 @@ export function CustomerProfileSheet({
           </div>
         </section>
 
-        <form onSubmit={handleSubmit} className="space-y-4 border-t border-black/[0.08] pt-4" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-4 border-t border-[var(--line)] pt-4" noValidate>
           {/* Foto de perfil */}
           <div className="surface-inset flex items-center gap-4 rounded-[18px] p-4">
             <div className="relative h-16 w-16 shrink-0">
               <div className="brand-fill flex h-16 w-16 items-center justify-center overflow-hidden rounded-full text-lg font-bold ring-2 ring-[var(--accent-primary)]">
                 {avatarUrl ? (
                   <img
-                    src={avatarUrl}
+                    src={avatarUrl} width="64" height="64"
                     alt={name || member.name}
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
@@ -367,7 +388,7 @@ export function CustomerProfileSheet({
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 onChange={handlePhotoChange}
-                className="sr-only"
+                hidden
                 aria-label="Subir foto de perfil"
               />
               <div className="flex flex-wrap items-center gap-2">
@@ -375,7 +396,7 @@ export function CustomerProfileSheet({
                   type="button"
                   disabled={uploadingPhoto}
                   onClick={() => fileInputRef.current?.click()}
-                  className="btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-semibold text-[#111113]"
+                  className="btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-semibold text-[var(--ink)]"
                 >
                   <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                   {uploadingPhoto ? 'Subiendo…' : avatarUrl ? 'Cambiar foto' : 'Subir foto'}
@@ -385,25 +406,25 @@ export function CustomerProfileSheet({
                     type="button"
                     onClick={() => setAvatarUrl('')}
                     aria-label="Quitar foto de perfil"
-                    className="btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-[11px] px-2.5 text-[12px] font-semibold text-[#5c5c61] hover:text-red-700"
+                    className="btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-[11px] px-2.5 text-[12px] font-semibold text-[var(--muted)] hover:text-red-700"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Quitar
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-[#6e6e73]">JPG, PNG o WebP · Código {member.code}</p>
+              <p className="text-[11px] text-[var(--muted)]">JPG, PNG o WebP · Código {member.code}</p>
             </div>
           </div>
 
           {/* Nombre */}
           <div>
-            <label htmlFor="profile-name" className="block text-xs font-semibold text-[#3a3a3c]">
+            <label htmlFor="profile-name" className="block text-xs font-semibold text-[var(--ink)]">
               Nombre completo *
             </label>
             <div className="relative mt-1.5">
               <User
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
                 aria-hidden="true"
               />
               <input
@@ -425,12 +446,12 @@ export function CustomerProfileSheet({
 
           {/* Correo */}
           <div>
-            <label htmlFor="profile-email" className="block text-xs font-semibold text-[#3a3a3c]">
+            <label htmlFor="profile-email" className="block text-xs font-semibold text-[var(--ink)]">
               Correo electrónico
             </label>
             <div className="relative mt-1.5">
               <Mail
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
                 aria-hidden="true"
               />
               <input
@@ -450,12 +471,12 @@ export function CustomerProfileSheet({
 
           {/* WhatsApp */}
           <div>
-            <label htmlFor="profile-phone" className="block text-xs font-semibold text-[#3a3a3c]">
+            <label htmlFor="profile-phone" className="block text-xs font-semibold text-[var(--ink)]">
               WhatsApp {member.googleAuth ? '(opcional)' : '*'}
             </label>
             <div className="relative mt-1.5">
               <Phone
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c5c61]"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
                 aria-hidden="true"
               />
               <input
@@ -471,17 +492,17 @@ export function CustomerProfileSheet({
                 className="ios-input min-h-[48px] w-full rounded-[14px] pl-10 pr-4 text-[15px] tabular-nums"
               />
             </div>
-            <p className="mt-1 text-[11px] text-[#6e6e73]">
+            <p className="mt-1 text-[11px] text-[var(--muted)]">
               Si no es de Perú, escríbelo con + y el código del país.
             </p>
           </div>
 
-          {(allowWhatsApp || member.whatsappOptIn) && <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-[14px] bg-black/[0.04] px-3.5 py-2.5 text-[12.5px] leading-snug text-[#1d1d1f]">
+          {(allowWhatsApp || member.whatsappOptIn) && <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-[14px] bg-[var(--soft)] px-3.5 py-2.5 text-[12.5px] leading-snug text-[var(--ink)]">
             <input
               type="checkbox"
               checked={whatsappOptIn}
               onChange={(e) => setWhatsappOptIn(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#111113]"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--action)]"
             />
             <span>
               Recibir avisos por WhatsApp de <strong>{businessName}</strong> sobre mis puntos y
@@ -508,58 +529,35 @@ export function CustomerProfileSheet({
           </button>
         </form>
 
-        <section aria-label="Cambiar contraseña" className="space-y-3 border-t border-black/[0.08] pt-4">
+        <form onSubmit={handlePasswordChange} noValidate aria-label="Cambiar contraseña" className="space-y-3 border-t border-[var(--line)] pt-4">
           <div>
-            <h3 className="text-[14px] font-semibold text-[#111113]">Contraseña de tu cuenta</h3>
-            <p className="mt-1 text-[11.5px] text-[#6e6e73]">Déjala vacía si todavía no habías creado una contraseña.</p>
+            <h3 className="text-[14px] font-semibold text-[var(--ink)]">Contraseña de tu cuenta</h3>
+            <p className="mt-1 text-[11.5px] text-[var(--muted)]">Si aún no tenías contraseña, deja vacío el campo de contraseña actual.</p>
           </div>
           <div>
-            <label htmlFor="customer-current-password" className="block text-xs font-semibold text-[#3a3a3c]">Contraseña actual</label>
+            <label htmlFor="customer-current-password" className="block text-xs font-semibold text-[var(--ink)]">Contraseña actual</label>
             <input id="customer-current-password" type="password" autoComplete="current-password" maxLength={64} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="customer-new-password" className="block text-xs font-semibold text-[#3a3a3c]">Nueva contraseña</label>
+              <label htmlFor="customer-new-password" className="block text-xs font-semibold text-[var(--ink)]">Nueva contraseña</label>
               <input id="customer-new-password" type="password" autoComplete="new-password" minLength={4} maxLength={64} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" />
             </div>
             <div>
-              <label htmlFor="customer-confirm-password" className="block text-xs font-semibold text-[#3a3a3c]">Repite la nueva contraseña</label>
+              <label htmlFor="customer-confirm-password" className="block text-xs font-semibold text-[var(--ink)]">Repite la nueva contraseña</label>
               <input id="customer-confirm-password" type="password" autoComplete="new-password" minLength={4} maxLength={64} value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[14px]" />
             </div>
           </div>
           {passwordError && <p role="alert" className="rounded-[13px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium text-red-800">{passwordError}</p>}
           {passwordSuccess && <p role="status" className="rounded-[13px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[13px] font-medium text-emerald-800">Contraseña actualizada correctamente.</p>}
           <button
-            type="button"
-            disabled={savingPassword || !newPassword}
-            onClick={async () => {
-              setPasswordError(null);
-              setPasswordSuccess(false);
-              if (newPassword.length < 4 || newPassword.length > 64) {
-                setPasswordError('La nueva contraseña debe tener entre 4 y 64 caracteres.');
-                return;
-              }
-              if (newPassword !== confirmNewPassword) {
-                setPasswordError('Las contraseñas nuevas no coinciden.');
-                return;
-              }
-              setSavingPassword(true);
-              const result = await onChangePassword(currentPassword, newPassword);
-              setSavingPassword(false);
-              if (!result.ok) {
-                setPasswordError(result.error ?? 'No se pudo cambiar la contraseña.');
-                return;
-              }
-              setCurrentPassword('');
-              setNewPassword('');
-              setConfirmNewPassword('');
-              setPasswordSuccess(true);
-            }}
+            type="submit"
+            disabled={savingPassword}
             className="btn-secondary inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-[14px] px-4 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           >
             {savingPassword ? 'Guardando…' : 'Actualizar contraseña'}
           </button>
-        </section>
+        </form>
       </div>
     </BottomSheet>
   );

@@ -20,6 +20,7 @@ import { getPlanDetails } from '../utils/plans';
 import { compressImageFileToDataUrl } from '../utils/imageUpload';
 import {
   calculatePointsForPurchase,
+  parsePurchaseAmount,
   calculateRewardBudget,
   formatCurrency,
   formatDateTime,
@@ -661,7 +662,7 @@ export function AppSheets({
   if (sheet.type === 'awardSheet') {
     const member = state.members.find((m) => m.id === sheet.memberId);
     if (!member) return null;
-    const numericAmount = Number(amount.replace(/[^\d]/g, '')) || 0;
+    const numericAmount = parsePurchaseAmount(amount);
     const earned = calculatePointsForPurchase(
       numericAmount,
       state.config.spendPerPoint,
@@ -679,7 +680,7 @@ export function AppSheets({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (submittingSheet) return;
+            if (submittingSheet || earned <= 0) return;
             setSubmittingSheet(true);
             const res = await onAwardPoints(
               member.id,
@@ -702,10 +703,9 @@ export function AppSheets({
             </label>
             <input
               id="sheet-award-amount"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
+              type="text"
+              inputMode="decimal"
+              aria-invalid={Boolean(amount && !numericAmount)}
               value={amount}
               onChange={(e) => {
                 setAmount(e.target.value);
@@ -714,6 +714,9 @@ export function AppSheets({
               className="ios-input mt-1.5 min-h-[54px] w-full rounded-[14px] px-4 text-2xl font-bold tabular-nums"
               autoFocus
             />
+              {amount && !numericAmount && (
+                <p role="alert" className="mt-1 text-sm text-red-700">Escribe un importe positivo con hasta dos decimales, por ejemplo 12,50.</p>
+              )}
             <div className="mt-2.5 flex flex-wrap gap-2">
               {businessPreset.quickAmounts.map((preset) => {
                 const active = numericAmount === preset;
@@ -779,7 +782,7 @@ export function AppSheets({
 
           <button
             type="submit"
-            disabled={earned <= 0}
+            disabled={submittingSheet || earned <= 0}
             className="glass-tinted inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[16px] px-5 text-[15px] font-semibold"
           >
             {earned > 0 && <ThreeUISparkleIcon className="h-4 w-4" />}
@@ -1142,6 +1145,7 @@ export function AppSheets({
             </div>
           </dl>
 
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {canReverse && (
             <div className="pt-1">
               {confirmReverse ? (
@@ -1157,6 +1161,7 @@ export function AppSheets({
                         if (submittingSheet) return;
                         setSubmittingSheet(true);
                         const result = await onReverseTransaction(tx.id);
+                        if (!result.ok) setError(result.error ?? "No se pudo anular el movimiento.");
                         setSubmittingSheet(false);
                         if (result.ok) onClose();
                       }}
@@ -1166,7 +1171,7 @@ export function AppSheets({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setConfirmReverse(false)}
+                      onClick={() => { setConfirmReverse(false); setError(null); }}
                       className="min-h-[44px] cursor-pointer rounded-[12px] bg-white px-4 text-sm font-medium text-[#111113] ring-1 ring-black/10"
                     >
                       Cancelar

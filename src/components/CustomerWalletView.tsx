@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
+  ArrowRight,
   ArrowUpRight,
   Bell,
-  Check,
   CheckCircle2,
   Clock3,
   Copy,
   CreditCard,
   Gift,
   History,
+  Link2,
   LogOut,
   MapPin,
   Pencil,
@@ -17,18 +18,20 @@ import {
   SearchX,
   Store,
   UserRound,
-  Zap,
 } from 'lucide-react';
 import { getBusinessTypePreset } from '../data/seed';
 import { CustomerBusinessMembership, LoyaltyState } from '../types/loyalty';
-import { buildCardUrl, findMemberByCardCode, formatRelativeDate, getNextRewardProgress } from '../utils/loyaltyLogic';
+import { buildCardUrl, findMemberByCardCode, formatRelativeDate } from '../utils/loyaltyLogic';
 import { normalizeAccentColor } from '../utils/paletteLogic';
 import { buildUnifiedMovements } from '../utils/realtimeLogic';
 import { getPlanDetails } from '../utils/plans';
 import { CustomerAuthSheet, OwnerAuthSuccessPayload } from './CustomerAuthSheet';
 import { CustomerProfileSheet } from './CustomerProfileSheet';
 import { CustomerPromotionsSection } from './CustomerPromotionsSection';
-import { BUSINESS_ICONS, LiquidCard } from './LiquidCard';
+import { BUSINESS_ICONS } from './LiquidCard';
+import { customerPassDetails, DashboardPass } from './DashboardPass';
+import { ThemeSwitch } from './ThemeSwitch';
+import './wallet.css';
 import { QrCodeSvg } from './QrCodeSvg';
 import { RewardCard } from './RewardCard';
 import {
@@ -45,8 +48,8 @@ interface CustomerWalletViewProps {
   openLogin?: boolean;
   mode: 'guest' | 'card' | 'register';
   memberCode?: string;
-  onToggleCheckIn: (memberId: string, checkedIn: boolean) => void;
-  onRequestReward: (memberId: string, rewardId: string) => void;
+  onToggleCheckIn: (memberId: string, checkedIn: boolean) => Promise<void>;
+  onRequestReward: (memberId: string, rewardId: string) => Promise<void>;
   onLoginCustomer: (
     phone: string,
     password: string,
@@ -126,9 +129,11 @@ export function CustomerWalletView({
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
   const [activeSection, setActiveSection] = useState<CustomerSectionId>('tarjeta');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [requestingReward, setRequestingReward] = useState<string>();
+  const [scrolled, setScrolled] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(24);
   const manualScrollUntilRef = useRef<number>(0);
-  const copyTimerRef = useRef<number | null>(null);
 
   const businessPreset = getBusinessTypePreset(state.config.type);
   const BusinessIcon = BUSINESS_ICONS[businessPreset.icon] ?? Store;
@@ -150,8 +155,11 @@ export function CustomerWalletView({
         .sort((a, b) => a.pointsCost - b.pointsCost),
     [state.rewards],
   );
-  const firstReward = activeRewards[0];
   const isCardPanel = mode === 'card' && Boolean(member);
+
+  const { passProps, rewardProgress, availablePoints, reservedPoints, pendingIds } =
+    customerPassDetails(state, member);
+  const { targetReward, pointsMissing } = rewardProgress;
 
   const openAuth = (targetMode: 'login' | 'register') => {
     setAuthInitialMode(targetMode);
@@ -159,27 +167,18 @@ export function CustomerWalletView({
   };
 
   useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleCopyMemberCode = (code: string) => {
-    onCopyText(code, 'Código de socio');
-    setCopiedCode(true);
-    if (copyTimerRef.current) {
-      window.clearTimeout(copyTimerRef.current);
-    }
-    copyTimerRef.current = window.setTimeout(() => setCopiedCode(false), 1800);
-  };
+    setHistoryFilter('all');
+    setHistoryLimit(24);
+    setActiveSection('tarjeta');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [member?.id]);
 
   const scrollToSection = useCallback((sectionId: CustomerSectionId) => {
     setActiveSection(sectionId);
     manualScrollUntilRef.current = Date.now() + 1000;
     const el = document.getElementById(`cliente-${sectionId}`);
     if (!el) return;
+    el.focus({ preventScroll: true });
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -190,20 +189,18 @@ export function CustomerWalletView({
   }, []);
 
   useEffect(() => {
-    if (!isCardPanel) return;
     let rafId = 0;
 
     const updateActiveFromScroll = () => {
       rafId = 0;
-      if (Date.now() < manualScrollUntilRef.current) return;
+      setScrolled(window.scrollY > 20);
+      if (!isCardPanel || Date.now() < manualScrollUntilRef.current) return;
 
       const ids: CustomerSectionId[] = ['tarjeta', 'qr', 'premios', 'historial'];
       const nearBottom =
         window.innerHeight + window.scrollY >=
         document.documentElement.scrollHeight - 24;
-      const premiosTop =
-        document.getElementById('cliente-premios')?.getBoundingClientRect().top ?? 999;
-      if (nearBottom && premiosTop < 64) {
+      if (nearBottom && window.scrollY > 0) {
         setActiveSection('historial');
         return;
       }
@@ -216,6 +213,7 @@ export function CustomerWalletView({
         const el = document.getElementById(`cliente-${id}`);
         if (!el) continue;
         const rect = el.getBoundingClientRect();
+        if (id === 'qr' && window.matchMedia('(min-width: 900px)').matches) continue;
         const dist = Math.abs(rect.top - anchorY);
         if (rect.top <= anchorY + 80 && dist < bestDist) {
           bestDist = dist;
@@ -242,91 +240,69 @@ export function CustomerWalletView({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
-  }> = useMemo(() => {
-    const unlockedCount = member
-      ? getNextRewardProgress(member.points, state.rewards).unlockedCount
-      : 0;
-    return [
-      { id: 'tarjeta', label: 'Tarjeta', icon: CreditCard },
-      { id: 'qr', label: 'Mi QR', icon: QrCode },
-      {
-        id: 'premios',
-        label: 'Premios',
-        icon: Gift,
-        badge: unlockedCount,
-      },
-      { id: 'historial', label: 'Historial', icon: History },
-    ];
-  }, [member, state.rewards]);
+  }> = [
+    { id: 'tarjeta', label: 'Tarjeta', icon: CreditCard },
+    { id: 'qr', label: 'Mi QR', icon: QrCode },
+    { id: 'premios', label: 'Premios', icon: Gift, badge: rewardProgress.unlockedCount },
+    { id: 'historial', label: 'Historial', icon: History },
+  ];
+
+  const pass = (
+    <DashboardPass
+      {...passProps}
+      onTicketClick={member
+        ? () => scrollToSection(!targetReward && reservedPoints ? 'historial' : 'premios')
+        : () => openAuth('register')}
+      caption={member
+        ? <>
+            {reservedPoints > 0
+              ? `${member.points} en total · ${reservedPoints} en espera de caja`
+              : `${member.visits} ${member.visits === 1 ? 'visita' : 'visitas'}`}
+            {state.config.doublePointsActive && ' · Puntos dobles'}
+          </>
+        : availablePoints > 0
+          ? `${availablePoints} ${availablePoints === 1 ? 'punto' : 'puntos'} de bienvenida`
+          : 'Tu tarjeta digital'}
+    />
+  );
 
   const renderHeader = (rightSlot?: React.ReactNode, centerNav?: React.ReactNode) => (
-    <>
-      <div className="scroll-edge-top no-print" aria-hidden="true" />
-      <header className="no-print pointer-events-none sticky top-0 z-40 px-3 pt-[max(0.45rem,env(safe-area-inset-top))] sm:px-6 sm:pt-3">
-        <div className="threeui-header-bar pointer-events-auto mx-auto flex h-[48px] max-w-[1040px] items-center justify-between gap-4 rounded-full px-4 sm:h-[56px] sm:px-5">
-          {/* Zone 1: Brand mark */}
-          <button
-            type="button"
-            onClick={() => {
-              if (isCardPanel) {
-                scrollToSection('tarjeta');
-              } else {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
-            className="inline-flex min-w-0 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-[16px] font-bold tracking-[-0.03em] sm:text-[17px]"
-            style={{ color: 'var(--brand-fill-ink)' }}
-          >
-            {state.config.logoUrl ? (
-              <img
-                src={state.config.logoUrl}
-                alt={state.config.name}
-                className="h-7 w-7 shrink-0 rounded-full border object-cover sm:h-8 sm:w-8"
-                style={{ borderColor: 'var(--brand-fill-border)' }}
-              />
-            ) : (
-              <ThreeUISparkleIcon lit className="h-[18px] w-[18px] sm:h-[20px] sm:w-[20px]" />
-            )}
-            <span className="max-w-[150px] truncate sm:max-w-[200px]">
-              <ThreeUIAnimatedText text={state.config.logoUrl ? state.config.name : 'AuraPuntos'} />
-            </span>
+    <header className="wallet-header no-print" data-scrolled={scrolled}>
+      <button type="button" className="wallet-business" title={state.config.name}
+        onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}>
+        {state.config.logoUrl
+          ? <img src={state.config.logoUrl} alt="" width="38" height="38" />
+          : <span className="ap-mark" aria-hidden="true"><BusinessIcon /></span>}
+        <span>{state.config.name}</span>
+      </button>
+      {centerNav}
+      <div className="wallet-actions">
+        <ThemeSwitch />
+        {rightSlot ?? (
+          <button type="button" onClick={() => openAuth('login')} className="wallet-control">
+            <UserRound size={16} aria-hidden="true" />Entrar
           </button>
-
-          {/* Zone 2: Clean single-line typography nav (desktop only) */}
-          {centerNav && <div className="hidden items-center gap-6 md:flex">{centerNav}</div>}
-
-          {/* Zone 3: Primary action */}
-          {rightSlot ?? (
-            <button
-              type="button"
-              onClick={() => openAuth('login')}
-              className="brand-header-ctrl inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold transition-all sm:min-h-[38px]"
-            >
-              <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Entrar</span>
-            </button>
-          )}
-        </div>
-      </header>
-    </>
+        )}
+      </div>
+    </header>
   );
 
   // Invalid card code deep link -> graceful empty state
   if (mode === 'card' && !member) {
     return (
-      <div className="min-h-screen pb-14">
+      <div className="wallet min-h-screen pb-14">
         {renderHeader(undefined)}
 
         <main className="mx-auto max-w-md px-4 py-14">
           <div className="surface-content rounded-[28px] p-8 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-black/[0.06] text-[#3a3a3c]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--soft)] text-[var(--ink)]">
               <SearchX className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h1 className="mt-4 text-xl font-bold tracking-tight text-[#111113]">
+            <h1 className="mt-4 text-xl font-bold tracking-tight text-[var(--ink)]">
               Tarjeta no encontrada
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-[#5c5c61]">
-              El código <span className="font-mono font-semibold text-[#111113]">{memberCode || '—'}</span> no existe
+            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+              El código <span className="font-mono font-semibold text-[var(--ink)]">{memberCode || '—'}</span> no existe
               o fue dado de baja.
             </p>
             <button
@@ -359,266 +335,38 @@ export function CustomerWalletView({
   }
 
   // ============================================================
-  // FIRST-TIME GUEST LANDING (Responsive 1040px Editorial Split)
+  // FIRST-TIME GUEST LANDING
   // ============================================================
   if (mode === 'guest' || mode === 'register' || !member) {
     const guestCenterNav = (
-      <nav aria-label="Explorar programa" className="flex items-center gap-6">
-        {activePromos.length > 0 && (
-          <a
-            href="#invitado-promociones"
-            className="whitespace-nowrap text-[13px] font-medium transition-opacity hover:opacity-100"
-            style={{ color: 'var(--brand-fill-ink-muted)' }}
-          >
-            Promociones
-          </a>
-        )}
-        <a
-          href="#invitado-premios"
-          className="whitespace-nowrap text-[13px] font-medium transition-opacity hover:opacity-100"
-          style={{ color: 'var(--brand-fill-ink-muted)' }}
-        >
-          Premios
-        </a>
-        <a
-          href="#invitado-pasos"
-          className="whitespace-nowrap text-[13px] font-medium transition-opacity hover:opacity-100"
-          style={{ color: 'var(--brand-fill-ink-muted)' }}
-        >
-          Cómo funciona
-        </a>
+      <nav aria-label="Explorar programa" className="wallet-links">
+        {activePromos.length > 0 && <a href="#invitado-promociones">Promociones</a>}
+        <a href="#invitado-premios">Premios</a>
+        <a href="#invitado-pasos">Cómo funciona</a>
       </nav>
     );
 
-    const previewTargetCost = firstReward?.pointsCost ?? 30;
-    const previewProgressPct = Math.min(
-      100,
-      Math.max(8, Math.round((Math.max(0, state.config.welcomePoints) / Math.max(1, previewTargetCost)) * 100)),
-    );
-
     return (
-      <div className="min-h-screen">
+      <div className="wallet wallet-guest">
         {renderHeader(undefined, guestCenterNav)}
-
-        <main className="view-enter mx-auto max-w-[1040px] space-y-12 px-4 pb-20 pt-6 sm:px-6 sm:pt-10 lg:space-y-16 lg:pt-12">
-          {/* Editorial Split Hero */}
-          <section className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-            {/* Left Copy & Primary Action */}
-            <div className="space-y-6 lg:col-span-7">
-              <div className="space-y-3">
-                <p className="text-[13px] font-medium text-[#5c5c61]">
-                  {state.config.name} · {businessLabel}
-                </p>
-                <h1 className="max-w-[18ch] text-[clamp(2.15rem,4.4vw,3.35rem)] font-bold leading-[1.06] tracking-[-0.035em] text-[#111113]">
-                  Cada compra suma. Esto es lo que te llevas.
-                </h1>
-                <p className="max-w-[52ch] text-[15.5px] leading-relaxed text-[#5c5c61] sm:text-[16.5px]">
-                  {businessPreset.registerPrompt} Acumula puntos en cada visita y canjéalos
-                  en caja sin descargar aplicaciones ni guardar tickets.
-                </p>
+        <main className="wallet-main">
+          <section className="wallet-overview">
+            {pass}
+            <div className="ap-auth-sheet">
+              <div className="ap-auth-heading">
+                <div>
+                  <h1>Tu tarjeta de {state.config.name}</h1>
+                  <p>{businessPreset.registerPrompt}</p>
+                </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => openAuth(mode === 'register' ? 'register' : 'login')}
-                  className="threeui-btn inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-6 text-[14.5px] font-semibold"
-                >
-                  <UserRound className="h-4 w-4" aria-hidden="true" />
-                  <ThreeUIAnimatedText text="Entra con tu cuenta" />
+              <p className="wallet-earn">
+                Gana {state.config.doublePointsActive ? '2 puntos' : '1 punto'} por cada {state.config.currencySymbol} {state.config.spendPerPoint} de compra.
+              </p>
+              <div className="wallet-start">
+                <button type="button" onClick={() => openAuth('register')} className="ap-auth-next">
+                  Crear mi tarjeta <ArrowRight size={18} aria-hidden="true" />
                 </button>
-                <a
-                  href="#invitado-premios"
-                  className="btn-secondary inline-flex min-h-[48px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-5 text-[14px] font-semibold"
-                >
-                  <span>Ver premios</span>
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </a>
-              </div>
-
-              {/* Clean unboxed 3-stat strip separated by hairline */}
-              <dl className="grid grid-cols-3 gap-4 border-t border-black/[0.08] pt-5 sm:gap-6">
-                <div>
-                  <dt className="text-[12px] text-[#5c5c61]">Ganas</dt>
-                  <dd className="mt-0.5 text-[17px] font-bold tracking-[-0.02em] text-[#111113] tabular-nums sm:text-[19px]">
-                    {state.config.currencySymbol} {state.config.spendPerPoint} = 1 pt
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[12px] text-[#5c5c61]">Bienvenida</dt>
-                  <dd className="mt-0.5 text-[17px] font-bold tracking-[-0.02em] text-[#111113] tabular-nums sm:text-[19px]">
-                    +{state.config.welcomePoints} pts
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[12px] text-[#5c5c61]">Catálogo</dt>
-                  <dd className="mt-0.5 text-[17px] font-bold tracking-[-0.02em] text-[#111113] tabular-nums sm:text-[19px]">
-                    {activeRewards.length} {activeRewards.length === 1 ? 'premio' : 'premios'}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
-            {/* Right: Tactile AuraPuntos Pass Preview matching LiquidCard silhouette */}
-            <div className="lg:col-span-5">
-              <div className="relative mx-auto w-full max-w-[420px] pb-[28px]">
-                {/* Peeking reward drawer */}
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 z-0 mx-auto flex h-[140px] w-[95%] translate-y-[24px] items-end justify-center gap-1.5 rounded-[28px] px-4 pb-[9px]"
-                  style={{
-                    backgroundColor: 'var(--brand-card-drawer-bg)',
-                    color: 'var(--brand-card-drawer-text)',
-                  }}
-                >
-                  <Zap className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
-                  <span className="truncate text-[12px] font-semibold tracking-[-0.015em]">
-                    +{state.config.welcomePoints} pts de regalo al crear tu tarjeta
-                  </span>
-                </div>
-
-                {/* Primary pass face */}
-                <div
-                  onClick={() => openAuth('register')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openAuth('register');
-                    }
-                  }}
-                  aria-label={`Crear mi tarjeta de puntos en ${state.config.name}`}
-                  className="brand-fill relative z-10 cursor-pointer overflow-hidden rounded-[28px] border p-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 sm:p-6"
-                  style={{
-                    borderColor: 'var(--brand-fill-border)',
-                    boxShadow:
-                      '0px 1px 2px rgba(0,0,0,0.16), 0px 10px 24px -6px rgba(0,0,0,0.18), 0px 26px 46px -14px rgba(0,0,0,0.22)',
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span
-                      className="text-[12.5px] font-medium"
-                      style={{ color: 'var(--brand-fill-ink-soft)' }}
-                    >
-                      Tarjeta digital
-                    </span>
-                    <span
-                      className="font-mono text-[11.5px] tabular-nums"
-                      style={{ color: 'var(--brand-fill-ink-muted)' }}
-                    >
-                      AP-NUEVA
-                    </span>
-                  </div>
-
-                  <div className="mt-5 flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div
-                        className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[18px] border"
-                        style={{
-                          backgroundColor: 'var(--brand-fill-tile)',
-                          borderColor: 'var(--brand-fill-tile-border)',
-                          color: 'var(--brand-fill-ink)',
-                        }}
-                      >
-                        {state.config.logoUrl ? (
-                          <img
-                            src={state.config.logoUrl}
-                            alt={`Logo de ${state.config.name}`}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <BusinessIcon className="h-6 w-6" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p
-                          className="truncate text-[17px] font-semibold tracking-[-0.02em]"
-                          style={{ color: 'var(--brand-fill-ink)' }}
-                        >
-                          {state.config.name}
-                        </p>
-                        <p
-                          className="truncate text-[12px]"
-                          style={{ color: 'var(--brand-fill-ink-muted)' }}
-                        >
-                          {businessLabel}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="shrink-0 text-right">
-                      <p
-                        className="text-[38px] font-bold leading-none tracking-[-0.03em] tabular-nums"
-                        style={{ color: 'var(--brand-fill-ink)' }}
-                      >
-                        {state.config.welcomePoints}
-                      </p>
-                      <p
-                        className="mt-1 text-[11px] font-medium"
-                        style={{ color: 'var(--brand-fill-ink-muted)' }}
-                      >
-                        pts iniciales
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Progress indicator preview */}
-                  <div
-                    className="mt-5 h-1.5 w-full overflow-hidden rounded-full"
-                    style={{ backgroundColor: 'var(--brand-fill-tile)' }}
-                  >
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${previewProgressPct}%`,
-                        backgroundColor: 'var(--brand-fill-ink)',
-                      }}
-                    />
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <div
-                      className="rounded-[16px] border px-3.5 py-2.5"
-                      style={{
-                        backgroundColor: 'var(--brand-fill-tile)',
-                        borderColor: 'var(--brand-fill-tile-border)',
-                      }}
-                    >
-                      <p
-                        className="text-[10.5px]"
-                        style={{ color: 'var(--brand-fill-ink-muted)' }}
-                      >
-                        Primera meta
-                      </p>
-                      <p
-                        className="mt-0.5 truncate text-[12.5px] font-semibold"
-                        style={{ color: 'var(--brand-fill-ink)' }}
-                      >
-                        {firstReward?.name ?? 'Premios en caja'}
-                      </p>
-                    </div>
-                    <div
-                      className="rounded-[16px] border px-3.5 py-2.5"
-                      style={{
-                        backgroundColor: 'var(--brand-fill-tile)',
-                        borderColor: 'var(--brand-fill-tile-border)',
-                      }}
-                    >
-                      <p
-                        className="text-[10.5px]"
-                        style={{ color: 'var(--brand-fill-ink-muted)' }}
-                      >
-                        Regalo de inicio
-                      </p>
-                      <p
-                        className="mt-0.5 truncate font-mono text-[12.5px] font-semibold tabular-nums"
-                        style={{ color: 'var(--brand-fill-ink)' }}
-                      >
-                        +{state.config.welcomePoints} pts gratis
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                <a href="#invitado-premios" className="ap-auth-back">Ver premios</a>
               </div>
             </div>
           </section>
@@ -636,40 +384,36 @@ export function CustomerWalletView({
 
           {/* Editorial Rewards Showcase */}
           <section id="invitado-premios" className="scroll-mt-[84px] space-y-5">
-            <div className="flex flex-col gap-1 border-b border-black/[0.08] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-1 border-b border-[var(--line)] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
               <div className="space-y-1">
-                <h2 className="text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111113] sm:text-[25px]">
+                <h2 className="text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[var(--ink)] sm:text-[25px]">
                   Premios disponibles
                 </h2>
-                <p className="text-[13.5px] text-[#5c5c61]">
+                <p className="text-[13.5px] text-[var(--muted)]">
                   Canjea tus puntos por cualquiera de estos beneficios directo en mostrador.
                 </p>
               </div>
-              <p className="shrink-0 text-[12.5px] font-medium text-[#5c5c61] tabular-nums">
+              <p className="shrink-0 text-[12.5px] font-medium text-[var(--muted)] tabular-nums">
                 {activeRewards.length} {activeRewards.length === 1 ? 'beneficio' : 'beneficios'}
               </p>
             </div>
 
+            {activeRewards.length === 0 && <p role="status">El negocio todavía no ha publicado premios.</p>}
             <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
               {activeRewards.map((reward) => (
-                <article
+                <button
+                  type="button"
                   key={reward.id}
+                  aria-label={`Crear mi tarjeta para conseguir ${reward.name} por ${reward.pointsCost} puntos`}
                   onClick={() => openAuth('register')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      openAuth('register');
-                    }
-                  }}
-                  className="surface-content group flex h-full cursor-pointer flex-col overflow-hidden rounded-[22px] transition-shadow duration-200 hover:shadow-[0_14px_30px_-14px_rgba(0,0,0,0.16)]"
+                  className="surface-content group flex h-full text-left cursor-pointer flex-col overflow-hidden rounded-[22px] transition-shadow duration-200 hover:shadow-[0_14px_30px_-14px_rgba(0,0,0,0.16)]"
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden">
                     {reward.imageUrl ? (
                       <img
                         src={reward.imageUrl}
-                        alt={reward.name}
+                        width="480" height="360" loading="lazy"
+                        alt=""
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
                       />
@@ -698,20 +442,20 @@ export function CustomerWalletView({
                   </div>
 
                   <div className="flex flex-1 flex-col p-4">
-                    <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-[#5c5c61]">
+                    <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-[var(--muted)]">
                       <span className="truncate">{reward.levelLabel}</span>
-                      <span className="shrink-0 font-mono font-semibold text-[#111113] tabular-nums">
+                      <span className="shrink-0 font-mono font-semibold text-[var(--ink)] tabular-nums">
                         {reward.pointsCost} pts
                       </span>
                     </div>
-                    <h3 className="mt-1 text-[15px] font-semibold leading-snug tracking-[-0.015em] text-[#111113] sm:text-[15.5px]">
+                    <h3 className="mt-1 text-[15px] font-semibold leading-snug tracking-[-0.015em] text-[var(--ink)] sm:text-[15.5px]">
                       {reward.name}
                     </h3>
-                    <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-[#5c5c61]">
+                    <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-[var(--muted)]">
                       {reward.description}
                     </p>
                   </div>
-                </article>
+                </button>
               ))}
             </div>
           </section>
@@ -719,7 +463,7 @@ export function CustomerWalletView({
           {/* Editorial Hairline-Ruled 3-Step Journey (No stacked box clutter) */}
           <section
             id="invitado-pasos"
-            className="scroll-mt-[84px] border-t border-black/[0.08] pt-8"
+            className="scroll-mt-[84px] border-t border-[var(--line)] pt-8"
           >
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-10">
               {[
@@ -740,30 +484,29 @@ export function CustomerWalletView({
                 },
               ].map((step) => (
                 <div key={step.num} className="space-y-2">
-                  <span className="font-mono text-[12.5px] font-semibold text-[#5c5c61] tabular-nums">
+                  <span className="font-mono text-[12.5px] font-semibold text-[var(--muted)] tabular-nums">
                     {step.num}
                   </span>
-                  <h3 className="text-[17px] font-bold tracking-[-0.02em] text-[#111113]">
+                  <h3 className="text-[17px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                     {step.title}
                   </h3>
-                  <p className="text-[13.5px] leading-relaxed text-[#5c5c61]">{step.desc}</p>
+                  <p className="text-[13.5px] leading-relaxed text-[var(--muted)]">{step.desc}</p>
                 </div>
               ))}
             </div>
           </section>
 
           {/* Quiet Privacy & Footer */}
-          <footer className="flex flex-col items-start justify-between gap-4 border-t border-black/[0.08] pt-6 text-[12.5px] text-[#5c5c61] sm:flex-row sm:items-center">
+          <footer className="flex flex-col items-start justify-between gap-4 border-t border-[var(--line)] pt-6 text-[12.5px] text-[var(--muted)] sm:flex-row sm:items-center">
             <p className="max-w-[58ch] leading-relaxed">
-              {state.config.name} solo ve tu nombre y tus compras en este local. Puntos gestionados
-              con AuraPuntos.
+              Programa de puntos de {state.config.name} gestionado con AuraPuntos.
             </p>
             {state.config.locationUrl && (
               <a
                 href={state.config.locationUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="btn-secondary inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold text-[#111113]"
+                className="btn-secondary inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold text-[var(--ink)]"
               >
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 Cómo llegar
@@ -791,24 +534,12 @@ export function CustomerWalletView({
   }
 
   // ============================================================
-  // SIGNED-IN CUSTOMER WALLET VIEW (Balanced 1040px Editorial)
+  // SIGNED-IN CUSTOMER WALLET VIEW
   // ============================================================
-  const memberPending = state.redemptions.filter(
-    (r) => r.memberId === member.id && r.status === 'pending',
-  );
-  const allMemberHistory = buildUnifiedMovements(state, { memberId: member.id }).slice(0, 24);
+  const allMemberHistory = buildUnifiedMovements(state, { memberId: member.id });
   const filteredHistory = allMemberHistory.filter((item) => {
     if (historyFilter === 'all') return true;
-    if (historyFilter === 'rewards') {
-      return (
-        item.pointsDelta === null ||
-        item.statusTag === 'redeemed' ||
-        item.statusTag === 'pending' ||
-        item.statusTag === 'reserved' ||
-        item.typeLabel.toLowerCase().includes('canje') ||
-        item.typeLabel.toLowerCase().includes('promo')
-      );
-    }
+    if (historyFilter === 'rewards') return item.txType === 'redeem';
     return item.pointsDelta !== null && item.pointsDelta !== 0;
   });
 
@@ -817,259 +548,97 @@ export function CustomerWalletView({
     member.code,
     state.config.businessId,
   );
-  const rewardProgress = getNextRewardProgress(member.points, state.rewards);
   const activeFooterIndex = Math.max(
     0,
     footerSections.findIndex((s) => s.id === activeSection),
   );
 
   const memberCenterNav = (
-    <nav aria-label="Secciones de tu tarjeta" className="flex items-center gap-6">
-      {footerSections.map((section) => {
-        const active = activeSection === section.id;
-        return (
-          <button
-            key={section.id}
-            type="button"
-            onClick={() => scrollToSection(section.id)}
-            aria-current={active ? 'location' : undefined}
-            className="cursor-pointer whitespace-nowrap text-[13px] transition-opacity hover:opacity-100"
-            style={{
-              color: active ? 'var(--brand-fill-ink)' : 'var(--brand-fill-ink-muted)',
-              fontWeight: active ? 600 : 500,
-              textDecoration: active ? 'underline' : 'none',
-              textUnderlineOffset: '6px',
-            }}
-          >
-            {section.label}
-          </button>
-        );
-      })}
+    <nav aria-label="Secciones de tu tarjeta" className="wallet-links">
+      {footerSections.map(({ id, label }) => (
+        <button key={id} type="button" onClick={() => scrollToSection(id)}
+          aria-current={activeSection === id ? 'location' : undefined}>{label}</button>
+      ))}
     </nav>
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="wallet">
       {renderHeader(
-        <div className="flex items-center gap-1.5">
+        <>
           {onOpenNotifications && (
-            <button
-              type="button"
-              onClick={onOpenNotifications}
-              aria-label={`Notificaciones${unreadNotificationsCount > 0 ? `, ${unreadNotificationsCount} sin leer` : ''}`}
-              className="brand-header-ctrl relative inline-flex min-h-[36px] w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-all sm:min-h-[38px] sm:w-[38px]"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {unreadNotificationsCount > 0 && (
-                <span className="accent-solid absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9.5px] font-bold leading-none tabular-nums">
-                  {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
-                </span>
-              )}
+            <button type="button" onClick={onOpenNotifications} className="wallet-control wallet-icon"
+              aria-label={`Notificaciones${unreadNotificationsCount ? `, ${unreadNotificationsCount} sin leer` : ''}`}>
+              <Bell size={18} aria-hidden="true" />
+              {unreadNotificationsCount > 0 && <span className="wallet-badge">{unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}</span>}
             </button>
           )}
-          <button
-            type="button"
-            onClick={onSwitchToGuest}
-            className="brand-header-ctrl inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-all"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            Salir
+          <button type="button" onClick={onSwitchToGuest} aria-label="Salir" className="wallet-control wallet-exit">
+            <LogOut size={16} aria-hidden="true" /><span>Salir</span>
           </button>
-        </div>,
+        </>,
         memberCenterNav,
       )}
-
-      <div className="scroll-edge-bottom no-print md:hidden" aria-hidden="true" />
-
-      <main className="view-enter mx-auto max-w-[1040px] space-y-10 px-4 pb-[98px] pt-5 sm:px-6 sm:pt-7 md:pb-16">
-        {/* Clean Greeting Header */}
-        <header className="flex items-center justify-between gap-4 border-b border-black/[0.08] pb-5">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <button
-              type="button"
-              onClick={() => onUpdateOwnProfile && setProfileSheetOpen(true)}
-              aria-label="Editar mi perfil"
-              className={`brand-fill relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-[15px] font-bold transition-transform sm:h-14 sm:w-14 ${
-                onUpdateOwnProfile ? 'cursor-pointer hover:scale-[1.03]' : ''
-              }`}
-            >
-              {member.avatarUrl ? (
-                <img
-                  src={member.avatarUrl}
-                  alt={member.name}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span>
-                  {member.name
-                    .split(/\s+/)
-                    .map((n) => n[0])
-                    .slice(0, 2)
-                    .join('')
-                    .toUpperCase()}
-                </span>
-              )}
-            </button>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#5c5c61]">
-                <span className="truncate font-medium">
-                  {state.config.name} · {businessLabel}
-                </span>
-                <span aria-hidden="true" className="hidden sm:inline">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleCopyMemberCode(member.code)}
-                  className="inline-flex cursor-pointer items-center gap-1 font-mono text-[12px] font-semibold text-[#111113] tabular-nums hover:opacity-75"
-                  aria-label={`Copiar mi código ${member.code}`}
-                >
-                  <span>{copiedCode ? 'Copiado' : member.code}</span>
-                  {copiedCode ? (
-                    <Check className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3 w-3 text-[#5c5c61]" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-              <h1 className="mt-0.5 truncate text-[25px] font-bold leading-tight tracking-[-0.03em] text-[#111113] sm:text-[30px]">
-                {member.name}
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {memberships && memberships.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setProfileSheetOpen(true)}
-                className="btn-secondary hidden min-h-[42px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold text-[#111113] sm:inline-flex"
-              >
-                <Store className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Negocios ({memberships.length})</span>
-              </button>
-            )}
-            {onUpdateOwnProfile && (
-              <button
-                type="button"
-                onClick={() => setProfileSheetOpen(true)}
-                className="btn-secondary inline-flex min-h-[42px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold text-[#111113]"
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Mi perfil</span>
-                <span className="sm:hidden">
-                  {memberships && memberships.length > 1
-                    ? `Perfil (${memberships.length})`
-                    : 'Perfil'}
-                </span>
-              </button>
-            )}
-          </div>
-        </header>
-
-        {getPlanDetails(state.config.plan).features.whatsApp && member.googleAuth && !member.phone && onUpdateOwnProfile && (
-          <div className="surface-content flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-5 py-3.5 text-[13px] text-[#1d1d1f]">
-            <span>Agrega tu WhatsApp para recibir avisos cuando ganes puntos o premios.</span>
-            <button
-              type="button"
-              onClick={() => setProfileSheetOpen(true)}
-              className="accent-solid min-h-[40px] shrink-0 cursor-pointer rounded-full px-4 text-[12.5px] font-semibold"
-            >
-              Completar perfil
-            </button>
-          </div>
-        )}
-
-        {/* Balanced 12-Col Hero Grid: Card + Check-In | Matched-Height QR Counter Pass */}
-        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12 lg:gap-6">
-          <section
-            id="cliente-tarjeta"
-            aria-label="Tu tarjeta de puntos"
-            className="flex scroll-mt-[72px] flex-col justify-between gap-4 sm:scroll-mt-[84px] lg:col-span-7"
-          >
-            <LiquidCard config={state.config} member={member} rewards={state.rewards} />
-
-            {/* Clean Check-In Strip + Unboxed Inline Metrics */}
-            <div className="surface-content rounded-[22px] p-5">
-              <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-[15.5px] font-semibold text-[#111113]">
-                    {member.checkedIn ? 'Estás en la fila de caja' : '¿Vas a pagar ahora?'}
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-[#5c5c61]">
-                    {member.checkedIn
-                      ? 'El equipo ya ve tu nombre en el mostrador.'
-                      : 'Avisa en caja para sumar puntos en esta compra.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onToggleCheckIn(member.id, !member.checkedIn)}
-                  className={`inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-5 text-[14px] font-semibold ${
-                    member.checkedIn ? 'btn-secondary text-[#111113]' : 'glass-tinted'
-                  }`}
-                >
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  {member.checkedIn ? (
-                    <span>Salir de caja</span>
-                  ) : (
-                    <ThreeUIAnimatedText text="Estoy en la caja" />
-                  )}
-                </button>
-              </div>
-
-              <dl className="mt-4 grid grid-cols-3 gap-4 border-t border-black/[0.07] pt-4 tabular-nums">
-                <div>
-                  <dt className="text-[12px] text-[#5c5c61]">Tus puntos</dt>
-                  <dd className="mt-0.5 text-[20px] font-bold tracking-[-0.02em] text-[#111113]">
-                    {member.points}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[12px] text-[#5c5c61]">Visitas</dt>
-                  <dd className="mt-0.5 text-[20px] font-bold tracking-[-0.02em] text-[#111113]">
-                    {member.visits}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[12px] text-[#5c5c61]">Premios listos</dt>
-                  <dd className="mt-0.5 text-[20px] font-bold tracking-[-0.02em] text-[#111113]">
-                    {rewardProgress.unlockedCount}
-                  </dd>
-                </div>
-              </dl>
-            </div>
+      <main className="wallet-main">
+        <div className="wallet-overview">
+          <section id="cliente-tarjeta" aria-label="Tu tarjeta de puntos" tabIndex={-1}>
+            {pass}
           </section>
-
-          <section
-            id="cliente-qr"
-            aria-label="Tu código QR"
-            className="flex scroll-mt-[72px] flex-col sm:scroll-mt-[84px] lg:col-span-5"
-          >
-            <div className="surface-content flex flex-1 flex-col items-center justify-center rounded-[26px] p-6 text-center">
-              <p className="text-[12.5px] font-medium text-[#5c5c61]">Presenta en mostrador</p>
-              <p className="mt-0.5 font-mono text-[16px] font-bold tracking-wide text-[#111113] tabular-nums">
-                {member.code}
-              </p>
-
-              <div className="my-5 rounded-[20px] border border-black/[0.06] bg-white p-3.5 shadow-[0_6px_18px_-10px_rgba(0,0,0,0.12)]">
-                <QrCodeSvg value={qrPayload} size={172} label={`QR de ${member.name}`} />
+          <section id="cliente-qr" className="ap-auth-sheet" aria-label="Tu código QR" tabIndex={-1}>
+            <header className="ap-auth-heading wallet-greeting">
+              <div>
+                <h1 title={member.name}>Hola, {member.name.trim().split(/\s+/)[0]}</h1>
+                <p role="status">{member.checkedIn ? 'Estás en la fila de caja.' : 'Mi tarjeta digital'}</p>
               </div>
+              {onUpdateOwnProfile && (
+                <button type="button" className="wallet-control wallet-profile" aria-label="Mi perfil" aria-haspopup="dialog"
+                  onClick={(event) => {
+                    // WebKit does not focus a tapped button before opening the dialog.
+                    event.currentTarget.focus({ preventScroll: true });
+                    setProfileSheetOpen(true);
+                  }}>
+                  {member.avatarUrl
+                    ? <img src={member.avatarUrl} alt="" width="32" height="32" referrerPolicy="no-referrer" />
+                    : <Pencil size={16} aria-hidden="true" />}
+                  Mi perfil{memberships && memberships.length > 1 && ` (${memberships.length})`}
+                </button>
+              )}
+            </header>
 
-              <p className="max-w-[26ch] text-[12.5px] leading-relaxed text-[#5c5c61]">
-                El equipo puede escanear este código o buscar tu número al pagar.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => onCopyText(qrPayload, 'Enlace de tu tarjeta')}
-                className="btn-secondary mt-5 inline-flex min-h-[44px] w-full max-w-[240px] cursor-pointer items-center justify-center gap-2 rounded-[13px] px-4 text-[13px] font-semibold"
-              >
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                Copiar enlace de tarjeta
+            <div className="wallet-qr">
+              <QrCodeSvg value={qrPayload} size={164} label={`QR de ${member.name}`} />
+              <div>
+                <h2>Mi QR</h2>
+                <p>Muéstralo en caja o indica tu código.</p>
+                <button type="button" onClick={() => onCopyText(member.code, 'Código de socio')}
+                  className="wallet-code" aria-label={`Copiar mi código ${member.code}`}>
+                  {member.code} <Copy size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <div className="wallet-tools">
+              <div className="wallet-checkin">
+                <button type="button" disabled={checkingIn} className={member.checkedIn ? 'ap-auth-back' : 'ap-auth-next'}
+                  onClick={async () => {
+                    setCheckingIn(true);
+                    try { await onToggleCheckIn(member.id, !member.checkedIn); }
+                    finally { setCheckingIn(false); }
+                  }}>
+                  <CheckCircle2 size={18} aria-hidden="true" />
+                  {checkingIn ? 'Actualizando…' : member.checkedIn ? 'Salir de caja' : 'Estoy en la caja'}
+                </button>
+              </div>
+              <button type="button" className={member.checkedIn ? 'ap-auth-next' : 'ap-auth-back'}
+                aria-label="Copiar enlace de tarjeta" title="Copiar enlace de tarjeta"
+                onClick={() => onCopyText(qrPayload, 'Enlace de tu tarjeta')}>
+                <Link2 size={19} aria-hidden="true" /> <span>Copiar enlace de tarjeta</span>
               </button>
             </div>
+            {getPlanDetails(state.config.plan).features.whatsApp && member.googleAuth && !member.phone && onUpdateOwnProfile && (
+              <button type="button" onClick={() => setProfileSheetOpen(true)} className="wallet-control">
+                Agrega tu WhatsApp para recibir avisos de puntos y premios
+              </button>
+            )}
           </section>
         </div>
 
@@ -1093,38 +662,45 @@ export function CustomerWalletView({
 
         {/* Rewards Section */}
         <section
-          id="cliente-premios"
+          id="cliente-premios" tabIndex={-1}
           aria-label="Premios disponibles"
           className="scroll-mt-[72px] space-y-5 sm:scroll-mt-[84px]"
         >
-          <div className="flex flex-col gap-1 border-b border-black/[0.08] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-1 border-b border-[var(--line)] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1">
-              <h2 className="text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111113] sm:text-[25px]">
+              <h2 className="text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[var(--ink)] sm:text-[25px]">
                 Premios disponibles
               </h2>
-              <p className="text-[13.5px] text-[#5c5c61]">
+              <p className="text-[13.5px] text-[var(--muted)]">
                 {rewardProgress.unlockedCount > 0
-                  ? `Tienes ${rewardProgress.unlockedCount} ${
-                      rewardProgress.unlockedCount === 1 ? 'premio listo' : 'premios listos'
-                    } para solicitar ahora.`
+                  ? rewardProgress.unlockedCount === 1
+                    ? 'Tienes un premio listo para solicitar.'
+                    : `Puedes elegir entre ${rewardProgress.unlockedCount} premios.`
                   : rewardProgress.targetReward
-                  ? `Te faltan ${rewardProgress.pointsMissing} pts para ${rewardProgress.targetReward.name}.`
-                  : 'Sigue sumando puntos para desbloquear premios.'}
+                  ? `Te ${pointsMissing === 1 ? 'falta 1 punto' : `faltan ${pointsMissing} puntos`} para ${rewardProgress.targetReward.name}.`
+                  : reservedPoints ? 'Tus solicitudes están en espera de caja.'
+                  : 'El negocio todavía no ha publicado premios.'}
               </p>
             </div>
-            <p className="shrink-0 text-[12.5px] font-medium text-[#5c5c61] tabular-nums">
-              {rewardProgress.unlockedCount} de {activeRewards.length} desbloqueados
+            <p className="shrink-0 text-[12.5px] font-medium text-[var(--muted)] tabular-nums">
+              {rewardProgress.unlockedCount} de {activeRewards.length} {activeRewards.length === 1 ? 'desbloqueado' : 'desbloqueados'}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="wallet-rewards grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {activeRewards.map((reward) => (
               <RewardCard
                 key={reward.id}
                 reward={reward}
-                memberPoints={member.points}
-                hasPending={memberPending.some((r) => r.rewardId === reward.id)}
-                onRequest={(rewardId) => onRequestReward(member.id, rewardId)}
+                memberPoints={availablePoints}
+                hasPending={pendingIds.has(reward.id)}
+                requestingReward={requestingReward}
+                onRequest={async (rewardId) => {
+                  if (requestingReward || pendingIds.has(rewardId) || availablePoints < reward.pointsCost) return;
+                  setRequestingReward(rewardId);
+                  try { await onRequestReward(member.id, rewardId); }
+                  finally { setRequestingReward(undefined); }
+                }}
               />
             ))}
           </div>
@@ -1132,23 +708,30 @@ export function CustomerWalletView({
 
         {/* Member History Ledger with Interactive Filter Tabs */}
         <section
-          id="cliente-historial"
+          id="cliente-historial" tabIndex={-1}
+          onFocus={(event) => {
+            if (event.target !== event.currentTarget) return;
+            setActiveSection('historial');
+            setHistoryFilter('all');
+            setHistoryLimit(24);
+            manualScrollUntilRef.current = Date.now() + 1000;
+          }}
           aria-label="Tus movimientos"
           className="scroll-mt-[72px] space-y-4 sm:scroll-mt-[84px]"
         >
-          <div className="flex flex-col gap-3 border-b border-black/[0.08] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-3 border-b border-[var(--line)] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1">
-              <h2 className="text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111113] sm:text-[25px]">
+              <h2 className="text-[22px] font-bold leading-[1.15] tracking-[-0.03em] text-[var(--ink)] sm:text-[25px]">
                 Tus movimientos
               </h2>
-              <p className="text-[13.5px] text-[#5c5c61]">
+              <p className="text-[13.5px] text-[var(--muted)]">
                 Historial de compras, puntos ganados y premios canjeados.
               </p>
             </div>
 
             <div
-              className="inline-flex self-start rounded-[12px] bg-black/[0.05] p-1 sm:self-auto"
-              role="tablist"
+              className="inline-flex self-start rounded-[12px] bg-[var(--soft)] p-1 sm:self-auto"
+              role="group"
               aria-label="Filtrar movimientos"
             >
               {[
@@ -1161,13 +744,12 @@ export function CustomerWalletView({
                   <button
                     key={tab.id}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setHistoryFilter(tab.id)}
-                    className={`min-h-[36px] cursor-pointer whitespace-nowrap rounded-[9px] px-3.5 text-[12.5px] font-semibold transition-all ${
+                    aria-pressed={active}
+                    onClick={() => { setHistoryFilter(tab.id); setHistoryLimit(24); }}
+                    className={`min-h-[36px] cursor-pointer whitespace-nowrap rounded-[9px] px-3.5 text-[12.5px] font-semibold transition-colors ${
                       active
-                        ? 'bg-white text-[#111113] shadow-sm'
-                        : 'text-[#5c5c61] hover:text-[#111113]'
+                        ? 'bg-[var(--panel)] text-[var(--ink)] shadow-sm'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {tab.label}
@@ -1180,20 +762,20 @@ export function CustomerWalletView({
           <div className="surface-content overflow-hidden rounded-[22px]">
             {filteredHistory.length === 0 ? (
               <div className="px-6 py-10 text-center">
-                <p className="text-[14px] font-medium text-[#111113]">
+                <p className="text-[14px] font-medium text-[var(--ink)]">
                   {historyFilter === 'all'
                     ? 'Aún no tienes movimientos registrados.'
                     : 'No hay movimientos en esta categoría.'}
                 </p>
-                <p className="mt-1 text-[12.5px] text-[#5c5c61]">
+                <p className="mt-1 text-[12.5px] text-[var(--muted)]">
                   {historyFilter === 'all'
                     ? 'Cuando realices una compra o canje aparecerá aquí al instante.'
                     : 'Prueba seleccionando "Todos" para ver el historial completo.'}
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-black/[0.07]">
-                {filteredHistory.map((item) => {
+              <ul className="divide-y divide-[var(--line)]">
+                {filteredHistory.slice(0, historyLimit).map((item) => {
                   const isPendingLike =
                     item.statusTag === 'pending' || item.statusTag === 'reserved';
                   const isRewardLike =
@@ -1212,13 +794,11 @@ export function CustomerWalletView({
                   return (
                     <li
                       key={item.id}
-                      className={`flex min-h-[62px] items-center justify-between gap-4 px-4 py-3 sm:px-5 ${
-                        item.statusTag === 'reversed' ? 'opacity-55' : ''
-                      }`}
+                      className="flex min-h-[62px] items-center justify-between gap-4 px-4 py-3 sm:px-5"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[#3a3a3c]"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--soft)] text-[var(--ink)]"
                           aria-hidden="true"
                         >
                           {isPendingLike ? (
@@ -1230,17 +810,17 @@ export function CustomerWalletView({
                           )}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-[14px] font-medium text-[#111113]">
+                          <p className="text-[14px] font-medium text-[var(--ink)]">
                             {item.note}
                           </p>
-                          <p className="mt-0.5 text-[12px] text-[#5c5c61]">
+                          <p className="mt-0.5 text-[12px] text-[var(--muted)]">
                             <span>{item.typeLabel}</span>
                             <span aria-hidden="true"> · </span>
                             <span>{formatRelativeDate(item.createdAt)}</span>
                             {statusSuffix && (
                               <>
                                 <span aria-hidden="true"> · </span>
-                                <span className="font-semibold text-[#111113]">
+                                <span className="font-semibold text-[var(--ink)]">
                                   {statusSuffix}
                                 </span>
                               </>
@@ -1252,8 +832,8 @@ export function CustomerWalletView({
                       <span
                         className={`shrink-0 font-mono text-[13px] font-bold tabular-nums ${
                           item.pointsDelta === null || item.pointsDelta < 0
-                            ? 'text-[#5c5c61]'
-                            : 'text-[#111113]'
+                            ? 'text-[var(--muted)]'
+                            : 'text-[var(--ink)]'
                         }`}
                       >
                         {item.pointsDelta === null
@@ -1270,6 +850,11 @@ export function CustomerWalletView({
               </ul>
             )}
           </div>
+          {filteredHistory.length > historyLimit && (
+            <button type="button" className="wallet-control" onClick={() => setHistoryLimit(historyLimit + 24)}>
+              Ver más movimientos
+            </button>
+          )}
         </section>
 
         {/* Quiet Footer */}
@@ -1279,7 +864,7 @@ export function CustomerWalletView({
               href={state.config.locationUrl}
               target="_blank"
               rel="noreferrer"
-              className="btn-secondary inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 text-[13px] font-semibold text-[#111113]"
+              className="btn-secondary inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 text-[13px] font-semibold text-[var(--ink)]"
             >
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               Cómo llegar a {state.config.name}
@@ -1289,15 +874,15 @@ export function CustomerWalletView({
       </main>
 
       {/* Mobile-Only Thumb-Zone Bottom Navigation (<= 15% sticky height cap) */}
-      <footer className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.55rem,env(safe-area-inset-bottom))] md:hidden">
+      <footer className="wallet-footer no-print">
         <nav
           aria-label="Secciones de tu tarjeta"
-          className="glass-regular glass-refract pointer-events-auto relative grid h-[56px] w-full max-w-[404px] items-center rounded-full px-1.5"
+          className="relative grid h-[60px] w-full max-w-[404px] items-center rounded-full px-1.5"
           style={{ gridTemplateColumns: `repeat(${footerSections.length}, minmax(0, 1fr))` }}
         >
           <span
             aria-hidden="true"
-            className="threeui-active-pill pointer-events-none absolute bottom-[4px] top-[4px] rounded-full transition-all duration-300 ease-out"
+            className="wallet-pill pointer-events-none absolute bottom-[4px] top-[4px] rounded-full"
             style={{
               width: `calc((100% - 12px) / ${footerSections.length})`,
               left: '6px',
@@ -1315,24 +900,21 @@ export function CustomerWalletView({
                 onClick={() => scrollToSection(section.id)}
                 aria-current={active ? 'location' : undefined}
                 className={`relative z-10 flex h-full min-w-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full transition-colors ${
-                  active ? '' : 'btn-inactive-hover text-[#5c5c61]'
+                  active ? '' : 'btn-inactive-hover text-[var(--muted)]'
                 }`}
-                style={active ? { color: 'var(--brand-fill-ink)' } : undefined}
               >
                 <span className="relative">
                   <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                   {typeof section.badge === 'number' && section.badge > 0 && (
                     <span
-                      className={`absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none tabular-nums ${
-                        active ? 'accent-solid' : 'brand-fill'
-                      }`}
+                      className="wallet-badge"
                       aria-label={`${section.badge} disponibles`}
                     >
                       {section.badge}
                     </span>
                   )}
                 </span>
-                <span className="text-[10px] font-semibold leading-tight tracking-tight">
+                <span className="text-[11px] font-semibold leading-tight tracking-tight">
                   {section.label}
                 </span>
               </button>
@@ -1341,9 +923,10 @@ export function CustomerWalletView({
         </nav>
       </footer>
 
-      {onUpdateOwnProfile && (
+      {onUpdateOwnProfile && profileSheetOpen && (
         <CustomerProfileSheet
-          open={profileSheetOpen}
+          key={member.id}
+          open
           member={member}
           businessId={businessId}
           businessName={state.config.name}

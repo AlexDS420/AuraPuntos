@@ -32,7 +32,7 @@ export function Rewards() {
           const image = REWARD_EXAMPLES[i];
           const reward = BUSINESS_TYPE_PRESETS.Café.rewards[i];
           return <article key={i}>
-            <div><img loading="lazy" src={image.image} alt={image.alt}/></div>
+            <div><img width="1200" height="896" loading="lazy" src={image.image} alt={image.alt}/></div>
             <span><b>Cafetería</b> {reward.pointsCost} puntos</span>
             <h3>{reward.name}</h3>
             <p className="ap-description">{reward.description}</p>
@@ -79,7 +79,7 @@ export function Contact({ children, onLogin, onRegister }: Actions & { children:
     <footer className="ap-footer">
       <div className="ap-footer-cta">
         <h2>Convierte cada compra en una próxima visita</h2>
-        <button className="ap-join" type="button" onClick={onRegister}><Sparkles aria-hidden="true"/>Crear cuenta gratis</button>
+        <button className="ap-join" type="button" onClick={onRegister}><Sparkles aria-hidden="true"/>Crear cuenta gratis<span className="sr-only"> en AuraPuntos</span></button>
         <div>
           <button type="button" onClick={onLogin}><LogIn size={18} aria-hidden="true"/>Ingresar</button>
           <a href="#landing-planes"><PanelsTopLeft size={18} aria-hidden="true"/>Ver planes</a>

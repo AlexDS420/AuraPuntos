@@ -63,7 +63,11 @@ export function getContrastTextHex(hex: string): '#ffffff' | '#111113' {
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
   };
   const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-  return lum > 0.45 ? '#111113' : '#ffffff';
+  // Compare the actual contrast ratios for white and the dashboard's dark ink.
+  const darkInk = 0.9278 * toLinear(17) + 0.0722 * toLinear(19);
+  const contrastOnDark = (lum + 0.05) / (darkInk + 0.05);
+  const contrastOnWhite = 1.05 / (lum + 0.05);
+  return contrastOnDark > contrastOnWhite ? '#111113' : '#ffffff';
 }
 
 export function normalizeAspectMode(raw?: string): AppAspectMode {

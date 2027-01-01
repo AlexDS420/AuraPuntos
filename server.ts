@@ -36,6 +36,7 @@ import {
   findCustomerMembershipsAcrossTenants,
   generateCsvContent,
   switchBusinessTypeInState,
+  validateRewardInput,
 } from './src/utils/loyaltyLogic.ts';
 import {
   type RealtimeAction,
@@ -570,8 +571,7 @@ async function startServer() {
   const ownerSessions = new Map<string, OwnerSession>();
   const customerSessions = new Map<string, CustomerSession>();
   const loginAttempts = new Map<string, LoginAttemptBucket>();
-  const processedEventIds: string[] = [];
-  const processedEventSet = new Set<string>();
+  const localEvents = new Map<string, { payload?: Record<string, unknown> }>();
   const clientMetaMap = new WeakMap<WebSocket, ClientMeta>();
 
   const loadTenantStore = (rawBusinessId?: string | null): PersistedEnvelope | null => {
@@ -837,15 +837,6 @@ async function startServer() {
     bucket.count += 1;
   };
 
-  const rememberEventId = (scopedEventKey: string) => {
-    processedEventSet.add(scopedEventKey);
-    processedEventIds.push(scopedEventKey);
-    if (processedEventIds.length > 600) {
-      const oldest = processedEventIds.shift();
-      if (oldest) processedEventSet.delete(oldest);
-    }
-  };
-
   const broadcastToBusiness = (
     businessId: string,
     payload: {
@@ -884,9 +875,11 @@ async function startServer() {
     customerMemberId?: string,
   ) => serializeWrite(sanitizeBusinessId(businessId), async () => {
     const safeId = sanitizeBusinessId(businessId);
+    const scopedEventKey = eventId ? `${safeId}:${eventId}` : undefined;
     const [currentStore, previousEvent] = await Promise.all([
       refreshTenantStore(safeId),
-      eventId && useSupabase ? fetchSavedTenantEventFromSupabase(safeId, eventId) : undefined,
+      eventId && useSupabase ? fetchSavedTenantEventFromSupabase(safeId, eventId)
+        : scopedEventKey ? localEvents.get(scopedEventKey) : undefined,
     ]);
     if (!currentStore) {
       return {
@@ -908,8 +901,7 @@ async function startServer() {
       }
     }
 
-    const scopedEventKey = eventId ? `${safeId}:${eventId}` : undefined;
-    if (previousEvent || (scopedEventKey && processedEventSet.has(scopedEventKey))) {
+    if (previousEvent) {
       return {
         ok: true,
         duplicate: true,
@@ -917,7 +909,7 @@ async function startServer() {
         version: currentStore.version,
         state: currentStore.state,
         notifications: [] as AppNotification[],
-        payload: previousEvent?.payload,
+        payload: previousEvent.payload,
       };
     }
 
@@ -948,6 +940,14 @@ async function startServer() {
     });
     const planDenial = checkPlanAction(currentStore.state, sanitizedAction);
     if (planDenial) return rejectPlanAction(planDenial);
+
+    if (sanitizedAction.type === 'addReward') {
+      const reward = sanitizedAction.reward;
+      const validation = validateRewardInput({ name: typeof reward?.name === 'string' ? reward.name : '', pointsCost: reward?.pointsCost });
+      if (!validation.valid) {
+        return { ok: false, error: validation.error, businessId: safeId, ...currentStore, notifications: [] as AppNotification[] };
+      }
+    }
 
     let saleRegister: LoyaltyState['registers'][number] | undefined;
     if (sanitizedAction.type === 'awardPoints') {
@@ -1001,7 +1001,14 @@ async function startServer() {
         payload: saved.status === 'duplicate' ? saved.payload : undefined,
       };
     }
-    if (scopedEventKey) rememberEventId(scopedEventKey);
+    // Retried registrations need the original member ID to reopen the same card.
+    if (scopedEventKey && !useSupabase) {
+      localEvents.set(scopedEventKey, { payload: result.payload });
+      if (localEvents.size > 600) {
+        const oldest = localEvents.keys().next().value;
+        if (oldest) localEvents.delete(oldest);
+      }
+    }
 
     broadcastToBusiness(safeId, {
       type: 'event',
@@ -1125,7 +1132,10 @@ async function startServer() {
       return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
     };
     const rows = report.branches.map((branch) => [branch.branchId, branch.name, branch.sales, branch.spend.toFixed(2), branch.points]);
-    if (report.unassignedSales > 0) rows.push(['', 'Sin sucursal asignada', report.unassignedSales, '0.00', 0]);
+    if (report.unassignedSales > 0) {
+      const { sales, spend, points } = report.unassigned;
+      rows.push(['', 'Sin sucursal asignada', sales, spend.toFixed(2), points]);
+    }
     const csv = [['Sucursal ID', 'Sucursal', 'Ventas', 'Importe (S/)', 'Puntos'], ...rows]
       .map((row) => row.map(escape).join(',')).join('\n');
     res.type('text/csv').attachment('metricas-sucursales-aurapuntos.csv').send(csv);
@@ -2099,6 +2109,10 @@ async function startServer() {
   app.get('/api/auth/config', (_req, res) => {
     const url = process.env.SUPABASE_URL?.trim();
     const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY?.trim() || process.env.SUPABASE_ANON_KEY?.trim();
+    if (!IS_PROD && !url && !publishableKey) {
+      res.json({ googleEnabled: false });
+      return;
+    }
     const isPublishable = Boolean(publishableKey?.startsWith('sb_publishable_'));
     const isLegacyAnonKey = (() => {
       if (!publishableKey) return false;

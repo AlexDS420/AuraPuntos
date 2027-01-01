@@ -11,7 +11,7 @@ import {
   Store,
   Users,
 } from 'lucide-react';
-import { GLASS_BACKDROP_IMAGE, INITIAL_STATE } from './data/seed';
+import { INITIAL_STATE } from './data/seed';
 import {
   AppNotification,
   BusinessConfig,
@@ -62,10 +62,8 @@ import { LiquidGlassDefs } from './components/LiquidGlassDefs';
 import { FloatingNavItem, FloatingTabBar } from './components/FloatingTabBar';
 import { AppSheets } from './components/AppSheets';
 import { buildAccentCssVariables } from './utils/paletteLogic';
-import {
-  ThreeUIAnimatedText,
-  ThreeUISparkleIcon,
-} from './components/ThreeUIButtonContent';
+import { DashboardShell, ThemeSwitch } from './components/ThemeSwitch';
+import { Wordmark } from './components/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/Masthead';
 
 const EMPTY_STATE: LoyaltyState = {
   ...INITIAL_STATE,
@@ -91,6 +89,9 @@ export default function App() {
   const state = snapshot.config.businessId === router.businessId ? snapshot : EMPTY_STATE;
   const plan = getPlanDetails(state.config.plan);
   const [showPlanSettings, setShowPlanSettings] = useState(false);
+  useEffect(() => {
+    if (router.activeTab !== 'settings') setShowPlanSettings(false);
+  }, [router.activeTab]);
   const [memberSegmentFilter, setMemberSegmentFilter] =
     useState<MemberSegmentFilter>('all');
   const [unlockedRegisterId, setUnlockedRegisterId] = useState<string | null>(null);
@@ -361,11 +362,14 @@ export default function App() {
       router.syncBusinessUrl(resolvedBusinessId, 'staff');
       setUnlockedRegisterId(null);
       router.setEntryMode({ kind: 'staff' });
-      router.selectTab('inicio');
+      router.resetNavigation();
 
       setState(serverState?.config.businessId === resolvedBusinessId ? serverState : EMPTY_STATE);
       setCustomerAuthToken(null);
       setOwnerAuthToken(token);
+      setOwnerLoginInitialTab('login');
+      setShowPlanSettings(false);
+      setMemberSegmentFilter('all');
       setOwnerStatus((prev) => ({
         configured: true,
         authenticated: true,
@@ -386,6 +390,7 @@ export default function App() {
 
   const handleOwnerLogout = useCallback(() => {
     const token = ownerAuthToken;
+    router.resetNavigation();
     setOwnerAuthToken(null);
     setState(EMPTY_STATE);
     setOwnerStatus((prev) => (prev ? { ...prev, authenticated: false } : prev));
@@ -395,7 +400,7 @@ export default function App() {
     void logoutOwner(token);
     void signOutGoogleAccount();
     showToast('info', 'Sesión cerrada.');
-  }, [ownerAuthToken, showToast]);
+  }, [ownerAuthToken, showToast, router.resetNavigation]);
 
   const { dispatchAction } = useRealtimeSync({
     businessId: router.businessId,
@@ -671,7 +676,8 @@ export default function App() {
 
   const handleAwardPoints = useCallback(
     async (memberId: string, amount: number, note?: string) => {
-      const res = await commitAction({ type: 'awardPoints', memberId, amount, note, registerId: unlockedRegisterId ?? undefined });
+      if (!unlockedRegisterId) return { ok: false, error: 'Abre la caja para sumar puntos.' };
+      const res = await commitAction({ type: 'awardPoints', memberId, amount, note, registerId: unlockedRegisterId });
       if (!res.ok) return { ok: false, error: res.error };
       const pointsEarned = Number(res.payload?.pointsEarned ?? 0);
       const memberName = String(res.payload?.memberName ?? 'el cliente');
@@ -1017,7 +1023,7 @@ export default function App() {
   const handleNavigateMembersSegment = useCallback(
     (segment: MemberSegmentFilter) => {
       setMemberSegmentFilter(segment);
-      router.selectTab('members');
+      router.selectTab('members', true);
     },
     [router],
   );
@@ -1059,10 +1065,14 @@ export default function App() {
   );
 
   const handleCustomerPopupAction = useCallback(() => {
-    const el = document.getElementById('cliente-historial');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    requestAnimationFrame(() => {
+      const history = document.getElementById('cliente-historial');
+      history?.focus({ preventScroll: true });
+      history?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        block: 'start',
+      });
+    });
   }, []);
 
   // Derived counters
@@ -1073,12 +1083,7 @@ export default function App() {
   const cashierBadge = waitingCount + pendingRedemptionsCount;
   const firstWaitingMember = state.members.find((m) => m.checkedIn);
 
-  const desktopNavItems: Array<{
-    id: FloatingNavItem['id'] & string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
-  }> = [
+  const desktopNavItems: FloatingNavItem[] = [
     { id: 'inicio', label: 'Inicio', icon: Home },
     { id: 'cashier', label: 'Caja', icon: Store, badge: cashierBadge },
     { id: 'members', label: 'Clientes', icon: Users },
@@ -1134,15 +1139,8 @@ export default function App() {
         : 'guest';
 
     return (
-      <div
-        className="relative min-h-screen"
-        style={accentCssVars as React.CSSProperties}
-      >
+      <DashboardShell role="customer" style={accentCssVars}>
         <LiquidGlassDefs />
-        <div className="ambient-canvas" aria-hidden="true">
-          <img src={GLASS_BACKDROP_IMAGE} alt="" className="ambient-canvas-img" />
-        </div>
-
         <CustomerWalletView
           key={router.businessId}
           state={state}
@@ -1200,7 +1198,7 @@ export default function App() {
         />
 
         <Toast toast={toast} onDismiss={() => setToast(null)} />
-      </div>
+      </DashboardShell>
     );
   }
 
@@ -1209,8 +1207,8 @@ export default function App() {
     return (
       <div style={accentCssVars as React.CSSProperties}>
         <OwnerLoginView
-          businessName={state.config.name}
-          businessLogoUrl={state.config.logoUrl}
+          businessName={router.businessId === 'default' ? 'AuraPuntos' : state.config.name}
+          businessLogoUrl={router.businessId === 'default' ? undefined : state.config.logoUrl}
           initialBusinessType={initialBusinessType}
           initialTab={ownerLoginInitialTab}
           status={ownerStatus}
@@ -1244,115 +1242,42 @@ export default function App() {
   } : undefined;
 
   return (
-    <div
-      className="relative min-h-screen"
-      style={accentCssVars as React.CSSProperties}
-    >
+    <DashboardShell role="owner" style={accentCssVars}>
       <LiquidGlassDefs />
-
-      <div className="ambient-canvas no-print" aria-hidden="true">
-        <img src={GLASS_BACKDROP_IMAGE} alt="" className="ambient-canvas-img" />
-      </div>
-
-      <div className="scroll-edge-top no-print" aria-hidden="true" />
-      <div className="scroll-edge-bottom no-print md:hidden" aria-hidden="true" />
-
-      {/* Floating Header — Permanent Hover State of ThreeUI Generate Button */}
-      <header className="no-print pointer-events-none sticky top-0 z-40 px-3 pt-[max(0.45rem,env(safe-area-inset-top))] sm:px-6 sm:pt-3">
-        <div className="threeui-header-bar pointer-events-auto mx-auto flex h-[48px] max-w-[1180px] items-center justify-between gap-3 rounded-full px-4 sm:h-[58px] sm:px-5">
-          <button
-            type="button"
-            onClick={() => router.selectTab('inicio')}
-            className="inline-flex min-w-0 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-[16px] font-bold tracking-[-0.03em] text-[var(--brand-fill-ink)] sm:text-[17px]"
-          >
-            {state.config.logoUrl ? (
-              <img
-                src={state.config.logoUrl}
-                alt={state.config.name}
-                className="h-7 w-7 shrink-0 rounded-full border border-white/25 object-cover sm:h-8 sm:w-8"
-              />
-            ) : (
-              <ThreeUISparkleIcon lit className="h-[18px] w-[18px] sm:h-[20px] sm:w-[20px]" />
-            )}
-            <span className="max-w-[140px] truncate sm:max-w-[180px]">
-              <ThreeUIAnimatedText text={state.config.name.trim() || 'AuraPuntos'} />
-            </span>
-          </button>
-
-          {/* Desktop Center Navigation */}
-          <nav
-            aria-label="Navegación principal"
-            className="hidden items-center gap-1 md:flex"
-          >
-            {desktopNavItems.map((item) => {
-              if (item.id === 'more') return null;
-              const active = router.activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => router.selectTab(item.id as Exclude<FloatingNavItem['id'], 'more'>)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`relative inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition-all lg:px-3.5 lg:text-[13px] ${
-                    active
-                      ? 'threeui-btn threeui-btn--active text-[var(--brand-fill-ink)]'
-                      : 'btn-inactive-hover-dark text-[var(--brand-fill-ink-muted)]'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {typeof item.badge === 'number' && item.badge > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
-                        active
-                          ? aspectMode === 'color'
-                            ? 'bg-[var(--brand-fill-ctrl-bg)] text-[var(--brand-fill-ink)]'
-                            : 'accent-solid'
-                          : 'bg-[var(--brand-fill-ctrl-bg)] text-[var(--brand-fill-ink)]'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right header controls: notifications bell + guest preview button */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {plan.features.liveAlerts && <button
-              type="button"
-              onClick={() => setNotificationsSheetOpen(true)}
-              aria-label={`Notificaciones${ownerUnreadCount > 0 ? `, ${ownerUnreadCount} sin leer` : ''}`}
-              className="brand-header-ctrl relative inline-flex min-h-[36px] w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-all sm:min-h-[38px] sm:w-[38px]"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {ownerUnreadCount > 0 && (
-                <span className="accent-solid absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9.5px] font-bold leading-none ring-1 ring-[var(--brand-fill-base)] tabular-nums">
-                  {ownerUnreadCount > 9 ? '9+' : ownerUnreadCount}
-                </span>
-              )}
-            </button>}
-
-            <button
-              type="button"
-              onClick={handleOwnerLogout}
-              aria-label="Cerrar sesión de dueño"
-              title="Cerrar sesión"
-              className="brand-header-ctrl inline-flex min-h-[36px] w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-all sm:min-h-[38px] sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-[12.5px] sm:font-semibold"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Salir</span>
+      <a className="ap-skip" href="#panel">Ir al contenido</a>
+      <header className="owner-header no-print">
+        <Wordmark onHome={() => router.selectTab('inicio')} />
+        <nav aria-label="Navegación principal">
+          {desktopNavItems.map(({ id, label, badge }) => id !== 'more' && (
+            <button key={id} type="button" onClick={() => router.selectTab(id)}
+              aria-current={router.activeTab === id ? 'page' : undefined}>
+              {label}
+              {!!badge && <span className="owner-count">{badge}</span>}
             </button>
-          </div>
+          ))}
+        </nav>
+        <div className="owner-tools">
+          <ThemeSwitch />
+          {plan.features.liveAlerts && (
+            <button type="button" onClick={() => setNotificationsSheetOpen(true)}
+              aria-label={`Notificaciones${ownerUnreadCount ? `, ${ownerUnreadCount} sin leer` : ''}`}>
+              <Bell size={19} aria-hidden="true" />
+              {ownerUnreadCount > 0 && <span className="owner-count">{ownerUnreadCount > 9 ? '9+' : ownerUnreadCount}</span>}
+            </button>
+          )}
+          <button type="button" onClick={handleOwnerLogout} aria-label="Cerrar sesión de dueño" title="Cerrar sesión">
+            <LogOut size={18} aria-hidden="true" /><span>Salir</span>
+          </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1180px] px-4 pb-[152px] pt-4 sm:px-6 sm:pt-6 md:pb-14">
+      <main id="panel" className="owner-main" tabIndex={-1}>
         <div key={router.activeTab} className="view-enter">
           {router.activeTab === 'inicio' && (
             <InicioView
               state={state}
+              onOpenCashier={() => router.selectTab('cashier')}
+              onAddMember={() => router.openSheet({ type: 'newMember' })}
               onExportCsv={exportCsv}
               onSelectTransaction={(txId) =>
                 router.openSheet({ type: 'transactionDetail', txId })
@@ -1375,7 +1300,14 @@ export default function App() {
               onToggleDoublePoints={(active) =>
                 handleUpdateConfig({ doublePointsActive: active })
               }
-              onOpenLedger={() => router.selectTab('inicio')}
+              onOpenLedger={() => {
+                router.selectTab('inicio');
+                requestAnimationFrame(() => {
+                  const ledger = document.getElementById('libro-movimientos');
+                  ledger?.focus({ preventScroll: true });
+                  ledger?.scrollIntoView({ block: 'start', behavior: 'instant' });
+                });
+              }}
               onSelectTransaction={(txId) =>
                 router.openSheet({ type: 'transactionDetail', txId })
               }
@@ -1466,6 +1398,7 @@ export default function App() {
               ownerToken={ownerAuthToken}
               onChangePassword={handleChangeOwnerPassword}
               initialTab={showPlanSettings ? 'plan' : 'brand'}
+              onManageRegisters={() => router.selectTab('registers')}
               onUpdateConfig={handleUpdateConfig}
               onApplySuggestedRewards={handleApplySuggestedRewards}
               onCopyText={handleCopyText}
@@ -1491,11 +1424,13 @@ export default function App() {
             ? {
                 label: `${waitingCount} en fila`,
                 detail: `Cobrar a ${firstWaitingMember.name.split(' ')[0]}`,
-                onClick: () =>
-                  router.openSheet({
-                    type: 'awardSheet',
-                    memberId: firstWaitingMember.id,
-                  }),
+                onClick: () => {
+                  if (unlockedRegisterId && state.registers.some(r => r.id === unlockedRegisterId && r.isOpen)) {
+                    router.openSheet({ type: 'awardSheet', memberId: firstWaitingMember.id });
+                  } else {
+                    router.selectTab('cashier');
+                  }
+                },
               }
             : null
         }
@@ -1553,6 +1488,6 @@ export default function App() {
       />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
-    </div>
+    </DashboardShell>
   );
 }

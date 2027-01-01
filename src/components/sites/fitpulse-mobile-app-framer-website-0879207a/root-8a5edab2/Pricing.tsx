@@ -101,6 +101,7 @@ export function Pricing({ onSelect, audience, setAudience, cycle, setCycle }: Pr
                     </div>
                     <button type="button" className="ap-button" onClick={() => onSelect(plan.id)}>
                       {plan.ctaLabel}
+                      {plan.id === 'inicial' && <span className="sr-only"> con el plan Inicial</span>}
                     </button>
                   </div>
                   <div className="ap-plan-details">
@@ -117,7 +118,7 @@ export function Pricing({ onSelect, audience, setAudience, cycle, setCycle }: Pr
                       </ul>
                     </div>
                     {cycle === 'annual' && annualSavingsPen > 0 && (
-                      <p className="ap-plan-saving">Ahorras S/ {annualSavingsPen} al año</p>
+                      <p className="ap-plan-saving">Pago anual de S/ {plan.annualTotalPen}. Ahorras S/ {annualSavingsPen} al año.</p>
                     )}
                   </div>
                 </div>

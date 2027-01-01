@@ -65,7 +65,6 @@ export function OwnerLoginView({
   onAuthenticated,
   onBackToLanding,
 }: OwnerLoginViewProps) {
-  const isFirstSetup = status !== null && !status.configured;
   const [authTab, setAuthTab] = useState<OwnerAuthTab>(initialTab);
   const [registerStep, setRegisterStep] = useState<OwnerRegisterStep>(1);
   const [googleProfile, setGoogleProfile] = useState<ConnectedGoogleProfile | null>(null);
@@ -91,12 +90,6 @@ export function OwnerLoginView({
     setRegisterStep(1);
     setError(null);
   }, [initialTab]);
-
-  useEffect(() => {
-    if (isFirstSetup) {
-      setAuthTab('register');
-    }
-  }, [isFirstSetup]);
 
   const isRegisterTab = authTab === 'register';
   const requireEmail = Boolean(status?.requireEmail ?? true);

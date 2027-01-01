@@ -300,7 +300,9 @@ test('validateOwnerRegisterInput validates business profile, safe raster logo, a
   assert.equal(valid.email, 'lucia@studio.pe');
 
   assert.equal(normalizeAccentColor('not-a-color'), '#e6192e');
-  assert.equal(getContrastTextHex('#059669'), '#ffffff');
+  assert.equal(getContrastTextHex('#059669'), '#111113');
+  assert.equal(getContrastTextHex('#d97706'), '#111113');
+  assert.equal(getContrastTextHex('#2563eb'), '#ffffff');
   assert.equal(getContrastTextHex('#fef08a'), '#111113');
   const cssVars = buildAccentCssVariables('#2563eb');
   assert.equal(cssVars['--accent-primary'], '#2563eb');
@@ -402,7 +404,8 @@ test('normalizeAspectMode and buildAccentCssVariables handle Dark and Color vers
 
   const colorVars = buildAccentCssVariables('#059669', 'color');
   assert.equal(colorVars['--brand-fill-base'], '#059669');
-  assert.equal(colorVars['--brand-fill-ink'], '#ffffff');
+  // On emerald, dark ink has 5.0:1 contrast, compared with 3.77:1 for white.
+  assert.equal(colorVars['--brand-fill-ink'], '#111113');
   assert.ok(colorVars['--brand-fill-gradient'].startsWith('linear-gradient(180deg,'));
   assert.notEqual(colorVars['--brand-card-drawer-bg'], '#059669');
 
