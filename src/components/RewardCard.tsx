@@ -4,6 +4,7 @@ import type { Reward } from '../types/loyalty';
 
 interface RewardCardProps {
   reward: Reward;
+  memberLevel: number;
   memberPoints: number;
   hasPending: boolean;
   requestingReward?: string;
@@ -12,6 +13,7 @@ interface RewardCardProps {
 
 export function RewardCard({
   reward,
+  memberLevel,
   memberPoints,
   hasPending,
   requestingReward,
@@ -19,11 +21,13 @@ export function RewardCard({
 }: RewardCardProps) {
   const [failedImage, setFailedImage] = useState<string>();
   const missing = Math.max(0, reward.pointsCost - memberPoints);
-  const canRequest = !hasPending && !missing && !requestingReward;
+  const locked = memberLevel < (reward.minimumLevel ?? 1);
+  const canRequest = !locked && !hasPending && !missing && !requestingReward;
   const progress = hasPending ? reward.pointsCost : Math.min(memberPoints, reward.pointsCost);
   const label = requestingReward === reward.id
     ? 'Solicitando…'
     : hasPending ? 'En espera de caja'
+    : locked ? `Requiere nivel ${reward.minimumLevel}`
     : missing ? missing === 1 ? 'Falta 1 punto' : `Faltan ${missing} puntos`
     : 'Solicitar premio';
 
@@ -50,7 +54,7 @@ export function RewardCard({
 
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-center justify-between gap-2 text-[12px] font-medium text-[var(--muted)]">
-          <span className="truncate">{reward.levelLabel}</span>
+          <span className="truncate">Nivel {reward.minimumLevel ?? 1}</span>
           <span className="shrink-0 font-mono font-semibold text-[var(--ink)] tabular-nums">
             {reward.pointsCost} pts
           </span>

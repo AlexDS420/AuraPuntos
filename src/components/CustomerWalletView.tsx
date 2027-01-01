@@ -1,3 +1,4 @@
+import { maxLevel } from '../utils/rewardLevels';
 import { AgencySignature } from './AgencySignature';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -152,13 +153,13 @@ export function CustomerWalletView({
   const activeRewards = useMemo(
     () =>
       [...state.rewards]
-        .filter((r) => r.active)
+        .filter((r) => r.active && (r.minimumLevel ?? 1) <= maxLevel(state.config.plan))
         .sort((a, b) => a.pointsCost - b.pointsCost),
-    [state.rewards],
+    [state.rewards, state.config.plan],
   );
   const isCardPanel = mode === 'card' && Boolean(member);
 
-  const { passProps, rewardProgress, availablePoints, reservedPoints, pendingIds } =
+  const { passProps, progress, rewardProgress, availablePoints, reservedPoints, pendingIds } =
     customerPassDetails(state, member);
   const { targetReward, pointsMissing } = rewardProgress;
 
@@ -256,7 +257,7 @@ export function CustomerWalletView({
         : () => openAuth('register')}
       caption={member
         ? <>
-            {reservedPoints > 0
+            Nivel {progress.level} · {reservedPoints > 0
               ? `${member.points} en total · ${reservedPoints} en espera de caja`
               : `${member.visits} ${member.visits === 1 ? 'visita' : 'visitas'}`}
             {state.config.doublePointsActive && ' · Puntos dobles'}
@@ -444,7 +445,7 @@ export function CustomerWalletView({
 
                   <div className="flex flex-1 flex-col p-4">
                     <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-[var(--muted)]">
-                      <span className="truncate">{reward.levelLabel}</span>
+                      <span className="truncate">Nivel {reward.minimumLevel ?? 1}</span>
                       <span className="shrink-0 font-mono font-semibold text-[var(--ink)] tabular-nums">
                         {reward.pointsCost} pts
                       </span>
@@ -680,6 +681,7 @@ export function CustomerWalletView({
                   : rewardProgress.targetReward
                   ? `Te ${pointsMissing === 1 ? 'falta 1 punto' : `faltan ${pointsMissing} puntos`} para ${rewardProgress.targetReward.name}.`
                   : reservedPoints ? 'Tus solicitudes están en espera de caja.'
+                  : activeRewards.length ? 'Sigue sumando puntos en tus compras para desbloquear premios.'
                   : 'El negocio todavía no ha publicado premios.'}
               </p>
             </div>
@@ -688,16 +690,34 @@ export function CustomerWalletView({
             </p>
           </div>
 
+          <div className="surface-content space-y-2 rounded-[22px] p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-1 text-[var(--ink)]">
+              <strong className="text-lg">Nivel {progress.level} de {progress.limit}</strong>
+              <span className="text-sm tabular-nums">{progress.earned} pts por compras</span>
+            </div>
+            <div role="progressbar" aria-label="Progreso de nivel" aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={Math.round(progress.fraction * 100)}
+              className="h-2 overflow-hidden rounded-full bg-[var(--line)]">
+              <div className="h-full origin-left rounded-full bg-[var(--brand)] motion-safe:transition-transform motion-safe:duration-300"
+                style={{ transform: `scaleX(${progress.fraction})` }} />
+            </div>
+            <p className="text-sm text-[var(--muted)]">
+              {progress.next ? `Suma ${progress.next - progress.earned} pts por compras para llegar al nivel ${progress.level + 1}.` : 'Alcanzaste el nivel máximo de este programa.'}
+              {' '}Canjear premios no baja tu nivel.
+            </p>
+          </div>
+
           <div className="wallet-rewards grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {activeRewards.map((reward) => (
               <RewardCard
                 key={reward.id}
                 reward={reward}
+                memberLevel={progress.level}
                 memberPoints={availablePoints}
                 hasPending={pendingIds.has(reward.id)}
                 requestingReward={requestingReward}
                 onRequest={async (rewardId) => {
-                  if (requestingReward || pendingIds.has(rewardId) || availablePoints < reward.pointsCost) return;
+                  if (progress.level < (reward.minimumLevel ?? 1) || requestingReward || pendingIds.has(rewardId) || availablePoints < reward.pointsCost) return;
                   setRequestingReward(rewardId);
                   try { await onRequestReward(member.id, rewardId); }
                   finally { setRequestingReward(undefined); }

@@ -11,7 +11,7 @@ const pages = [
   ['Mi tarjeta', 'Cada cliente lleva su tarjeta en el celular, con su saldo y sus visitas.'],
   ['Premios', 'Los puntos necesarios para cada premio están a la vista.'],
   ['Caja', 'Tu equipo registra la compra y suma los puntos desde la caja.'],
-  ['Mi progreso', 'El cliente sabe cuántos puntos le faltan para el siguiente premio.'],
+  ['Mi progreso', 'Cada compra acerca al cliente al siguiente nivel. Canjear un premio no reduce su nivel.'],
   ['Canje', 'El cliente elige su premio y el equipo confirma la entrega en caja.'],
 ];
 const steps = [

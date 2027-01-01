@@ -1,3 +1,4 @@
+import { LEVEL_TARGETS, maxLevel, rewardLevelError } from '../utils/rewardLevels';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
@@ -143,7 +144,7 @@ export function AppSheets({
   const canUseWhatsApp = getPlanDetails(state.config.plan).features.whatsApp;
   const [optIn, setOptIn] = useState(false);
   const [pointsCost, setPointsCost] = useState('40');
-  const [levelLabel, setLevelLabel] = useState('Nivel medio');
+  const [minimumLevel, setMinimumLevel] = useState(1);
   const [description, setDescription] = useState('');
   const [rewardImageUrl, setRewardImageUrl] = useState('');
   const [showImageUrlInput, setShowImageUrlInput] = useState(false);
@@ -207,14 +208,14 @@ export function AppSheets({
       setName('');
       setDescription('');
       setPointsCost('40');
-      setLevelLabel('Nivel medio');
+      setMinimumLevel(1);
       setRewardImageUrl('');
     } else if (sheet.type === 'editReward') {
       const r = latestState.rewards.find((item) => item.id === sheet.rewardId);
       setName(r?.name ?? '');
       setDescription(r?.description ?? '');
       setPointsCost(String(r?.pointsCost ?? 40));
-      setLevelLabel(r?.levelLabel ?? 'Premio');
+      setMinimumLevel(r?.minimumLevel ?? 1);
       setRewardImageUrl(r?.imageUrl ?? '');
     } else if (sheet.type === 'awardSheet') {
       const preset = getBusinessTypePreset(latestState.config.type);
@@ -850,6 +851,8 @@ export function AppSheets({
               setError(check.error ?? 'Revisa los datos.');
               return;
             }
+            const levelError = rewardLevelError(state, { minimumLevel, pointsCost: previewPts }, editingReward?.id);
+            if (levelError) { setError(levelError); return; }
             const cleanImage = rewardImageUrl.trim() || undefined;
             if (isEditing && editingReward) {
               setSubmittingSheet(true);
@@ -859,7 +862,8 @@ export function AppSheets({
                   description.trim() ||
                   'Premio disponible para canje desde la tarjeta digital.',
                 pointsCost: Math.round(previewPts),
-                levelLabel: levelLabel.trim() || 'Premio',
+                minimumLevel,
+                levelLabel: `Nivel ${minimumLevel}`,
                 estimatedCost: budget.reservedBudget,
                 imageUrl: cleanImage,
               });
@@ -876,7 +880,8 @@ export function AppSheets({
                   description.trim() ||
                   'Premio disponible para canje desde la tarjeta digital.',
                 pointsCost: Math.round(previewPts),
-                levelLabel: levelLabel.trim() || 'Premio',
+                minimumLevel,
+                levelLabel: `Nivel ${minimumLevel}`,
                 estimatedCost: budget.reservedBudget,
                 imageUrl: cleanImage,
                 active: true,
@@ -1026,20 +1031,29 @@ export function AppSheets({
 
             <div>
               <label htmlFor="sheet-rew-level" className="block text-xs font-medium text-[#3a3a3c]">
-                Nivel
+                Nivel mínimo
               </label>
-              <input
+              <select
                 id="sheet-rew-level"
-                type="text"
-                value={levelLabel}
+                value={minimumLevel}
+                aria-describedby="sheet-rew-help"
                 onChange={(e) => {
-                  setLevelLabel(e.target.value);
+                  setMinimumLevel(Number(e.target.value));
                   setDirty(true);
+                  setError(null);
                 }}
                 className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[15px]"
-              />
+              >
+                {minimumLevel > maxLevel(state.config.plan) && <option disabled value={minimumLevel}>Fuera del plan</option>}
+                {LEVEL_TARGETS.slice(0, maxLevel(state.config.plan)).map((target, index) =>
+                  <option key={target} value={index + 1}>Nivel {index + 1}</option>)}
+              </select>
             </div>
           </div>
+          <p id="sheet-rew-help" className="text-sm text-[var(--muted)]">
+            {minimumLevel === 1 ? 'Disponible desde el registro.' : `Se desbloquea al acumular ${LEVEL_TARGETS[minimumLevel - 1]} puntos por compras.`}
+            {' '}El canje requiere además {previewPts} {previewPts === 1 ? 'punto' : 'puntos'} de saldo.
+          </p>
 
           <div>
             <label htmlFor="sheet-rew-desc" className="block text-xs font-medium text-[#3a3a3c]">

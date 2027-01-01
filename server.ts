@@ -8,6 +8,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
+  expirePlansInSupabase,
   fetchAllOwnersFromSupabase,
   fetchAllTenantsFromSupabase,
   fetchSavedTenantEventFromSupabase,
@@ -508,6 +509,8 @@ async function startServer() {
   const wss = new WebSocketServer({ server, path: '/ws' });
 
   const tenantStores = new Map<string, PersistedEnvelope>();
+  // Keep subscription dates out of the public and customer dashboard envelopes.
+  const ownerTerms = new WeakMap<PersistedEnvelope, { planExpiresAt: string | null; planDurationMonths: number | null }>();
   const persistedTenants = new Set<string>();
   let ownersRegistry: StoredOwnerAccount[] = [];
 
@@ -516,6 +519,7 @@ async function startServer() {
     const cached = tenantStores.get(businessId);
     if (persistedTenants.has(businessId) && cached && cached.version > row.version) return cached;
     const envelope = { version: row.version, state: hydrateTenantState(businessId, row.state, row.plan) };
+    ownerTerms.set(envelope, { planExpiresAt: row.plan_expires_at, planDurationMonths: row.plan_duration_months });
     persistedTenants.add(businessId);
     tenantStores.set(businessId, envelope);
     return envelope;
@@ -523,6 +527,7 @@ async function startServer() {
 
   if (useSupabase) {
     try {
+      await expirePlansInSupabase();
       const [remoteTenants, remoteOwners] = await Promise.all([
         fetchAllTenantsFromSupabase(),
         fetchAllOwnersFromSupabase(),
@@ -603,7 +608,14 @@ async function startServer() {
 
   const refreshTenantStore = async (businessId: string): Promise<PersistedEnvelope | null> => {
     if (!useSupabase) return loadTenantStore(businessId);
-    const row = await fetchTenantFromSupabase(businessId);
+    let row = await fetchTenantFromSupabase(businessId);
+    if (row?.plan_expires_at && Date.parse(row.plan_expires_at) <= Date.now()) {
+      await expirePlansInSupabase(businessId);
+      row = await fetchTenantFromSupabase(businessId);
+      if (row?.plan_expires_at && Date.parse(row.plan_expires_at) <= Date.now()) {
+        throw new Error('No se pudo comprobar el vencimiento del plan.');
+      }
+    }
     if (row) return cacheSupabaseTenant(row);
     persistedTenants.delete(businessId);
     tenantStores.delete(businessId);
@@ -983,13 +995,24 @@ async function startServer() {
   // Ensure default tenant exists in cache
   loadTenantStore(DEFAULT_BUSINESS_ID);
 
-  registerSuperadminRoutes(app, {
-    verifyAdminAccessToken,
-    onPlanChanged: (businessId) => serializeWrite(businessId, async () => {
-      const store = await refreshTenantStore(businessId);
-      if (store) await broadcastToBusiness(businessId, { type: 'event', businessId, ...store, notifications: [] });
-    }),
+  const onPlanChanged = (businessId: string) => serializeWrite(businessId, async () => {
+    const store = await refreshTenantStore(businessId);
+    if (store) await broadcastToBusiness(businessId, { type: 'event', businessId, ...store, notifications: [] });
   });
+  const expirePlans = async () => {
+    if (!useSupabase) return;
+    const expired = await expirePlansInSupabase();
+    for (const businessId of expired) await onPlanChanged(businessId);
+  };
+  if (useSupabase) {
+    // DB-backed checks on startup and tenant reads also cover a sleeping Render instance.
+    const timer = setInterval(() => {
+      void expirePlans().catch(() => console.warn('[AuraPuntos] No se pudieron actualizar las vigencias.'));
+    }, 60_000);
+    timer.unref();
+    server.once('close', () => clearInterval(timer));
+  }
+  registerSuperadminRoutes(app, { verifyAdminAccessToken, onPlanChanged, expirePlans });
 
   const readOwnerTenant = async (req: express.Request, res: express.Response) => {
     const session = await getValidOwnerSession(extractBearerToken(req));
@@ -1002,7 +1025,10 @@ async function startServer() {
       res.status(404).json({ ok: false, error: 'Negocio no encontrado.' });
       return null;
     }
-    return { session, store, details: getPlanDetails(store.state.config.plan) };
+    return { session, store, details: {
+      ...getPlanDetails(store.state.config.plan),
+      ...(ownerTerms.get(store) ?? { planExpiresAt: null, planDurationMonths: null }),
+    } };
   };
 
   app.get('/api/plan', asyncRoute(async (req, res) => {
@@ -2248,7 +2274,8 @@ async function startServer() {
           ws.close(1008, 'Sesión vencida');
           return;
         }
-        const store = loadTenantStore(meta.businessId);
+        const store = await refreshTenantStore(meta.businessId);
+        if (clientMetaMap.get(ws) !== meta || ws.readyState !== WebSocket.OPEN) return;
         if (store) {
           ws.send(JSON.stringify({
             type: 'init',

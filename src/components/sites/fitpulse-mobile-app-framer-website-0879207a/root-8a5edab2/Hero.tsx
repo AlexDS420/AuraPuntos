@@ -73,7 +73,7 @@ function HeroStage() {
     };
   }, []);
 
-  return <div ref={stage} className="ap-stage" role="img" aria-label="Ejemplo de Café Miraflores. Isabella tiene 39 de 45 puntos, 4 visitas y le faltan 6 puntos para su cold brew.">
+  return <div ref={stage} className="ap-stage" role="img" aria-label="Ejemplo de Café Miraflores. Fabiola tiene 39 de 45 puntos, 4 visitas y le faltan 6 puntos para su cold brew.">
     <div className="ap-stage-glow" aria-hidden="true" />
     <svg className="ap-stage-arc" viewBox="0 0 900 380" fill="none" aria-hidden="true">
       <path d="M8 367Q311 -95 883 100" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 6" strokeLinecap="round"/>
@@ -90,7 +90,7 @@ function HeroStage() {
     </div>
     <Handset screen="wallet" />
     <div className="ap-widget ap-credit" aria-hidden="true">
-      <Gift/><div><small>Puntos de Isabella</small><strong>39 de 45</strong></div>
+      <Gift/><div><small>Puntos de Fabiola</small><strong>39 de 45</strong></div>
       <div className="ap-credit-line" />
     </div>
     <div className="ap-widget ap-goal" aria-hidden="true">

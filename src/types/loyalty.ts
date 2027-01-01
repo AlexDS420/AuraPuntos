@@ -142,6 +142,7 @@ export interface Member {
 }
 
 export interface Reward {
+  minimumLevel?: number;
   id: string;
   name: string;
   description: string;

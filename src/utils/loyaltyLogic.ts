@@ -1,3 +1,4 @@
+import { levelProgress, purchasePoints, rewardLevelError } from './rewardLevels.ts';
 import type {
   AppEntryMode,
   Branch,
@@ -861,6 +862,10 @@ export function createRedemptionRequest(
   if (!member || !reward) {
     return { nextState: state, error: 'Cliente o premio no válido.' };
   }
+  const { level } = levelProgress(purchasePoints(state.transactions).get(memberId) ?? 0, state.config.plan);
+  if (level < (reward.minimumLevel ?? 1)) {
+    return { nextState: state, error: `Alcanza el nivel ${reward.minimumLevel} para solicitar este premio.` };
+  }
   const eligibility = canRedeemReward(
     member.points,
     reward,
@@ -1054,6 +1059,9 @@ export function updateRewardInState(
   if (!check.valid) {
     return { nextState: state, error: check.error };
   }
+
+  const levelError = rewardLevelError(state, { ...target, ...updates, pointsCost: nextPointsCost }, rewardId);
+  if (levelError) return { nextState: state, error: levelError };
 
   if (nextPointsCost > target.pointsCost) {
     const reserved = new Map<string, number>();

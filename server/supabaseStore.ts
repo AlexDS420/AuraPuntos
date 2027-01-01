@@ -14,7 +14,12 @@ export interface SupabaseOwnerRow {
   created_at: string;
 }
 
-export interface SupabaseTenantRow {
+interface PlanTermRow {
+  plan_expires_at: string | null;
+  plan_duration_months: number | null;
+}
+
+export interface SupabaseTenantRow extends PlanTermRow {
   business_id: string;
   business_name: string;
   business_type: string;
@@ -47,7 +52,7 @@ type TenantWriteResult =
   | { status: 'conflict' }
   | { status: 'duplicate'; payload?: Record<string, unknown> };
 
-const TENANT_COLUMNS = 'business_id, business_name, business_type, owner_email, plan, version, state, updated_at';
+const TENANT_COLUMNS = 'business_id, business_name, business_type, owner_email, plan, plan_expires_at, plan_duration_months, version, state, updated_at';
 const OWNER_COLUMNS = 'owner_id, email, password_hash, auth_provider, google_sub, business_id, owner_name, owner_role, created_at';
 
 function getSupabaseServerKey(): string | null {
@@ -105,6 +110,12 @@ async function fetchAllRowsFromSupabase<Row>(
     rows.push(...(data as unknown as Row[]));
     lastKey = (data[data.length - 1] as unknown as Record<string, string>)[key];
   }
+}
+
+export async function expirePlansInSupabase(businessId: string | null = null): Promise<string[]> {
+  const { data, error } = await requireSupabaseAdmin().rpc('aurapuntos_expire_plans', { p_business_id: businessId });
+  if (error) throw error;
+  return data;
 }
 
 export function fetchAllTenantsFromSupabase(): Promise<SupabaseTenantRow[]> {
@@ -238,7 +249,7 @@ export async function requestPlanUpgradeInSupabase(
   return data ? toPlanUpgradeRequest(data as PlanUpgradeRow) : null;
 }
 
-interface AdminBusinessRow {
+interface AdminBusinessRow extends PlanTermRow {
   business_id: string;
   business_name: string;
   business_type: string;
@@ -248,7 +259,7 @@ interface AdminBusinessRow {
   updated_at: string;
 }
 
-interface PlanHistoryRow {
+interface PlanHistoryRow extends PlanTermRow {
   id: string;
   business_id: string;
   previous_plan: BusinessPlanId;
@@ -262,11 +273,11 @@ export async function fetchAdminDashboardFromSupabase() {
   const [businesses, requests, history, inquiries] = await Promise.all([
     fetchAllRowsFromSupabase<AdminBusinessRow>(
       'aurapuntos_tenants',
-      'business_id, business_name, business_type, owner_email, plan, created_at, updated_at',
+      'business_id, business_name, business_type, owner_email, plan, plan_expires_at, plan_duration_months, created_at, updated_at',
       'business_id',
     ),
     fetchAllRowsFromSupabase<PlanUpgradeRow>('aurapuntos_plan_requests', PLAN_REQUEST_COLUMNS, 'id'),
-    client.from('aurapuntos_plan_history').select('id, business_id, previous_plan, new_plan, admin_email, created_at')
+    client.from('aurapuntos_plan_history').select('id, business_id, previous_plan, new_plan, plan_expires_at, plan_duration_months, admin_email, created_at')
       .order('created_at', { ascending: false }).limit(100),
     client.from('aurapuntos_landing_inquiries').select('id, plan_id, business_name, contact_name, email, phone, message, created_at')
       .order('created_at', { ascending: false }).limit(100),
@@ -281,6 +292,8 @@ export async function fetchAdminDashboardFromSupabase() {
       businessType: row.business_type,
       ownerEmail: row.owner_email,
       plan: row.plan,
+      planExpiresAt: row.plan_expires_at,
+      planDurationMonths: row.plan_duration_months,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     })),
@@ -290,6 +303,8 @@ export async function fetchAdminDashboardFromSupabase() {
       businessId: row.business_id,
       previousPlan: row.previous_plan,
       newPlan: row.new_plan,
+      planExpiresAt: row.plan_expires_at,
+      planDurationMonths: row.plan_duration_months,
       adminEmail: row.admin_email,
       createdAt: row.created_at,
     })),
@@ -310,9 +325,13 @@ export async function changeBusinessPlanInSupabase(
   businessId: string,
   plan: BusinessPlanId,
   expectedPlan: BusinessPlanId,
+  durationMonths: number | null,
+  expectedExpiresAt: string | null,
   admin: { sub: string; email: string },
 ): Promise<'saved' | 'conflict' | 'not_found'> {
-  const { data, error } = await requireSupabaseAdmin().rpc('aurapuntos_change_plan', {
+  const { data, error } = await requireSupabaseAdmin().rpc('aurapuntos_set_plan_term', {
+    p_duration_months: durationMonths,
+    p_expected_expires_at: expectedExpiresAt,
     p_business_id: businessId,
     p_plan: plan,
     p_expected_plan: expectedPlan,

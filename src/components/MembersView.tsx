@@ -1,3 +1,4 @@
+import { purchasePoints, levelProgress } from '../utils/rewardLevels';
 import React, { useState } from 'react';
 import {
   ArrowLeft,
@@ -82,6 +83,9 @@ export function MembersView({
   const newcomersSet = new Set(segments.newcomers.map((m) => m.id));
   const atRiskSet = new Set(segments.atRisk.map((m) => m.id));
 
+  const earned = React.useMemo(() => purchasePoints(state.transactions), [state.transactions]);
+  const memberLevel = (id: string) => levelProgress(earned.get(id) ?? 0, state.config.plan).level;
+  const eligible = (id: string) => state.rewards.filter(r => (r.minimumLevel ?? 1) <= memberLevel(id));
   const filtered = state.members.filter((m) => {
     const q = search.trim().toLowerCase();
     const matchesSearch =
@@ -94,8 +98,8 @@ export function MembersView({
     if (segmentFilter === 'checked_in') return m.checkedIn;
     if (segmentFilter === 'whatsapp') return !features.whatsApp || m.whatsappOptIn;
     if (segmentFilter === 'near_reward') {
-      const progress = getNextRewardProgress(m.points, state.rewards);
-      return progress.unlockedCount > 0 || progress.pointsMissing <= 10;
+      const progress = getNextRewardProgress(m.points, eligible(m.id));
+      return Boolean(progress.targetReward) && (progress.unlockedCount > 0 || progress.pointsMissing <= 10);
     }
     if (segmentFilter === 'regulars') return regularsSet.has(m.id);
     if (segmentFilter === 'newcomers') return newcomersSet.has(m.id);
@@ -115,12 +119,12 @@ export function MembersView({
       activeTemplate.body,
       member,
       state.config,
-      state.rewards,
+      eligible(member.id),
     );
     const waHref = `https://wa.me/${sanitizePhoneForWhatsApp(
       member.phone,
     )}?text=${encodeURIComponent(renderedMessage)}`;
-    const progress = getNextRewardProgress(member.points, state.rewards);
+    const progress = getNextRewardProgress(member.points, eligible(member.id));
 
     return (
       <div className="space-y-4">
@@ -164,7 +168,7 @@ export function MembersView({
                   {member.name}
                 </h2>
                 <p className="text-[12px] text-[#6e6e73] tabular-nums">
-                  <span className="whitespace-nowrap font-mono">{member.code}</span>
+                  <span>Nivel {memberLevel(member.id)} · </span><span className="whitespace-nowrap font-mono">{member.code}</span>
                   {(member.phone || member.email) && (
                     <>
                       <span className="mx-1.5 hidden sm:inline">·</span>
@@ -488,7 +492,7 @@ export function MembersView({
               <ul className="divide-y divide-black/[0.075]">
                 {filtered.map((m) => {
                   const isSelected = activeMember?.id === m.id;
-                  const progress = getNextRewardProgress(m.points, state.rewards);
+                  const progress = getNextRewardProgress(m.points, eligible(m.id));
                   return (
                     <li key={m.id}>
                       <button

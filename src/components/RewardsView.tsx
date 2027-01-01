@@ -1,3 +1,4 @@
+import { maxLevel } from '../utils/rewardLevels';
 import React, { useState } from 'react';
 import { Gift, Pencil, Plus, Trash2 } from 'lucide-react';
 import { LoyaltyState } from '../types/loyalty';
@@ -51,6 +52,10 @@ export function RewardsView({
           <ThreeUIAnimatedText text="Nuevo" />
         </button>
       </div>
+      <p className="text-sm text-[var(--muted)]">
+        Tus clientes avanzan hasta el nivel {maxLevel(state.config.plan)} con los puntos de sus compras.
+        Al canjear conservan su nivel. Asigna un coste mayor a los premios de niveles superiores.
+      </p>
       {atRewardLimit && <p className="text-sm text-zinc-700">Este plan permite hasta {rewardLimit} premios. Elimina uno para agregar otro.</p>}
 
       {/* Reward Cards Grid — Solid Content Layer */}
@@ -94,7 +99,7 @@ export function RewardsView({
 
                 <div className="flex flex-1 flex-col p-4">
                   <p className="text-[11px] font-medium text-[#6e6e73]">
-                    {rew.levelLabel} {!rew.active ? '· Pausado' : ''}
+                    Nivel {rew.minimumLevel ?? 1} {(rew.minimumLevel ?? 1) > maxLevel(state.config.plan) && '· Fuera del plan'} {!rew.active ? '· Pausado' : ''}
                   </p>
                   <h2 className="mt-0.5 text-[15px] font-semibold text-[#111113]">
                     {rew.name}

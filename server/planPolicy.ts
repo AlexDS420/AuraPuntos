@@ -1,3 +1,4 @@
+import { maxLevel } from '../src/utils/rewardLevels.ts';
 import type { AppNotification, LoyaltyState, Transaction } from '../src/types/loyalty.ts';
 import type { RealtimeAction } from '../src/utils/realtimeLogic.ts';
 import { getPlanDetails, type BusinessPlanId } from '../src/utils/plans.ts';
@@ -12,6 +13,15 @@ export function checkPlanAction(state: LoyaltyState, action: RealtimeAction): Pl
   const details = getPlanDetails(state.config.plan);
   const { limits, features } = details;
 
+  if (details.plan === 'inicial') {
+    const minimum = action.type === 'addReward' ? action.reward?.minimumLevel
+      : action.type === 'updateReward' ? action.updates?.minimumLevel
+      : action.type === 'requestReward' ? state.rewards.find(r => r.id === action.rewardId)?.minimumLevel
+      : undefined;
+    if (minimum && minimum > maxLevel(details.plan)) {
+      return { error: 'El plan Inicial permite premios hasta el nivel 5.', requiredPlan: 'negocio' };
+    }
+  }
   if (action.type === 'registerMember' && limits.members !== null && state.members.length >= limits.members) {
     return { error: 'Alcanzaste las 50 tarjetas del plan Inicial. Solicita el plan Negocio para registrar más clientes.', requiredPlan: 'negocio' };
   }

@@ -1,3 +1,4 @@
+import { levelProgress, purchasePoints } from '../utils/rewardLevels';
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronRight, Gift, Sparkle, type LucideIcon } from 'lucide-react';
 import type { BusinessConfig, LoyaltyState, Member } from '../types/loyalty';
@@ -21,15 +22,16 @@ interface DashboardPassProps {
 }
 
 // The settings preview must use the same balance, card finish and next reward as the wallet.
-export function customerPassDetails({ config, rewards, redemptions }: LoyaltyState, member?: Member) {
+export function customerPassDetails({ config, rewards, redemptions, transactions }: LoyaltyState, member?: Member) {
   const pending = member
     ? redemptions.filter(r => r.memberId === member.id && r.status === 'pending')
     : [];
   const pendingIds = new Set(pending.map(r => r.rewardId));
   const reservedPoints = pending.reduce((sum, r) => sum + r.pointsCost, 0);
   const availablePoints = member ? Math.max(0, member.points - reservedPoints) : config.welcomePoints;
+  const progress = levelProgress(member ? purchasePoints(transactions).get(member.id) ?? 0 : 0, config.plan);
   const rewardProgress = getNextRewardProgress(
-    availablePoints, rewards.filter(reward => !pendingIds.has(reward.id)),
+    availablePoints, rewards.filter(reward => !pendingIds.has(reward.id) && (reward.minimumLevel ?? 1) <= progress.level),
   );
   const { targetReward, progressPercent, pointsMissing } = rewardProgress;
   const passProps: DashboardPassProps = {
@@ -49,7 +51,7 @@ export function customerPassDetails({ config, rewards, redemptions }: LoyaltySta
       ? 'Ver mis solicitudes'
       : `${config.doublePointsActive ? '2 puntos' : '1 punto'} por ${config.currencySymbol} ${config.spendPerPoint}`),
   };
-  return { passProps, rewardProgress, availablePoints, reservedPoints, pendingIds };
+  return { passProps, progress, rewardProgress, availablePoints, reservedPoints, pendingIds };
 }
 
 export function DashboardPass({

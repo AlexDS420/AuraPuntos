@@ -37,7 +37,7 @@ export const LANDING_PLANS: LandingPlan[] = [
     features: [
       '1 sucursal y 1 caja protegida con clave',
       'Hasta 50 clientes con tarjeta digital QR individual',
-      '4 premios iniciales según tu giro',
+      '4 premios personalizables y hasta 5 niveles',
       'Modo Dark y paleta de colores personalizada',
     ],
   },
@@ -51,7 +51,7 @@ export const LANDING_PLANS: LandingPlan[] = [
     ctaLabel: 'Solicitar plan Negocio',
     featured: true,
     features: [
-      'Todo lo de Inicial: 4 premios, modo Dark, paleta personalizada, 1 sucursal y 1 caja',
+      'Hasta 10 niveles para desbloquear premios',
       'Clientes y movimientos ilimitados',
       'Promociones con cupo limitado y reserva QR',
       'Acceso de clientes con Google, contacto por WhatsApp y logo propio',
@@ -67,7 +67,7 @@ export const LANDING_PLANS: LandingPlan[] = [
     annualTotalPen: 1690,
     ctaLabel: 'Solicitar asesoría',
     features: [
-      'Todo lo de Negocio: 4 premios iniciales, clientes y movimientos ilimitados',
+      'Hasta 10 niveles y un saldo por cliente para todas tus sucursales',
       'Promociones con cupo ilimitado y reserva QR',
       'Google para clientes, WhatsApp y logo propio; alertas en caja y celular',
       'Sucursales y cajas ilimitadas con clave',

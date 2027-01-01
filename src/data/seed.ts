@@ -457,7 +457,7 @@ export function getStarterRewardsForBusinessType(
   reservePercent: number,
 ): Reward[] {
   if (businessType === 'Café') {
-    return INITIAL_STATE.rewards;
+    return INITIAL_STATE.rewards.map((reward, index) => ({ ...reward, minimumLevel: index + 1 }));
   }
   const preset = getBusinessTypePreset(businessType);
   return preset.rewards.map((item, index) => ({
@@ -466,6 +466,7 @@ export function getStarterRewardsForBusinessType(
     description: item.description,
     pointsCost: item.pointsCost,
     levelLabel: item.levelLabel,
+    minimumLevel: index + 1,
     estimatedCost: Math.round(item.pointsCost * spendPerPoint * (reservePercent / 100)),
     active: true,
   }));

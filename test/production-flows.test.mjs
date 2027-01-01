@@ -190,16 +190,19 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(dashboard.businesses.length, 2);
   assert.equal(dashboard.requests.find((item) => item.id === upgrade.pendingRequest.id)?.status, 'pending');
   const readTenant = async () => (await fixture.db.query(
-    'select plan, version, state from public.aurapuntos_tenants where business_id = $1', [id],
+    'select plan, version, state, plan_expires_at, plan_duration_months from public.aurapuntos_tenants where business_id = $1', [id],
   )).rows[0];
   const changes = [];
   const setPlan = async (plan, expectedPlan, status = 200) => {
     const before = await readTenant();
     await api(`/api/admin/businesses/${id}/plan`, {
-      method: 'PATCH', data: { plan, expectedPlan }, token: admin.token, status,
+      method: 'PATCH', data: {
+        plan, expectedPlan, durationMonths: plan === 'inicial' ? null : 3,
+        expectedExpiresAt: before.plan_expires_at,
+      }, token: admin.token, status,
     });
     const saved = await readTenant();
-    if (status !== 200 || expectedPlan === plan) {
+    if (status !== 200) {
       assert.deepEqual(saved, before);
       return;
     }
@@ -213,6 +216,10 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
     assert.equal(current.businesses.find((item) => item.businessId === other.businessId).plan, 'inicial');
     const details = await api('/api/owner/plan', { token: owner.token });
     assert.equal(details.plan, plan);
+    assert.equal(details.planDurationMonths, plan === 'inicial' ? null : 3);
+    assert.equal(details.planExpiresAt, current.businesses.find((item) => item.businessId === id).planExpiresAt);
+    if (plan !== 'inicial') assert.ok(Date.parse(details.planExpiresAt) > Date.now());
+    else assert.equal(details.planExpiresAt, null);
     assert.equal(details.features.promotions, plan !== 'inicial');
     assert.equal(details.limits.registers, plan === 'multisucursal' ? null : 1);
     for (const token of [owner.token, updatedCustomerLogin.token]) {
@@ -225,7 +232,11 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
     method: 'PATCH', data: { plan: 'negocio', expectedPlan: 'inicial' }, token: owner.token, status: 401,
   });
   await setPlan('negocio', 'inicial');
-  await setPlan('negocio', 'negocio');
+  // Stale renewal must not silently extend a term twice.
+  await api(`/api/admin/businesses/${id}/plan`, {
+    method: 'PATCH', data: { plan: 'negocio', expectedPlan: 'negocio', durationMonths: 3, expectedExpiresAt: null },
+    token: admin.token, status: 409,
+  });
   const afterApproval = await api('/api/admin/dashboard', { token: admin.token });
   assert.equal(afterApproval.requests.find((item) => item.id === upgrade.pendingRequest.id)?.status, 'approved');
   await setPlan('multisucursal', 'inicial', 409);
@@ -392,6 +403,34 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   );
   assert.deepEqual(persisted.rows, changes);
   assert.equal(new Set(changes.map((change) => JSON.stringify(change))).size, 6);
+
+  const freshAdmin = await post('/api/admin/login', {}, adminGoogle);
+  const beforeRenewal = await readTenant();
+  const renew = (durationMonths, status) => api(`/api/admin/businesses/${id}/plan`, {
+    method: 'PATCH', token: freshAdmin.token, status,
+    data: { plan: 'multisucursal', expectedPlan: 'multisucursal', durationMonths,
+      expectedExpiresAt: beforeRenewal.plan_expires_at },
+  });
+  for (const invalid of [0, 13, 1.5, '2', null]) await renew(invalid, 400);
+  await renew(12, 200);
+  await renew(12, 409);
+  const renewed = await readTenant();
+  assert.equal(renewed.plan_duration_months, 12);
+  const { rows: [term] } = await fixture.db.query(
+    "select plan_expires_at = $2::timestamptz + interval '1 year' as extended from public.aurapuntos_tenants where business_id = $1",
+    [id, beforeRenewal.plan_expires_at],
+  );
+  assert.ok(term.extended);
+  await fixture.db.query("update public.aurapuntos_tenants set plan_expires_at = now() - interval '1 second' where business_id = $1", [id]);
+  assert.equal((await api(`/api/plan?businessId=${id}`)).plan, 'inicial');
+  const expired = await readTenant();
+  assert.equal(expired.plan_expires_at, null);
+  assert.equal(expired.plan_duration_months, null);
+  assert.deepEqual(expired.state, { ...renewed.state, config: { ...renewed.state.config, plan: 'inicial' } });
+  const audit = await api('/api/admin/dashboard', { token: freshAdmin.token });
+  assert.equal(audit.history[0].newPlan, 'inicial');
+  assert.equal(audit.history[1].planDurationMonths, 12);
+  assert.equal(audit.history.length, changes.length + 2);
 });
 
 test('sin Supabase local se oculta Google y el registro por celular es idempotente', async (t) => {

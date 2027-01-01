@@ -19,6 +19,7 @@ interface AdminRoutesOptions {
   verifyAdminAccessToken: (token: string) => Promise<
     { ok: true; user: GoogleIdentity } | { ok: false; status: number; error: string }
   >;
+  expirePlans: () => Promise<void>;
   onPlanChanged?: (businessId: string) => Promise<void> | void;
 }
 
@@ -82,6 +83,7 @@ export function registerSuperadminRoutes(app: Express, options: AdminRoutesOptio
   });
 
   app.get('/api/admin/dashboard', withAdmin(async (_req, res) => {
+    await options.expirePlans();
     res.json({ ok: true, ...await fetchAdminDashboardFromSupabase() });
   }));
 
@@ -94,7 +96,21 @@ export function registerSuperadminRoutes(app: Express, options: AdminRoutesOptio
       respondError(res, 400, 'Selecciona un negocio y un plan válidos.');
       return;
     }
-    const result = await changeBusinessPlanInSupabase(businessId, plan, expectedPlan, admin);
+    const { durationMonths, expectedExpiresAt } = req.body;
+    if (plan === 'inicial' ? durationMonths !== null
+      : !Number.isInteger(durationMonths) || durationMonths < 1 || durationMonths > 12) {
+      respondError(res, 400, 'Elige entre 1 y 11 meses o un año completo. Inicial no tiene vencimiento.');
+      return;
+    }
+    if (expectedExpiresAt !== null && (typeof expectedExpiresAt !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(expectedExpiresAt)
+      || !Number.isFinite(Date.parse(expectedExpiresAt)))) {
+      respondError(res, 400, 'Actualiza la lista para comprobar la vigencia del plan.');
+      return;
+    }
+    const result = await changeBusinessPlanInSupabase(
+      businessId, plan, expectedPlan, durationMonths, expectedExpiresAt, admin,
+    );
     if (result === 'conflict') {
       respondError(res, 409, 'El plan cambió desde que abriste esta pantalla. Actualízala y vuelve a intentarlo.');
       return;

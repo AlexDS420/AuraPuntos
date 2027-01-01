@@ -7,7 +7,7 @@ import { LANDING_PLANS } from '../utils/landingLogic';
 import { formatCurrency } from '../utils/loyaltyLogic';
 
 type PaidPlan = Exclude<BusinessPlanId, 'inicial'>;
-type PlanResponse = {ok: true; plan: BusinessPlanId; pendingRequest?: { requestedPlan: PaidPlan; createdAt: string } | null};
+type PlanResponse = {ok: true; plan: BusinessPlanId; planExpiresAt?: string | null; pendingRequest?: { requestedPlan: PaidPlan; createdAt: string } | null};
 type MetricsResponse = {ok: true; branches: {branchId: string; name: string; sales: number; spend: number; points: number}[]; unassignedSales: number};
 
 const PLAN_LABELS = Object.fromEntries(LANDING_PLANS.map(({ id, name }) => [id, name])) as Record<BusinessPlanId, string>;
@@ -62,6 +62,7 @@ export async function exportBranchMetricsCsv(token: string) {
 export function PlanSettings({ state, token }: {state: LoyaltyState; token: string}) {
   const plan = state.config.plan ?? 'inicial';
   const details = getPlanDetails(plan);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [request, setRequest] = useState<PlanResponse['pendingRequest']>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<PaidPlan | null>(null);
@@ -72,14 +73,16 @@ export function PlanSettings({ state, token }: {state: LoyaltyState; token: stri
   const [metricsError, setMetricsError] = useState('');
 
   useEffect(() => {
+    // A renewal broadcasts a new configuration even when the plan ID is unchanged.
     const controller = new AbortController();
     setLoading(true);
+    setExpiresAt(null);
     getOwnerData<PlanResponse>('plan', token, undefined, controller.signal)
-      .then((result) => { if (!controller.signal.aborted) { setRequest(result.pendingRequest); setError(''); } })
+      .then((result) => { if (!controller.signal.aborted) { setExpiresAt(result.planExpiresAt ?? null); setRequest(result.pendingRequest); setError(''); } })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'No se pudo consultar el plan.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [token, plan]);
+  }, [token, state.config]);
 
   async function requestPlan(nextPlan: PaidPlan) {
     setError(''); setStatus(''); setSaving(nextPlan);
@@ -101,6 +104,13 @@ export function PlanSettings({ state, token }: {state: LoyaltyState; token: stri
   return <div className="space-y-5">
     <section aria-labelledby="my-plan-heading" className="rounded-[24px] border border-zinc-200 bg-white p-5 sm:p-6">
       <h2 id="my-plan-heading" className="text-lg font-semibold">Tu plan: {PLAN_LABELS[plan]}</h2>
+      {plan !== 'inicial' && expiresAt && (
+        <p className="mt-2 text-sm text-zinc-700">
+          Vigente hasta el <time dateTime={expiresAt}>{new Date(expiresAt).toLocaleString('es-PE', {
+            dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Lima',
+          })}</time> (hora de Lima). Si no renuevas, volverás al plan Inicial.
+        </p>
+      )}
       <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {([
           ['Tarjetas', state.members.length, details.limits.members], ['Premios', state.rewards.length, details.limits.rewards],

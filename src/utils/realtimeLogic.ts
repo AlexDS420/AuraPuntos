@@ -1,3 +1,4 @@
+import { rewardLevelError } from './rewardLevels.ts';
 import type {
   AppNotification,
   BusinessConfig,
@@ -526,6 +527,8 @@ export function executeRealtimeAction(
     }
 
     case 'addReward': {
+      const error = rewardLevelError(state, action.reward);
+      if (error) return { ok: false, error, nextState: state, notifications: [] };
       const created: Reward = { ...action.reward, id: `rew-user-${Date.now()}` };
       return attach({ ...state, rewards: [...state.rewards, created] }, []);
     }

@@ -81,18 +81,18 @@ export function Impact() {
     <div className="ap-intro">
       <span className="ap-tag"><ChartNoAxesColumn aria-hidden="true" />Ejemplo</span>
       <h2 className="ap-title" id="ap-impact-title">Cuatro visitas,<br />un premio listo</h2>
-      <p>En Café Miraflores, Valentina revisa las ventas e Isabella ve qué premios puede canjear.</p>
+      <p>En Café Miraflores, Fabiola suma puntos con cada compra y el equipo sigue las ventas en tiempo real.</p>
     </div>
     <div className="ap-results">
       <div className="ap-result-phone">
         <Handset screen="owner" />
         <h3>El día en caja</h3>
-        <p>Valentina consulta las ventas, las compras y los puntos emitidos desde su panel.</p>
+        <p>El equipo consulta las ventas, las compras y los puntos emitidos desde su panel.</p>
       </div>
       <div className="ap-result-progress">
         <h3>87 %</h3>
         <b>Del camino al siguiente premio</b>
-        <p>A Isabella le faltan 6 puntos para un cold brew de vainilla.</p>
+        <p>A Fabiola le faltan 6 puntos para un cold brew de vainilla.</p>
         <div aria-hidden="true">39 <span>de 45 puntos</span></div>
       </div>
       <div className="ap-result-history">
@@ -109,7 +109,7 @@ export function Impact() {
       <div className="ap-result-photo">
         <img width="1200" height="896" loading="lazy" src={latte} alt="" />
         <h3>30 puntos por un capuchino</h3>
-        <p>Isabella ya puede pedirlo desde su tarjeta y recogerlo en caja.</p>
+        <p>Fabiola ya puede pedirlo desde su tarjeta y recogerlo en caja.</p>
       </div>
     </div>
   </section>;

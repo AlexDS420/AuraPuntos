@@ -11,6 +11,8 @@ const questions = [
   ['¿Hay que descargar una aplicación?', 'No. Tus clientes abren el enlace de tu negocio o escanean el QR y consultan su tarjeta en el navegador del celular.'],
   ['¿Cómo se calculan los puntos?', 'Tú eliges cuánto debe gastar el cliente por punto. Si defines S/ 5 por punto, una compra de S/ 25 suma 5 puntos.'],
   ['¿Puedo elegir los premios?', 'Sí. Recibes cuatro sugerencias según tu rubro. Puedes editar los nombres y los puntos necesarios para canjearlas.'],
+  ['¿Cómo suben de nivel mis clientes?', 'Los puntos que ganan con sus compras les permiten subir de nivel. Al canjear un premio baja el saldo disponible y conservan su progreso. Puedes asignar un nivel mínimo a cada premio.'],
+  ['¿Qué sucede cuando vence el plan?', 'Si no lo renuevas, tu negocio vuelve al plan Inicial. Conservas el historial y los saldos de tus clientes. El plan Inicial permite hasta 5 niveles y los planes de pago permiten hasta 10.'],
   ['¿Los datos de mi negocio son privados?', 'Cada negocio tiene sus propios clientes, premios, movimientos y ajustes. El saldo de un cliente en tu local es independiente del que tenga en otro negocio.'],
   ['¿Qué pasa al llegar a 50 clientes?', 'Puedes seguir atendiendo a los clientes registrados. Para emitir más tarjetas, solicita el plan Negocio o Multi-sucursal.'],
   ['¿Cómo solicito otro plan?', 'Elige el plan que te interesa y envía el formulario. El equipo de AuraPuntos se pondrá en contacto contigo para coordinar el cambio.'],
@@ -57,7 +59,7 @@ export function FAQ() {
         <p>Resuelve tus dudas sobre las tarjetas, los premios y los planes para tu negocio.</p>
       </div>
       <div className="ap-answers">
-        {[questions.slice(0,4),questions.slice(4)].map(group => <div key={group[0][0]}>
+        {[questions.slice(0,5),questions.slice(5)].map(group => <div key={group[0][0]}>
           {group.map(([question, answer]) => <details key={question}>
             <summary><Plus aria-hidden="true"/>{question}</summary><p>{answer}</p>
           </details>)}
