@@ -1,3 +1,4 @@
+import { normalizeRewardLevels } from './src/utils/rewardLevels.ts';
 import { issueSession, readSession, readSessions, revokeSession, type OwnerIdentity, type BusinessSession } from './server/sessionStore.ts';
 import { readSessionCookie } from './server/sessionCookies.ts';
 import 'dotenv/config';
@@ -391,6 +392,7 @@ function hydrateTenantState(
   if (!raw || !raw.config || !Array.isArray(raw.members)) {
     return {
       ...baseTemplate,
+      rewards: normalizeRewardLevels(baseTemplate.rewards),
       config: {
         ...baseTemplate.config,
         businessId: safeId,
@@ -411,7 +413,7 @@ function hydrateTenantState(
       plan,
       accentColor: normalizeAccentColor(raw.config.accentColor ?? baseTemplate.config.accentColor),
     },
-    rewards: Array.isArray(raw.rewards) ? raw.rewards : baseTemplate.rewards,
+    rewards: normalizeRewardLevels(Array.isArray(raw.rewards) ? raw.rewards : baseTemplate.rewards),
     transactions: Array.isArray(raw.transactions) ? raw.transactions : baseTemplate.transactions,
     redemptions: Array.isArray(raw.redemptions) ? raw.redemptions : baseTemplate.redemptions,
     monthlyHistory: Array.isArray(raw.monthlyHistory)

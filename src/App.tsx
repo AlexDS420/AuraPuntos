@@ -1386,7 +1386,15 @@ function LoyaltyApp({ initial }: { initial: RestoredSession }) {
           {router.activeTab === 'rewards' && (
             <RewardsView
               state={state}
-              onOpenNewRewardSheet={() => router.openSheet({ type: 'newReward' })}
+              onOpenCalculator={() => {
+                router.selectTab('settings');
+                requestAnimationFrame(() => {
+                  const calculator = document.getElementById('profitability');
+                  calculator?.scrollIntoView({ block: 'start', behavior: 'instant' });
+                  calculator?.querySelector('input')?.focus({ preventScroll: true });
+                });
+              }}
+              onOpenNewRewardSheet={(level) => router.openSheet({ type: 'newReward', level })}
               onOpenEditRewardSheet={(rewardId) =>
                 router.openSheet({ type: 'editReward', rewardId })
               }

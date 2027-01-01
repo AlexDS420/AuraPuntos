@@ -117,8 +117,8 @@ export function calculateRewardBudget(
   const safePoints = Math.max(0, pointsCost);
   const safeRate = Math.max(1, spendPerPoint);
   const safeReserve = Math.min(100, Math.max(0, reservePercent));
-  const customerSpend = safePoints * safeRate;
-  const reservedBudget = Math.round((customerSpend * safeReserve) / 100);
+  const customerSpend = safePoints * Math.round(safeRate * 100) / 100;
+  const reservedBudget = Math.round(customerSpend * safeReserve) / 100;
   return { customerSpend, reservedBudget };
 }
 

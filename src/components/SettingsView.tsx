@@ -1,3 +1,4 @@
+import { ProfitabilityCalculator } from './ProfitabilityCalculator';
 import React, { useRef, useState } from 'react';
 import {
   Check,
@@ -22,7 +23,6 @@ import { compressLogoFileToDataUrl } from '../utils/imageUpload';
 import {
   buildCustomerPortalUrl,
   buildRegisterUrl,
-  calculateRewardBudget,
   formatCurrency,
 } from '../utils/loyaltyLogic';
 import {
@@ -266,6 +266,14 @@ export function SettingsView({
               <h2 className="text-[16px] font-semibold text-[#111113]">
                 Reglas del programa
               </h2>
+              <button type="button" className="btn-secondary min-h-[44px] rounded-full px-4 text-sm font-semibold"
+                onClick={() => {
+                  const calculator = document.getElementById('profitability');
+                  calculator?.scrollIntoView({ block: 'start' });
+                  calculator?.querySelector('input')?.focus({ preventScroll: true });
+                }}>
+                Calcular rentabilidad
+              </button>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
@@ -417,9 +425,9 @@ export function SettingsView({
                   <input
                     id="cfg-rate"
                     type="number"
-                    inputMode="numeric"
+                    inputMode="decimal"
                     min={1}
-                    step={1}
+                    step="0.01"
                     {...editSetting('spendPerPoint', (value) => Math.max(1, Number(value) || 5))}
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px] tabular-nums"
                   />
@@ -442,15 +450,16 @@ export function SettingsView({
 
                 <div>
                   <label htmlFor="cfg-reserve" className="block text-xs font-medium text-[#3a3a3c]">
-                    Reserva para premios (%)
+                    Reserva sobre ventas (%)
                   </label>
                   <input
                     id="cfg-reserve"
                     type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={30}
-                    {...editSetting('rewardReservePercent', (value) => Math.min(30, Math.max(1, Number(value) || 5)))}
+                    inputMode="decimal"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    {...editSetting('rewardReservePercent', (value) => Math.min(100, Math.max(0, Number(value))))}
                     className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px] tabular-nums"
                   />
                 </div>
@@ -747,33 +756,15 @@ export function SettingsView({
               />
             </ScrollReveal>
             <ScrollReveal delayMs={120}>
-              <div className="surface-content rounded-[22px] p-5 text-[13px] leading-relaxed text-[#6e6e73]">
-                <p className="font-semibold text-[#111113]">Reserva financiera estimada</p>
-                {(() => {
-                  const sample = calculateRewardBudget(
-                    30,
-                    state.config.spendPerPoint,
-                    state.config.rewardReservePercent,
-                  );
-                  return (
-                    <p className="mt-1 tabular-nums">
-                      Con 30 puntos, un cliente compró{' '}
-                      <strong className="text-[#111113]">
-                        {formatCurrency(sample.customerSpend, state.config.currencySymbol)}
-                      </strong>
-                      . Con reserva del{' '}
-                      <strong className="text-[#111113]">
-                        {state.config.rewardReservePercent}%
-                      </strong>
-                      , destinas{' '}
-                      <strong className="text-[#111113]">
-                        {formatCurrency(sample.reservedBudget, state.config.currencySymbol)}
-                      </strong>{' '}
-                      al regalo.
-                    </p>
-                  );
-                })()}
-              </div>
+              <ProfitabilityCalculator
+                key={state.config.businessId}
+                state={state}
+                onSave={async partial => {
+                  const result = await onUpdateConfig(partial);
+                  if (result.ok) setDrafts(current => ({ ...current, spendPerPoint: undefined, rewardReservePercent: undefined }));
+                  return result;
+                }}
+              />
             </ScrollReveal>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { recommendRate } from './profitability.ts';
 import { rewardLevelError } from './rewardLevels.ts';
 import type {
   AppNotification,
@@ -266,11 +267,23 @@ export function executeRealtimeAction(
 
   switch (action.type) {
     case 'updateConfig': {
+      const partial = { ...action.partial };
+      if (Object.hasOwn(partial, 'profitability')) {
+        const result = recommendRate(state, partial.profitability!);
+        if ('error' in result) return { ok: false, error: result.error, nextState: state, notifications: [] };
+        partial.profitability = result.profitability;
+        partial.spendPerPoint = result.spendPerPoint;
+        partial.rewardReservePercent = result.rewardReservePercent;
+      } else if (partial.spendPerPoint !== undefined && (!Number.isFinite(partial.spendPerPoint) ||
+          partial.spendPerPoint < 1 || partial.spendPerPoint > 99999999 ||
+          Math.round(partial.spendPerPoint * 100) / 100 !== partial.spendPerPoint)) {
+        return { ok: false, error: 'Ingresa un gasto desde 1 con hasta dos decimales.', nextState: state, notifications: [] };
+      }
       const nextState: LoyaltyState = {
         ...state,
         config: {
           ...state.config,
-          ...action.partial,
+          ...partial,
           businessId: state.config.businessId,
           type: state.config.type,
           customBusinessType: state.config.customBusinessType,

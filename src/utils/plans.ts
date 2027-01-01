@@ -1,3 +1,4 @@
+import { maxLevel } from './rewardLevels.ts';
 import type { LandingPlanId } from './landingLogic.ts';
 
 export type BusinessPlanId = LandingPlanId;
@@ -29,7 +30,7 @@ export function getPlanDetails(plan: BusinessPlanId = 'inicial') {
     plan,
     limits: {
       members: business ? null : 50,
-      rewards: 4,
+      rewards: maxLevel(plan),
       branches: multipleBranches ? null : 1,
       registers: multipleBranches ? null : 1,
     },

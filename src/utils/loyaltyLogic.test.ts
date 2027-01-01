@@ -84,7 +84,8 @@ test('calculatePointsForPurchase and formatCurrency handle Peruvian Soles accura
 test('calculateRewardBudget computes expected spend and reserve amount in Soles', () => {
   const result = calculateRewardBudget(30, 5, 5);
   assert.equal(result.customerSpend, 150);
-  assert.equal(result.reservedBudget, 8);
+  assert.equal(result.reservedBudget, 7.50);
+  assert.equal(calculateRewardBudget(3, 2.25, 4).reservedBudget, 0.27);
 });
 
 test('getNextRewardProgress identifies next locked reward and unlocked count', () => {

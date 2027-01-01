@@ -1,5 +1,5 @@
 import { LEVEL_TARGETS, maxLevel, rewardLevelError } from '../utils/rewardLevels';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
   Eye,
@@ -42,6 +42,18 @@ const TX_TYPE_LABELS: Record<TransactionType, string> = {
   adjust: 'Ajuste manual',
   reversal: 'Anulación',
 };
+
+function suggestedPoints(rewards: Reward[], level: number) {
+  // Keep a gap between neighbouring rewards so lower levels can be filled later.
+  let lower = level;
+  let upper = Number.MAX_SAFE_INTEGER;
+  for (const reward of rewards) {
+    const other = reward.minimumLevel ?? 1;
+    if (other < level) lower = Math.max(lower, reward.pointsCost + level - other);
+    if (other > level) upper = Math.min(upper, reward.pointsCost - other + level);
+  }
+  return String(Math.min(Math.max(lower, LEVEL_TARGETS[level - 1] || 10), Math.max(1, upper)));
+}
 
 interface AppSheetsProps {
   sheet: SheetDestination | null;
@@ -177,7 +189,7 @@ export function AppSheets({
   stateRef.current = state;
   const sheetKey = sheet ? JSON.stringify(sheet) : '';
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setError(null);
     setDirty(false);
     setConfirmReverse(false);
@@ -207,8 +219,8 @@ export function AppSheets({
     } else if (sheet.type === 'newReward') {
       setName('');
       setDescription('');
-      setPointsCost('40');
-      setMinimumLevel(1);
+      setPointsCost(suggestedPoints(latestState.rewards, sheet.level));
+      setMinimumLevel(sheet.level);
       setRewardImageUrl('');
     } else if (sheet.type === 'editReward') {
       const r = latestState.rewards.find((item) => item.id === sheet.rewardId);
@@ -805,7 +817,10 @@ export function AppSheets({
       : undefined;
     if (isEditing && !editingReward) return null;
 
+    const limit = maxLevel(state.config.plan);
+    const occupied = new Set(state.rewards.filter((r) => r.id !== editingReward?.id).map((r) => r.minimumLevel ?? 1));
     const previewPts = Number(pointsCost) || 0;
+    const levelError = rewardLevelError(state, { minimumLevel, pointsCost: previewPts }, editingReward?.id);
     const budget = calculateRewardBudget(
       previewPts,
       state.config.spendPerPoint,
@@ -838,7 +853,7 @@ export function AppSheets({
       <BottomSheet
         open
         title={isEditing ? 'Editar premio' : 'Nuevo premio'}
-        subtitle={`Reserva sugerida: ${state.config.rewardReservePercent}% de compras`}
+        subtitle={`Un premio por nivel · Hasta ${limit} premios`}
         dirty={dirty}
         onClose={onClose}
       >
@@ -851,8 +866,10 @@ export function AppSheets({
               setError(check.error ?? 'Revisa los datos.');
               return;
             }
-            const levelError = rewardLevelError(state, { minimumLevel, pointsCost: previewPts }, editingReward?.id);
-            if (levelError) { setError(levelError); return; }
+            if (levelError) {
+              e.currentTarget.querySelector<HTMLInputElement>('#sheet-rew-pts')?.focus();
+              return;
+            }
             const cleanImage = rewardImageUrl.trim() || undefined;
             if (isEditing && editingReward) {
               setSubmittingSheet(true);
@@ -998,10 +1015,13 @@ export function AppSheets({
             </label>
             <input
               id="sheet-rew-name"
+              required
+              minLength={2}
               type="text"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
+                setError(null);
                 setDirty(true);
               }}
               placeholder={`Ej. ${businessPreset.sampleReward}`}
@@ -1017,12 +1037,16 @@ export function AppSheets({
               </label>
               <input
                 id="sheet-rew-pts"
+                required
+                aria-describedby="sheet-rew-help"
+                aria-invalid={!!levelError}
                 type="number"
                 inputMode="numeric"
                 min={1}
                 value={pointsCost}
                 onChange={(e) => {
                   setPointsCost(e.target.value);
+                  setError(null);
                   setDirty(true);
                 }}
                 className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[15px] font-semibold tabular-nums"
@@ -1038,19 +1062,27 @@ export function AppSheets({
                 value={minimumLevel}
                 aria-describedby="sheet-rew-help"
                 onChange={(e) => {
-                  setMinimumLevel(Number(e.target.value));
+                  const next = Number(e.target.value);
+                  if (!isEditing && pointsCost === suggestedPoints(state.rewards, minimumLevel)) {
+                    setPointsCost(suggestedPoints(state.rewards, next));
+                  }
+                  setMinimumLevel(next);
                   setDirty(true);
                   setError(null);
                 }}
                 className="ios-input mt-1.5 min-h-[46px] w-full rounded-[14px] px-3.5 text-[15px]"
               >
-                {minimumLevel > maxLevel(state.config.plan) && <option disabled value={minimumLevel}>Fuera del plan</option>}
-                {LEVEL_TARGETS.slice(0, maxLevel(state.config.plan)).map((target, index) =>
-                  <option key={target} value={index + 1}>Nivel {index + 1}</option>)}
+                {minimumLevel > limit && <option disabled value={minimumLevel}>Fuera del plan</option>}
+                {LEVEL_TARGETS.slice(0, limit).map((target, index) => (
+                  <option key={target} value={index + 1} disabled={occupied.has(index + 1)}>
+                    Nivel {index + 1}{occupied.has(index + 1) ? ' · Ocupado' : ''}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
-          <p id="sheet-rew-help" className="text-sm text-[var(--muted)]">
+          <p id="sheet-rew-help" aria-live="polite" className="text-sm text-[var(--muted)]">
+            {levelError && <span className="mb-1 block font-medium text-red-700">{levelError}</span>}
             {minimumLevel === 1 ? 'Disponible desde el registro.' : `Se desbloquea al acumular ${LEVEL_TARGETS[minimumLevel - 1]} puntos por compras.`}
             {' '}El canje requiere además {previewPts} {previewPts === 1 ? 'punto' : 'puntos'} de saldo.
           </p>
@@ -1072,7 +1104,7 @@ export function AppSheets({
             />
           </div>
 
-          <div className="surface-inset flex items-center justify-between rounded-[16px] px-4 py-3 text-xs text-[#6e6e73] tabular-nums">
+          <div className="surface-inset flex flex-wrap items-center gap-2 justify-between rounded-[16px] px-4 py-3 text-xs text-[#6e6e73] tabular-nums">
             <span>
               Compra meta:{' '}
               <strong className="text-[#111113]">
@@ -1087,6 +1119,9 @@ export function AppSheets({
             </span>
           </div>
 
+          {state.config.profitability && editingReward?.pointsCost !== previewPts && (
+            <p className="text-sm text-[var(--muted)]">Después de guardar, revisa tus costos en Ajustes → Reglas.</p>
+          )}
           {error && (
             <p role="alert" className="text-sm font-medium text-red-700">
               {error}
@@ -1095,10 +1130,10 @@ export function AppSheets({
 
           <button
             type="submit"
-            disabled={uploadingImage}
+            disabled={uploadingImage || submittingSheet}
             className="glass-tinted inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[16px] px-5 text-[15px] font-semibold"
           >
-            <ThreeUIAnimatedText text={isEditing ? 'Guardar cambios' : 'Guardar premio'} />
+            <ThreeUIAnimatedText text={submittingSheet ? 'Guardando…' : isEditing ? 'Guardar cambios' : 'Guardar premio'} />
           </button>
         </form>
       </BottomSheet>

@@ -7,7 +7,7 @@ export type SheetDestination =
   | { type: 'newMember' }
   | { type: 'editMember'; memberId: string }
   | { type: 'adjustPoints'; memberId: string }
-  | { type: 'newReward' }
+  | { type: 'newReward'; level: number }
   | { type: 'editReward'; rewardId: string }
   | { type: 'transactionDetail'; txId: string }
   | { type: 'awardSheet'; memberId: string }

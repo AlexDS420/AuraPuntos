@@ -1,4 +1,5 @@
-import { maxLevel } from '../src/utils/rewardLevels.ts';
+import { isDeepStrictEqual } from 'node:util';
+import { normalizeRewardLevels, rewardLevelError } from '../src/utils/rewardLevels.ts';
 import type { AppNotification, LoyaltyState, Transaction } from '../src/types/loyalty.ts';
 import type { RealtimeAction } from '../src/utils/realtimeLogic.ts';
 import { getPlanDetails, type BusinessPlanId } from '../src/utils/plans.ts';
@@ -13,14 +14,21 @@ export function checkPlanAction(state: LoyaltyState, action: RealtimeAction): Pl
   const details = getPlanDetails(state.config.plan);
   const { limits, features } = details;
 
-  if (details.plan === 'inicial') {
-    const minimum = action.type === 'addReward' ? action.reward?.minimumLevel
-      : action.type === 'updateReward' ? action.updates?.minimumLevel
-      : action.type === 'requestReward' ? state.rewards.find(r => r.id === action.rewardId)?.minimumLevel
-      : undefined;
-    if (minimum && minimum > maxLevel(details.plan)) {
-      return { error: 'El plan Inicial permite premios hasta el nivel 5.', requiredPlan: 'negocio' };
+  if (action.type === 'updateReward' && (!action.updates || Object.hasOwn(action.updates, 'id'))) {
+    return { error: 'No se puede cambiar el identificador de un premio.' };
+  }
+  if ('rewardId' in action) {
+    const target = state.rewards.find(r => r.id === action.rewardId);
+    if (!target) return { error: 'No se encontró el premio.' };
+    if ((target.minimumLevel ?? 1) > limits.rewards) {
+      return { error: 'Este premio está fuera de los niveles disponibles en tu plan.', requiredPlan: 'negocio' };
     }
+  }
+  const minimum = action.type === 'addReward' ? action.reward?.minimumLevel
+    : action.type === 'updateReward' ? action.updates.minimumLevel : undefined;
+  if (minimum && minimum > limits.rewards) {
+    return { error: `Tu plan permite premios hasta el nivel ${limits.rewards}.`,
+      requiredPlan: details.plan === 'inicial' ? 'negocio' : undefined };
   }
   if (action.type === 'registerMember' && limits.members !== null && state.members.length >= limits.members) {
     return { error: 'Alcanzaste las 50 tarjetas del plan Inicial. Solicita el plan Negocio para registrar más clientes.', requiredPlan: 'negocio' };
@@ -65,16 +73,36 @@ export function checkPlanAction(state: LoyaltyState, action: RealtimeAction): Pl
 
 export function checkPlanResult(current: LoyaltyState, next: LoyaltyState): PlanDenial | undefined {
   const { limits } = getPlanDetails(current.config.plan);
-  // Keep pre-existing rows intact after a downgrade, but don't allow adding more.
-  if (limits.rewards !== null && next.rewards.length > Math.max(limits.rewards, current.rewards.length)) {
-    return { error: 'Cada plan permite hasta cuatro premios. Elimina uno antes de agregar otro.' };
+  if (current.rewards === next.rewards) return undefined;
+  const limit = limits.rewards;
+  const locked = current.rewards.filter(r => (r.minimumLevel ?? 1) > limit);
+  if (locked.some(item => !isDeepStrictEqual(next.rewards.find(r => r.id === item.id), item))) {
+    return { error: 'No se pueden cambiar premios de niveles superiores a tu plan.' };
+  }
+  if (next.rewards.length > limit + locked.length) {
+    return { error: `Tu plan permite hasta ${limit} premios, uno por nivel.` };
+  }
+  // Bulk replacements (preset restoration and industry changes) bypass
+  // individual add/update actions. Validate the resulting catalog as well.
+  if (new Set(next.rewards.map(r => r.id)).size !== next.rewards.length) {
+    return { error: 'El catálogo contiene identificadores de premio repetidos.' };
+  }
+  const levels = new Set<number>();
+  for (const item of next.rewards) {
+    const level = item.minimumLevel ?? 1;
+    if (levels.has(level)) return { error: `Ya hay un premio en el nivel ${level}.` };
+    levels.add(level);
+    const previous = current.rewards.find(r => r.id === item.id);
+    if (previous && previous.minimumLevel === item.minimumLevel && previous.pointsCost === item.pointsCost) continue;
+    const error = rewardLevelError(next, item, item.id);
+    if (error) return { error };
   }
   return undefined;
 }
 
 export function projectPlanState(state: LoyaltyState, viewer?: TenantViewer): LoyaltyState {
   const { plan, limits, features } = getPlanDetails(state.config.plan);
-  const projected = projectTenantState(state, viewer);
+  const projected = projectTenantState({ ...state, rewards: normalizeRewardLevels(state.rewards) }, viewer);
   const registers = limits.registers === null ? projected.registers : projected.registers.slice(0, limits.registers);
   // Keep restricted resources in storage so an upgrade restores them, including existing reservations.
   const promotions = features.promotions ? projected.promotions.map((promo) =>
@@ -89,7 +117,7 @@ export function projectPlanState(state: LoyaltyState, viewer?: TenantViewer): Lo
     },
     members: (limits.members === null ? projected.members : projected.members.slice(0, limits.members))
       .map(({ googleSub: _googleSub, ...member }) => member),
-    rewards: limits.rewards === null ? projected.rewards : projected.rewards.slice(0, limits.rewards),
+    rewards: projected.rewards.filter(r => (r.minimumLevel ?? 1) <= limits.rewards),
     branches: limits.branches === null ? projected.branches : projected.branches.slice(0, limits.branches),
     registers,
     activeRegisterId: limits.registers === 1

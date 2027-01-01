@@ -1,3 +1,5 @@
+import { getPlanDetails } from './plans';
+import { maxLevel } from './rewardLevels';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -81,4 +83,13 @@ test('a valid email does not mask a malformed WhatsApp number', () => {
   assert.equal(validateLandingInquiryInput({ ...inquiry, phone: '' }).ok, true);
   assert.equal(validateLandingInquiryInput({ ...inquiry, email: '', phone: '+51 (999) 888-777' }).ok, true);
   assert.equal(validateLandingInquiryInput({ ...inquiry, email: '', phone: '' }).field, 'email');
+});
+
+test('Cada plan anuncia un premio por nivel y el mismo límite que aplica el negocio', () => {
+  for (const plan of LANDING_PLANS) {
+    const limit = getPlanDetails(plan.id).limits.rewards;
+    assert.equal(limit, maxLevel(plan.id));
+    assert.ok(plan.features.includes(`Hasta ${limit} premios, uno por nivel`));
+    assert.ok(plan.features.some(feature => feature.includes('Calculadora de rentabilidad')));
+  }
 });

@@ -1,3 +1,4 @@
+import { needsRateReview } from '../utils/profitability';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -307,6 +308,11 @@ export function CashierView({
 
   return (
     <div className="space-y-5">
+      {needsRateReview(state) && (
+        <p role="status" className="surface-content rounded-2xl p-4 text-sm">
+          Se mantiene la regla anterior. Revisa la calculadora en Ajustes al cambiar los premios o la reserva.
+        </p>
+      )}
       {/* iOS Large Title Row (clean, unboxed above solid grouped cards) */}
       <div className="flex flex-wrap items-end justify-between gap-3 px-0.5">
         <div>

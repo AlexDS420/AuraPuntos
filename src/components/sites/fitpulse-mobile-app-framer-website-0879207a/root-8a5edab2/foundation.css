@@ -114,10 +114,9 @@ html:has(.aura-landing[data-theme=dark]), body:has(.aura-landing[data-theme=dark
     linear-gradient(135deg,#061f3a,#075681 64%,var(--canvas));
   background-blend-mode: soft-light, normal, normal, normal, normal;
 }
-[data-theme=dark] .ap-hero::before, .ap-access[data-theme=dark]::before, [data-theme=dark] .dashboard-sky::before {
-  background-size: 105% 48%; background-position: center 76%; opacity: .24;
-  mix-blend-mode: screen; filter: blur(4px);
-  mask-image: linear-gradient(transparent 48%, black 61%, transparent 72%);
+[data-theme=dark] .ap-hero::before, .ap-access[data-theme=dark]::before,
+[data-theme=dark] .dashboard-sky::before, [data-theme=dark] .ap-footer::after {
+  content: none;
 }
 .aura-landing[data-theme=dark] .ap-footer::before {
   background-image: var(--grain);

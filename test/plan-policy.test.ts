@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkPlanAction, checkPlanResult, projectPlanState, summarizeBranchSales } from '../server/planPolicy.ts';
+import { normalizeRewardLevels } from '../src/utils/rewardLevels.ts';
+import { executeRealtimeAction } from '../src/utils/realtimeLogic.ts';
 import { INITIAL_STATE } from '../src/data/seed.ts';
 import type { LoyaltyState } from '../src/types/loyalty.ts';
 import type { RealtimeAction } from '../src/utils/realtimeLogic.ts';
@@ -31,16 +33,57 @@ test('Inicial admits the 50th customer and rejects the 51st; Negocio removes the
   assert.equal(checkPlanAction({ ...state, config: { ...state.config, plan: 'negocio' } }, register), undefined);
 });
 
-test('every plan caps the reward catalog at four and preserves pre-existing rows after downgrade', () => {
-  const rewards = Array.from({ length: 5 }, (_, i) => ({ ...INITIAL_STATE.rewards[0], id: `qa-${i}` }));
-  const state: LoyaltyState = { ...INITIAL_STATE, config: { ...INITIAL_STATE.config, plan: 'inicial' }, rewards };
-  assert.equal(checkPlanResult(state, { ...state, rewards: rewards.slice(1) }), undefined);
-  assert.equal(checkPlanResult(state, { ...state, rewards }), undefined);
-  const initialCap = checkPlanResult(state, { ...state, rewards: [...rewards, { ...rewards[0], id: 'qa-6' }] });
-  assert.equal(initialCap?.requiredPlan, undefined);
-  assert.match(initialCap?.error ?? '', /hasta cuatro premios/);
-  const paid = { ...state, config: { ...state.config, plan: 'negocio' as const }, rewards: rewards.slice(0, 4) };
-  assert.equal(checkPlanResult(paid, { ...paid, rewards: [...paid.rewards, { ...paid.rewards[0], id: 'qa-7' }] })?.error.includes('cuatro'), true);
+const catalog = Array.from({ length: 10 }, (_, i) => ({
+  ...INITIAL_STATE.rewards[0], id: `qa-${i}`, minimumLevel: i + 1, pointsCost: (i + 1) * 10,
+}));
+
+test('each plan allows exactly one reward per level, including inactive rewards', () => {
+  for (const plan of ['inicial', 'negocio', 'multisucursal'] as const) {
+    const limit = plan === 'inicial' ? 5 : 10;
+    const state: LoyaltyState = { ...INITIAL_STATE, config: { ...INITIAL_STATE.config, plan }, rewards: [] };
+    for (const reward of catalog.slice(0, limit)) {
+      const action = { type: 'addReward', reward } as const;
+      assert.equal(checkPlanAction(state, action), undefined);
+      const next = { ...state, rewards: [...state.rewards, reward] };
+      assert.equal(checkPlanResult(state, next), undefined);
+      state.rewards = next.rewards;
+    }
+    const extra = { ...catalog[0], id: 'extra', minimumLevel: limit + 1, pointsCost: 110 };
+    assert.ok(checkPlanAction(state, { type: 'addReward', reward: extra }));
+    assert.match(checkPlanResult(state, { ...state, rewards: [...state.rewards, extra] })!.error, /hasta/);
+    state.rewards[0] = { ...state.rewards[0], active: false };
+    const duplicate = { ...catalog[0], id: 'extra', pointsCost: 11 };
+    assert.equal(executeRealtimeAction(state, { type: 'addReward', reward: duplicate }).ok, false);
+    assert.equal(executeRealtimeAction(state, { type: 'updateReward', rewardId: catalog[1].id, updates: { minimumLevel: 1 } }).ok, false);
+    assert.ok(checkPlanResult(state, { ...state, rewards: [state.rewards[0], duplicate] }));
+    assert.equal(executeRealtimeAction(state, { type: 'updateReward', rewardId: catalog[0].id, updates: { pointsCost: 11 } }).ok, true);
+  }
+});
+
+test('downgrade protects hidden rewards and allows filling vacant lower levels', () => {
+  const state: LoyaltyState = { ...INITIAL_STATE, config: { ...INITIAL_STATE.config, plan: 'inicial' }, rewards: catalog.slice(1).reverse() };
+  assert.deepEqual(projectPlanState(state, { role: 'owner' }).rewards.map(r => r.minimumLevel), [5,4,3,2]);
+  const hidden = catalog[5];
+  assert.ok(checkPlanAction(state, { type: 'deleteReward', rewardId: hidden.id }));
+  assert.ok(checkPlanAction(state, { type: 'toggleRewardActive', rewardId: hidden.id, active: false }));
+  assert.ok(checkPlanAction(state, { type: 'updateReward', rewardId: hidden.id, updates: { minimumLevel: 1 } }));
+  assert.ok(checkPlanResult(state, { ...state, rewards: catalog.slice(0, 4) }));
+  const filled = { ...state, rewards: catalog };
+  assert.equal(checkPlanResult(state, filled), undefined);
+  filled.config.plan = 'negocio';
+  assert.deepEqual(projectPlanState(filled, { role: 'owner' }).rewards, catalog);
+});
+
+test('legacy duplicate and absent levels migrate by cost without changing ids, prices or order', () => {
+  const old = [catalog[2], catalog[0], catalog[1]].map((r, i) => ({ ...r, minimumLevel: i ? 1 : undefined }));
+  const migrated = normalizeRewardLevels(old);
+  assert.deepEqual(migrated, [catalog[2], catalog[0], catalog[1]]);
+  assert.equal(normalizeRewardLevels(migrated), migrated);
+  assert.deepEqual(old.map(r => r.minimumLevel), [undefined, 1, 1]);
+  const repeated = catalog.slice(0, 2).map(item => ({ ...item, minimumLevel: 5 }));
+  assert.deepEqual(normalizeRewardLevels(repeated).map(r => r.minimumLevel), [4, 5]);
+  const sparse = [catalog[0], catalog[9]];
+  assert.equal(normalizeRewardLevels(sparse), sparse);
 });
 
 test('Multi-sucursal is the only plan that permits a promotion without a quota', () => {
@@ -56,7 +99,6 @@ test('Inicial projection hides state beyond its plan caps without altering store
   const member = INITIAL_STATE.members[0];
   const branch = INITIAL_STATE.branches[0];
   const register = INITIAL_STATE.registers[0];
-  const reward = INITIAL_STATE.rewards[0];
   const state: LoyaltyState = {
     ...INITIAL_STATE,
     config: { ...INITIAL_STATE.config, plan: 'inicial', logoUrl: 'https://example.test/logo.png' },
@@ -64,13 +106,13 @@ test('Inicial projection hides state beyond its plan caps without altering store
     branches: [branch, { ...branch, id: 'branch-extra' }],
     registers: [register, { ...register, id: 'register-extra' }],
     staffMembers: [{ id: 'staff-extra', name: 'QA', role: 'Cajero', pin: '1234', active: true }],
-    rewards: Array.from({ length: 5 }, (_, index) => ({ ...reward, id: `reward-${index}` })),
+    rewards: catalog,
     promotions: [{ id: 'promo-extra', title: 'Promo', rewardName: 'Café', totalQuota: 2, reservedCount: 0, redeemedCount: 0, active: true, createdAt: '2026-01-01' }],
     promoReservations: [{ id: 'reservation-extra', promoId: 'promo-extra', memberName: 'QA', phone: '999888777', code: 'CP-100', status: 'reserved', createdAt: '2026-01-01' }],
   };
   const projection = projectPlanState(state, { role: 'owner' });
   assert.equal(projection.members.length, 50);
-  assert.equal(projection.rewards.length, 4);
+  assert.equal(projection.rewards.length, 5);
   assert.equal(projection.branches.length, 1);
   assert.equal(projection.registers.length, 1);
   assert.equal(projection.staffMembers.length, 0);
@@ -91,9 +133,9 @@ test('public data omits legacy logo when downgraded and plan names are recognize
   assert.equal(state.config.logoUrl, 'https://example.test/logo.png');
   assert.equal(isBusinessPlanId('toString'), false);
   assert.equal(getPlanDetails('inicial').limits.members, 50);
-  assert.equal(getPlanDetails('inicial').limits.rewards, 4);
-  assert.equal(getPlanDetails('negocio').limits.rewards, 4);
-  assert.equal(getPlanDetails('multisucursal').limits.rewards, 4);
+  assert.equal(getPlanDetails('inicial').limits.rewards, 5);
+  assert.equal(getPlanDetails('negocio').limits.rewards, 10);
+  assert.equal(getPlanDetails('multisucursal').limits.rewards, 10);
   assert.equal(getPlanDetails('negocio').features.team, false);
   assert.equal(getPlanDetails('multisucursal').features.team, true);
 });
@@ -102,9 +144,9 @@ test('the three plans expose only their configured quotas and features', () => {
   const initial = getPlanDetails('inicial');
   const negocio = getPlanDetails('negocio');
   const multi = getPlanDetails('multisucursal');
-  assert.deepEqual(initial.limits, { members: 50, rewards: 4, branches: 1, registers: 1 });
-  assert.deepEqual(negocio.limits, { members: null, rewards: 4, branches: 1, registers: 1 });
-  assert.deepEqual(multi.limits, { members: null, rewards: 4, branches: null, registers: null });
+  assert.deepEqual(initial.limits, { members: 50, rewards: 5, branches: 1, registers: 1 });
+  assert.deepEqual(negocio.limits, { members: null, rewards: 10, branches: 1, registers: 1 });
+  assert.deepEqual(multi.limits, { members: null, rewards: 10, branches: null, registers: null });
   assert.equal(initial.features.promotions, false);
   assert.equal(negocio.features.promotions, true);
   assert.equal(negocio.features.customerGoogle, true);

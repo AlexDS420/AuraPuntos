@@ -63,7 +63,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
           <article className="ap-f-rewards">
             <div>
               <h3>Premios a tu medida</h3>
-              <p>Empieza con cuatro premios según tu rubro. Elige qué regalar y cuántos puntos necesita cada cliente para canjearlo.</p>
+              <p>Elige un premio por nivel. La calculadora usa tus costos para sugerir cuántos puntos dar por compra. Guarda la regla y Caja la aplica automáticamente.</p>
               <button type="button" className="ap-button" onClick={onRegister}>Crear mi negocio gratis</button>
             </div>
             <div className="ap-f-art ap-f-catalog" aria-hidden="true">

@@ -467,7 +467,7 @@ export function getStarterRewardsForBusinessType(
     pointsCost: item.pointsCost,
     levelLabel: item.levelLabel,
     minimumLevel: index + 1,
-    estimatedCost: Math.round(item.pointsCost * spendPerPoint * (reservePercent / 100)),
+    estimatedCost: Math.round(item.pointsCost * spendPerPoint * reservePercent) / 100,
     active: true,
   }));
 }

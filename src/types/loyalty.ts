@@ -87,7 +87,15 @@ export interface CardThemeSpec {
   waveOpacity: number;
 }
 
+export interface Profitability {
+  ticket: number;
+  variableCost: number;
+  marginPercent: number;
+  costs: Record<string, number>;
+}
+
 export interface BusinessConfig {
+  profitability?: Profitability;
   businessId?: string;
   plan?: import('../utils/plans.ts').BusinessPlanId;
   name: string;

@@ -431,6 +431,27 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(audit.history[0].newPlan, 'inicial');
   assert.equal(audit.history[1].planDurationMonths, 12);
   assert.equal(audit.history.length, changes.length + 2);
+
+  // A server-calculated rate persists in the private tenant JSON and drives sales.
+  const costs = Object.fromEntries(other.state.rewards.map((r,i) => [r.id, [4,6,8,10][i]]));
+  const profitability = { ticket: 50, variableCost: 30, marginPercent: 10, costs };
+  const rule = { type: 'updateConfig', partial: { profitability, spendPerPoint: 1, doublePointsActive: true } };
+  const currentWallet = await post('/api/customer/login', { businessId: other.businessId, phone: profile.phone, password });
+  await action(other.businessId, currentWallet.token, rule, 401);
+  await action(other.businessId, secondAfterRestart.token, rule);
+  const { rows: [saved] } = await fixture.db.query(
+    "select state -> 'config' as config from public.aurapuntos_tenants where business_id=$1", [other.businessId],
+  );
+  assert.deepEqual(saved.config.profitability, profitability);
+  assert.equal(saved.config.spendPerPoint, 8);
+  assert.equal(saved.config.rewardReservePercent, 4);
+  assert.equal((await readTenant()).state.config.profitability, undefined);
+  for (const token of [undefined, currentWallet.token]) {
+    assert.equal((await lookup(other.businessId, token)).state.config.profitability, undefined);
+  }
+  const sale = { type: 'awardPoints', memberId: otherWallet.memberId, registerId: otherRegister, amount: 50 };
+  await action(other.businessId, secondAfterRestart.token, { ...sale, amount: 7.99 }, 400);
+  assert.equal((await action(other.businessId, secondAfterRestart.token, sale)).payload.pointsEarned, 12);
 });
 
 test('sin Supabase local se oculta Google y el registro por celular es idempotente', async (t) => {
