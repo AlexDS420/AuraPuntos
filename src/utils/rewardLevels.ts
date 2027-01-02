@@ -2,7 +2,28 @@ import type { LoyaltyState, Reward, Transaction } from '../types/loyalty.ts';
 
 // Lifetime purchase points are independent of spendable balance. Read the ledger
 // so existing members, voided sales and plan changes require no data migration.
-export const LEVEL_TARGETS = [0, 20, 45, 75, 110, 150, 200, 260, 330, 410] as const;
+const LEGACY_TARGETS = [0, 20, 45, 75, 110, 150, 200, 260, 330, 410] as const;
+export const LEVEL_TARGETS = [0, 50, 125, 225, 350, 500, 700, 950, 1250, 1600] as const;
+const RANKS = ['Chispa', 'Bronce', 'Plata', 'Oro', 'Platino', 'Zafiro', 'Rubí', 'Esmeralda', 'Diamante', 'Leyenda'] as const;
+
+export function rankName(level: number) {
+  return RANKS[level - 1] ?? 'Sin rango';
+}
+
+export function levelWindow(level: number, plan: LoyaltyState['config']['plan']) {
+  const start = LEVEL_TARGETS[level - 1];
+  return level < maxLevel(plan) ? `${start}–${LEVEL_TARGETS[level] - 1} XP` : `Desde ${start} XP`;
+}
+
+// Convert only pre-XP purchases, preserving both rank and progress within the
+// old range. Applying this to the aggregate avoids rounding each receipt.
+function legacyExperience(points: number) {
+  const next = LEGACY_TARGETS.findIndex(target => target > points);
+  if (next < 0) return LEVEL_TARGETS[9] + points - LEGACY_TARGETS[9];
+  const start = LEGACY_TARGETS[next - 1];
+  const fraction = (points - start) / (LEGACY_TARGETS[next] - start);
+  return LEVEL_TARGETS[next - 1] + Math.floor(fraction * (LEVEL_TARGETS[next] - LEVEL_TARGETS[next - 1]));
+}
 
 export function maxLevel(plan: LoyaltyState['config']['plan']) {
   return plan === 'negocio' || plan === 'multisucursal' ? LEVEL_TARGETS.length : 5;
@@ -79,12 +100,25 @@ export function normalizeRewardLevels(rewards: Reward[]): Reward[] {
 
 export function purchasePoints(transactions: Transaction[]) {
   const totals = new Map<string, number>();
+  const legacy = new Map<string, number>();
   for (const tx of transactions) {
-    if (tx.type === 'earn' && !tx.reversedById && tx.pointsDelta > 0) {
-      totals.set(tx.memberId, (totals.get(tx.memberId) ?? 0) + tx.pointsDelta);
-    }
+    if (tx.type !== 'earn' || tx.reversedById || tx.pointsDelta <= 0) continue;
+    const bucket = tx.xpDelta == null ? legacy : totals;
+    bucket.set(tx.memberId, (bucket.get(tx.memberId) ?? 0) + (tx.xpDelta ?? tx.pointsDelta));
+  }
+  for (const [id, points] of legacy) {
+    totals.set(id, (totals.get(id) ?? 0) + legacyExperience(points));
   }
   return totals;
+}
+
+// An annulment removes earned XP, but never revives a skipped prize.
+export function highestReached(transactions: Transaction[], memberId: string) {
+  let highest = 1;
+  for (const tx of transactions) {
+    if (tx.memberId === memberId && tx.reachedLevel) highest = Math.max(highest, tx.reachedLevel);
+  }
+  return highest;
 }
 
 export function levelProgress(earned: number, plan: LoyaltyState['config']['plan']) {

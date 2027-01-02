@@ -14,7 +14,7 @@ test('requestReward emits owner notification and records pending movement for bo
   const capuchino = INITIAL_STATE.rewards.find((r) => r.id === 'rew-cappuccino')!;
   assert.ok(lucia.points >= capuchino.pointsCost);
 
-  const res = executeRealtimeAction({ ...INITIAL_STATE, rewards: getStarterRewardsForBusinessType('Café', 5, 5) }, {
+  const res = executeRealtimeAction({ ...INITIAL_STATE, transactions: [], redemptions: [], rewards: getStarterRewardsForBusinessType('Café', 5, 5) }, {
     type: 'requestReward',
     memberId: lucia.id,
     rewardId: capuchino.id,

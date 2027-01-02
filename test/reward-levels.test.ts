@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INITIAL_STATE, getStarterRewardsForBusinessType, BUSINESS_TYPE_PRESETS } from '../src/data/seed.ts';
 import { executeRealtimeAction } from '../src/utils/realtimeLogic.ts';
-import { levelProgress, purchasePoints, LEVEL_TARGETS, rewardLevelError } from '../src/utils/rewardLevels.ts';
+import { levelProgress, purchasePoints, rankName, LEVEL_TARGETS, rewardLevelError } from '../src/utils/rewardLevels.ts';
 import { checkPlanAction } from '../server/planPolicy.ts';
 import type { BusinessType, LoyaltyState } from '../src/types/loyalty.ts';
 
@@ -14,12 +14,12 @@ const state: LoyaltyState = {
   ...INITIAL_STATE, config: { ...INITIAL_STATE.config, plan: 'inicial' },
   members: [member], rewards: trio(2), redemptions: [], transactions: [],
 };
-const sale = { ...INITIAL_STATE.transactions[0], memberId: member.id, type: 'earn' as const, pointsDelta: 20 };
+const sale = { ...INITIAL_STATE.transactions[0], memberId: member.id, type: 'earn' as const, pointsDelta: 50, xpDelta: 50 };
 const request = { type: 'requestReward' as const, memberId: member.id, rewardId: reward.id };
 
 test('purchase progress counts each member separately, excludes voids and cannot be bought with a manual adjustment', () => {
   const transactions = [
-    { ...sale, pointsDelta: 19 }, { ...sale, reversedById: 'void' },
+    { ...sale, pointsDelta: 19, xpDelta: 19 }, { ...sale, reversedById: 'void' },
     { ...sale, memberId: 'other' }, { ...sale, type: 'adjust' as const },
     { ...sale, type: 'welcome' as const },
   ];
@@ -47,7 +47,7 @@ test('each threshold is inclusive and plan changes preserve earned progress', ()
       if (target) assert.equal(levelProgress(target-1, plan).level, Math.min(i, limit));
     });
   }
-  const downgraded = { ...state, transactions: [{ ...sale, pointsDelta: 500 }], rewards: trio(6) };
+  const downgraded = { ...state, transactions: [{ ...sale, pointsDelta: 500, xpDelta: 500 }], rewards: trio(6) };
   assert.ok(checkPlanAction(downgraded, request));
   assert.equal(executeRealtimeAction(downgraded, request).ok, false);
   assert.equal(executeRealtimeAction({ ...downgraded, config: { ...state.config, plan: 'negocio' } }, request).ok, true);
@@ -79,7 +79,7 @@ test('each member chooses once per business and level, even after catalog edits 
   assert.equal(executeRealtimeAction(rejected.nextState, second).ok, true);
   const approved = executeRealtimeAction(first.nextState, { ...resolve, decision: 'approved' });
   assert.equal(approved.ok, true);
-  assert.equal(executeRealtimeAction(approved.nextState, { ...request, rewardId: 'lower-b' }).ok, true);
+  assert.equal(executeRealtimeAction(approved.nextState, { ...request, rewardId: 'lower-b' }).ok, false);
   const reloaded = JSON.parse(JSON.stringify(approved.nextState)) as LoyaltyState;
   reloaded.config.plan = 'negocio';
   reloaded.rewards[0].id = 'replacement';
@@ -122,4 +122,65 @@ test('catalog changes cannot replace a chosen prize or increase its reserved pri
     type: 'resolveRedemption', requestId: pending.id, decision: 'approved',
   });
   assert.equal(delivered.nextState.members[0].points, member.points - reward.pointsCost);
+});
+
+test('old purchases keep their rank without giving extra spendable points or retroactive popups', () => {
+  const thresholds = [0,20,45,75,110,150,200,260,330,410];
+  for (const [index, value] of thresholds.entries()) {
+    const earned = purchasePoints([{ ...sale, xpDelta: undefined, pointsDelta: value }]).get(member.id) ?? 0;
+    assert.equal(earned, LEVEL_TARGETS[index]);
+    assert.equal(levelProgress(earned, 'negocio').level, index + 1);
+  }
+  assert.equal(new Set(thresholds.map((_, i) => rankName(i + 1))).size, 10);
+});
+
+test('crossing several ranks expires every skipped choice, keeps the balance and signals each rank', () => {
+  const initial = {
+    ...state, config: { ...state.config, spendPerPoint: 1, doublePointsActive: false },
+    rewards: getStarterRewardsForBusinessType('Café', 1, 5),
+  };
+  const buy = (s: LoyaltyState, amount: number) =>
+    executeRealtimeAction(s, { type: 'awardPoints', memberId: member.id, amount }).nextState;
+  const claim = (s: LoyaltyState, level: number) => executeRealtimeAction(s, {
+    ...request, rewardId: s.rewards.find(r => r.minimumLevel === level)!.id,
+  });
+  const first = buy(initial, 49);
+  assert.deepEqual(first.transactions[0].levelUps, []);
+  assert.ok(claim(first, 1).ok);
+  const jumped = buy(first, 176);
+  assert.deepEqual(jumped.transactions[0].levelUps, [2,3,4]);
+  assert.equal(jumped.transactions[0].xpDelta, 176);
+  assert.equal(jumped.members[0].points, member.points + 225);
+  for (const level of [1,2,3]) assert.match(claim(jumped, level).error!, /venció/);
+  const choice = claim(jumped, 4);
+  assert.ok(choice.ok);
+  assert.equal(claim(choice.nextState, 4).ok, false);
+  const last = buy(jumped, 1600);
+  assert.deepEqual(last.transactions[0].levelUps, [5]);
+  assert.deepEqual(buy(last, 1).transactions[0].levelUps, []);
+});
+
+test('a timely request survives promotion, but rejection cannot reopen an expired choice', () => {
+  const initial = { ...state, rewards: trio(1), config: { ...state.config, spendPerPoint: 1, doublePointsActive: false } };
+  const pending = executeRealtimeAction(initial, request).nextState;
+  const promoted = executeRealtimeAction(pending, { type: 'awardPoints', memberId: member.id, amount: 50 }).nextState;
+  const resolve = { type: 'resolveRedemption' as const, requestId: pending.redemptions[0].id };
+  const approval = executeRealtimeAction(promoted, { ...resolve, decision: 'approved' });
+  assert.equal(approval.ok, true);
+  assert.equal(purchasePoints(approval.nextState.transactions).get(member.id), 50);
+  const rejection = executeRealtimeAction(promoted, { ...resolve, decision: 'rejected' });
+  assert.equal(rejection.ok, true);
+  assert.match(executeRealtimeAction(rejection.nextState, request).error!, /venció/);
+});
+
+test('voiding the purchase or lowering the plan never reopens an expired level', () => {
+  const initial = { ...state, rewards: trio(1), config: { ...state.config, spendPerPoint: 1, doublePointsActive: false } };
+  const buy = (s: LoyaltyState, amount: number) =>
+    executeRealtimeAction(s, { type: 'awardPoints', memberId: member.id, amount }).nextState;
+  const promoted = buy(initial, 50);
+  const voided = executeRealtimeAction(promoted, { type: 'reverseTransaction', transactionId: promoted.transactions[0].id });
+  assert.ok(voided.ok);
+  assert.match(executeRealtimeAction(voided.nextState, request).error!, /venció/);
+  const paid = buy({ ...initial, config: { ...initial.config, plan: 'negocio' }, rewards: trio(5) }, 500);
+  assert.match(executeRealtimeAction({ ...paid, config: initial.config }, request).error!, /venció/);
 });

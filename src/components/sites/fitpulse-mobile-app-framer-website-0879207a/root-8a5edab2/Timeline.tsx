@@ -1,21 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Coffee, Gift, ReceiptText, Star, Trophy, WalletCards } from 'lucide-react';
+import { LEVEL_TARGETS, rankName } from '../../../../utils/rewardLevels';
 import { REWARD_EXAMPLES } from './catalog';
 import './Timeline.css';
 
 const choices = ['Capuchino', 'Cold brew', 'Torta'];
-const steps = [
-  { icon: WalletCards, label: 'Nivel 2', title: 'A tres puntos de subir',
-    detail: 'Fabiola lleva 42 puntos por sus compras en Café Origen. Al llegar a 45, desbloquea el nivel 3.' },
-  { icon: ReceiptText, label: '+3 puntos', title: 'Un desayuno de S/ 15',
-    detail: 'El café da un punto por cada S/ 5. Al registrar el desayuno en caja, Fabiola llega a 45 puntos.' },
-  { icon: Gift, label: 'Nivel 3', title: '¿Qué premio elegirías?',
-    detail: 'En este ejemplo, las tres opciones cuestan 30 puntos cada una. Elige una para Fabiola.' },
-  { icon: Coffee, label: 'Canje', title: 'Una sola elección',
-    detail: 'Al pedir su premio, Fabiola ya no puede elegir otro del mismo nivel. El equipo confirma la entrega en caja.' },
-  { icon: Trophy, label: 'Rumbo al nivel 4', title: 'El progreso se conserva',
-    detail: 'A Fabiola le quedan 15 puntos de saldo. Sus 45 puntos por compras siguen contando para llegar al nivel 4 y descubrir tres opciones nuevas a los 75 puntos.' },
-];
+const xp = LEVEL_TARGETS[2];
+const nextXP = LEVEL_TARGETS[3];
+const balance = xp + 5; // Incluye los puntos de bienvenida de este café.
+const cost = 60;
+
+function visitSteps(chosen: boolean) {
+  return [
+    { icon: WalletCards, label: `Nivel 2 · ${rankName(2)}`, title: 'A 3 XP de subir de nivel',
+      detail: `Fabiola tiene ${xp - 3} XP por sus compras y 5 puntos de bienvenida. Si quiere un premio de ${rankName(2)}, debe pedirlo antes de subir.` },
+    { icon: ReceiptText, label: '+3 puntos y +3 XP', title: 'Un desayuno de S/ 15',
+      detail: `El café da 1 punto por cada S/ 5. Fabiola llega a ${xp} XP y recibe un aviso de ascenso. Conserva sus ${balance} puntos, pero los premios de ${rankName(2)} vencen.` },
+    { icon: Gift, label: `Nivel 3 · ${rankName(3)}`, title: '¿Qué premio elegirías?',
+      detail: `Elige uno para Fabiola. Cada opción cuesta ${cost} puntos y solo se puede pedir en ${rankName(3)}.` },
+    { icon: Coffee, label: chosen ? 'Canje en caja' : 'Sin canje', title: chosen ? 'Una sola elección' : 'Fabiola conserva su saldo',
+      detail: chosen ? `Caja entrega el premio. Fabiola conserva sus ${xp} XP y ya usó su único canje de ${rankName(3)}.` : `Si Fabiola pasa a ${rankName(4)} sin pedir un premio, conservará los puntos y perderá su oportunidad de elegir en ${rankName(3)}.` },
+    { icon: Trophy, label: `Rumbo a ${rankName(4)}`, title: 'El progreso se conserva',
+      detail: `Fabiola tiene ${chosen ? balance - cost : balance} puntos de saldo y ${xp} XP. Al llegar a ${nextXP} XP subirá al nivel 4 y podrá elegir entre tres premios nuevos.` },
+  ];
+}
 
 export function Timeline() {
   const track = useRef<HTMLDivElement>(null);
@@ -23,6 +31,9 @@ export function Timeline() {
   const [current, setCurrent] = useState(0);
 
   const [choice, setChoice] = useState<number>();
+
+  const steps = visitSteps(choice !== undefined);
+  const count = steps.length;
 
   useEffect(() => {
     const container = track.current;
@@ -36,8 +47,8 @@ export function Timeline() {
       const travel = bounds.height - scene.offsetHeight;
       if (travel <= 0) return;
       // Each step is active while its zone intersects the middle of the sticky scene.
-      const zone = Math.floor(((scene.offsetHeight / 2 - bounds.top) / bounds.height) * steps.length);
-      setCurrent(Math.max(0, Math.min(steps.length - 1, zone)));
+      const zone = Math.floor(((scene.offsetHeight / 2 - bounds.top) / bounds.height) * count);
+      setCurrent(Math.max(0, Math.min(count - 1, zone)));
     };
 
     const queueUpdate = () => {
@@ -53,7 +64,7 @@ export function Timeline() {
       resize.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [count]);
 
   const goTo = (index: number) => {
     if (!track.current || !stage.current) return;
@@ -72,7 +83,7 @@ export function Timeline() {
         <div className="ap-intro">
           <span className="ap-tag"><Star aria-hidden="true" />Cómo funciona</span>
           <h2 id="ap-visit-title" className="ap-title">Tres premios, una elección</h2>
-          <p>Cada nivel ofrece tres premios. Tu cliente puede canjear solo uno por nivel, una única vez.</p>
+          <p>Cada compra suma puntos para canjear y experiencia (XP) para subir de nivel. Tu cliente puede pedir un solo premio del nivel actual. Al subir, las opciones anteriores vencen.</p>
         </div>
         <div className="ap-visit-track" ref={track}>
           <div className="ap-visit-stage" ref={stage}>
@@ -82,7 +93,7 @@ export function Timeline() {
                   const offset = index - current;
                   return (
                     <button
-                      key={title}
+                      key={index}
                       type="button"
                       aria-label={`Paso ${index + 1}. ${title}`}
                       aria-current={offset === 0 ? 'step' : undefined}
@@ -115,7 +126,7 @@ export function Timeline() {
             </div>
             <ol className="ap-visit-steps">
               {steps.map(({ label, title, detail }, index) => (
-                <li key={title} id={`ap-visit-step-${index}`} data-active={index === current}>
+                <li key={index} id={`ap-visit-step-${index}`} data-active={index === current}>
                   <span className="ap-level-label">{label}</span>
                   <h3>{title}</h3>
                   <p>{detail}</p>
@@ -130,16 +141,16 @@ export function Timeline() {
                           {choice === i && <Check aria-hidden="true" />}
                         </button>
                       ))}
-                      <p role="status">{choice === undefined ? 'Elige 1 de 3' : `${choices[choice]} · Nivel 3 canjeado`}</p>
+                      <p role="status">{choice === undefined ? 'Elige 1 de 3' : `${choices[choice]} · Premio elegido`}</p>
                     </div>
                   )}
                   {index === 3 && (
                     <div className="ap-level-receipt">
-                      <span>{choice === undefined ? "Premio de ejemplo" : choices[choice]}</span><b>−30 puntos</b>
-                      <span>Nuevo saldo</span><b>15 puntos</b>
+                      {choice !== undefined && <><span>{choices[choice]}</span><b>−{cost} puntos</b></>}
+                      <span>Saldo disponible</span><b>{choice === undefined ? balance : balance - cost} puntos</b>
                     </div>
                   )}
-                  {index === 4 && <progress aria-label="Progreso hacia el nivel 4" value={45} max={75} />}
+                  {index === 4 && <progress aria-label="Progreso hacia el nivel 4" value={xp} max={nextXP} />}
                 </li>
               ))}
             </ol>

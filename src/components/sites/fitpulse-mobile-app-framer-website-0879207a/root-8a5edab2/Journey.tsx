@@ -9,9 +9,9 @@ import './Journey.css';
 
 const pages = [
   ['Mi tarjeta', 'Fabiola abre su tarjeta y muestra su QR o su código en caja.'],
-  ['Premios', 'En el catálogo ve qué premios puede pedir y qué nivel necesita para los demás.'],
+  ['Premios', 'Fabiola puede pedir uno de los tres premios de su nivel actual. Al subir, esas opciones vencen.'],
   ['Caja', 'Tu equipo identifica a Fabiola e ingresa el importe. Caja calcula los puntos según tu regla.'],
-  ['Mi progreso', 'Los puntos por compras hacen subir de nivel a Fabiola. Al canjear, baja su saldo y conserva su nivel.'],
+  ['Mi progreso', 'Cada compra suma experiencia (XP). Al subir de nivel, Fabiola recibe una felicitación con su nuevo rango.'],
   ['Canje', 'Fabiola solicita el premio desde su tarjeta. Tu equipo confirma la entrega en caja.'],
 ];
 const steps = [

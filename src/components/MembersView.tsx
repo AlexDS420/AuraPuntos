@@ -1,4 +1,4 @@
-import { purchasePoints, levelProgress, publishedRewards, claimedLevels } from '../utils/rewardLevels';
+import { highestReached, rankName, purchasePoints, levelProgress, publishedRewards, claimedLevels } from '../utils/rewardLevels';
 import React, { useState } from 'react';
 import {
   ArrowLeft,
@@ -89,7 +89,8 @@ export function MembersView({
   const eligible = (id: string) => {
     const claimed = claimedLevels(state, id);
     const level = memberLevel(id);
-    return published.filter(r => (r.minimumLevel ?? 1) <= level && !claimed.has(r.minimumLevel ?? 1));
+    if (claimed.has(level) || highestReached(state.transactions, id) > level) return [];
+    return published.filter(r => r.minimumLevel === level);
   };
   const filtered = state.members.filter((m) => {
     const q = search.trim().toLowerCase();
@@ -173,7 +174,7 @@ export function MembersView({
                   {member.name}
                 </h2>
                 <p className="text-[12px] text-[#6e6e73] tabular-nums">
-                  <span>Nivel {memberLevel(member.id)} · </span><span className="whitespace-nowrap font-mono">{member.code}</span>
+                  <span>Nivel {memberLevel(member.id)} · {rankName(memberLevel(member.id))} · {earned.get(member.id) ?? 0} XP · </span><span className="whitespace-nowrap font-mono">{member.code}</span>
                   {(member.phone || member.email) && (
                     <>
                       <span className="mx-1.5 hidden sm:inline">·</span>

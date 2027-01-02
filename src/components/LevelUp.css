@@ -1,0 +1,59 @@
+.rank-up {
+  text-align: center;
+  padding-block: 4px;
+  color: var(--ink);
+}
+.rank-up h3 { font-size: clamp(1.45rem, 5vw, 1.85rem); text-wrap: balance; line-height: 1.12; }
+.rank-up p { max-width: 38ch; margin: 12px auto 24px; text-wrap: pretty; line-height: 1.45; color: var(--muted); }
+.rank-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 300px);
+  height: clamp(120px, 24dvh, 200px);
+  margin: 0 auto 16px;
+  background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--action) 32%, transparent), transparent);
+}
+.rank-medal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: var(--glass-shadow), 0 10px 24px -10px var(--action);
+  color: white;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--action), white 25%), var(--action) 45%, color-mix(in srgb, var(--action), black 32%));
+  font: 650 clamp(40px, 10dvh, 76px)/1 var(--heading);
+  letter-spacing: -.055em;
+}
+.rank-medal::before {
+  content: '';
+  position: absolute;
+  inset: 7%;
+  border-radius: inherit;
+  border: 1px solid rgb(255 255 255 / .6);
+  outline: 3px dotted rgb(255 255 255 / .45);
+  outline-offset: 3px;
+}
+.rank-orbit {
+  position: absolute;
+  width: 92%;
+  height: 54%;
+  transform: rotate(-18deg);
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--brand) 46%, transparent);
+  color: var(--brand);
+}
+.rank-orbit svg { fill: currentColor; position: absolute; top: 50%; right: 0; transform: translate(50%, -50%); }
+.rank-orbit svg + svg { right: 100%; width: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .rank-medal { animation: rank-rise .65s cubic-bezier(.22,.84,.21,1.28) both; }
+  .rank-orbit { animation: rank-sweep .9s cubic-bezier(.15,.85,.35,1) both; }
+}
+@keyframes rank-rise {
+  from { opacity: 0; transform: translateY(18px) scale(.65) rotate(-14deg); }
+}
+@keyframes rank-sweep {
+  from { opacity: 0; transform: rotate(-100deg) scale(.7); }
+}

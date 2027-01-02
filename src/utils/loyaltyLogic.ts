@@ -1,4 +1,4 @@
-import { REWARDS_PER_LEVEL, claimedLevels, publishedRewards, levelProgress, purchasePoints, rewardLevelError } from './rewardLevels.ts';
+import { highestReached, REWARDS_PER_LEVEL, claimedLevels, publishedRewards, levelProgress, purchasePoints, rewardLevelError } from './rewardLevels.ts';
 import type {
   AppEntryMode,
   Branch,
@@ -694,11 +694,17 @@ export function awardPurchasePoints(
     };
   }
 
+  const previousXP = purchasePoints(state.transactions).get(member.id) ?? 0;
+  const before = levelProgress(previousXP, state.config.plan).level;
+  const after = levelProgress(previousXP + pointsEarned, state.config.plan).level;
   const transaction: Transaction = {
     id: `tx-${crypto.randomUUID()}`,
     memberId: member.id,
     memberName: member.name,
     type: 'earn',
+    xpDelta: pointsEarned,
+    reachedLevel: after,
+    levelUps: Array.from({ length: after - before }, (_, i) => before + i + 1),
     amountSpent: amount,
     pointsDelta: pointsEarned,
     note: state.config.doublePointsActive ? `${note} (Puntos dobles)` : note,
@@ -825,6 +831,9 @@ export function reverseTransaction(
     note: `Anulación: ${target.note}`,
     createdAt: nowIso,
     reversesId: target.id,
+    reachedLevel: target.type === 'earn'
+      ? levelProgress(purchasePoints(state.transactions).get(member.id) ?? 0, state.config.plan).level
+      : undefined,
   };
 
   return {
@@ -863,6 +872,9 @@ export function createRedemptionRequest(
     return { nextState: state, error: 'Cliente o premio no válido.' };
   }
   const { level } = levelProgress(purchasePoints(state.transactions).get(memberId) ?? 0, state.config.plan);
+  if (Math.max(level, highestReached(state.transactions, memberId)) > (reward.minimumLevel ?? 1)) {
+    return { nextState: state, error: `El premio venció cuando subiste de nivel.` };
+  }
   if (level < (reward.minimumLevel ?? 1)) {
     return { nextState: state, error: `Alcanza el nivel ${reward.minimumLevel} para solicitar este premio.` };
   }
@@ -1831,7 +1843,7 @@ export function findBusinessMembership(params: {
   const { level } = levelProgress(purchasePoints(tenant.state.transactions).get(matched.id) ?? 0, tenant.state.config.plan);
   const available = matched.points - reservedPointsFor(tenant.state.redemptions, matched.id);
   const progress = getNextRewardProgress(available, publishedRewards(tenant.state.rewards)
-    .filter(r => r.minimumLevel! <= level && !claimed.has(r.minimumLevel!)));
+    .filter(r => r.minimumLevel === level && level >= highestReached(tenant.state.transactions, matched.id) && !claimed.has(level)));
 
   return [{
     businessId: tenant.businessId,

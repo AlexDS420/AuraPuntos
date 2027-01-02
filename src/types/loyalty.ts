@@ -164,6 +164,10 @@ export interface Reward {
 export type TransactionType = 'earn' | 'redeem' | 'welcome' | 'adjust' | 'reversal';
 
 export interface Transaction {
+  /** Absent on receipts from before the XP progression was introduced. */
+  xpDelta?: number;
+  levelUps?: number[];
+  reachedLevel?: number;
   id: string;
   branchId?: string;
   registerId?: string;

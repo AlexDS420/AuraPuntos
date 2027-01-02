@@ -540,6 +540,48 @@ test('Dos instancias solo aceptan una elección y una entrega por cliente y nive
   assert.equal(claim.status, 'approved');
   assert.equal(state.members[0].points, balance - claim.pointsCost);
   assert.deepEqual(state.transactions.filter(tx => tx.type === 'redeem').map(tx => tx.pointsDelta), [-claim.pointsCost]);
+
+  await t.test('Solo el nivel vigente admite solicitudes y Caja conserva las elecciones previas al ascenso', async () => {
+    const registerId = owner.state.registers[0].id;
+    const cashier = action => act(first, owner.token, { ...action, registerId });
+    assert.equal((await cashier({ type: 'setRegisterPassword', passwordHash: hashPassword(password) })).status, 200);
+    assert.equal((await cashier({ type: 'openRegister', password })).status, 200);
+    const purchase = xp => cashier({ type: 'awardPoints', memberId, amount: xp * state.config.spendPerPoint });
+    const rewards = level => state.rewards.filter(r => r.minimumLevel === level);
+
+    // The existing manual credit counts towards the balance only. Jump from level 1 to 3.
+    const jump = await purchase(125);
+    assert.equal(jump.status, 200);
+    const refreshed = await post(second, 'customer/login', { businessId, phone: '999111222', password });
+    const receipt = refreshed.body.state.transactions.find(tx => tx.type === 'earn');
+    assert.equal(receipt.xpDelta, 125);
+    assert.deepEqual(receipt.levelUps, [2, 3]);
+    assert.equal(rewards(2).length, 3);
+    for (const expired of rewards(2)) {
+      const denied = await choose(second, expired);
+      assert.equal(denied.status, 400);
+      assert.match(denied.body.error, /venci/i);
+    }
+    assert.equal((await choose(second, rewards(4)[0])).status, 400);
+    const pending = await choose(second, rewards(3)[0]);
+    assert.equal(pending.status, 200);
+    assert.equal((await purchase(100)).status, 200);
+    const delivery = await act(first, owner.token, {
+      type: 'resolveRedemption', requestId: pending.body.payload.requestId, decision: 'approved',
+    });
+    assert.equal(delivery.status, 200);
+    assert.equal((await choose(second, rewards(4)[0])).status, 200);
+    assert.equal((await choose(first, rewards(4)[1])).status, 400);
+
+    const { rows: [{ state: stored }] } = await fixture.db.query(
+      'select state from public.aurapuntos_tenants where business_id = $1', [businessId],
+    );
+    assert.deepEqual(stored.transactions.filter(tx => tx.type === 'earn').map(tx => [tx.xpDelta, tx.levelUps]),
+      [[100, [4]], [125, [2, 3]]]);
+    assert.deepEqual(stored.redemptions.map(r => [r.minimumLevel, r.status]),
+      [[4, 'pending'], [3, 'approved'], [1, 'approved']]);
+    assert.equal(stored.members[0].points, state.members[0].points + 225 - rewards(3)[0].pointsCost);
+  });
 });
 
 test('sin Supabase local se oculta Google y el registro por celular es idempotente', async (t) => {

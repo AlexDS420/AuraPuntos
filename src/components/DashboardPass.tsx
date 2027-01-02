@@ -1,4 +1,4 @@
-import { levelProgress, purchasePoints, claimedLevels, publishedRewards } from '../utils/rewardLevels';
+import { highestReached, levelProgress, purchasePoints, claimedLevels, publishedRewards } from '../utils/rewardLevels';
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronRight, Gift, Sparkle, type LucideIcon } from 'lucide-react';
 import type { BusinessConfig, LoyaltyState, Member } from '../types/loyalty';
@@ -32,8 +32,9 @@ export function customerPassDetails(state: LoyaltyState, member?: Member) {
   const reservedPoints = pending.reduce((sum, r) => sum + r.pointsCost, 0);
   const availablePoints = member ? Math.max(0, member.points - reservedPoints) : config.welcomePoints;
   const progress = levelProgress(member ? purchasePoints(transactions).get(member.id) ?? 0 : 0, config.plan);
+  const highest = member ? Math.max(progress.level, highestReached(transactions, member.id)) : progress.level;
   const rewardProgress = getNextRewardProgress(
-    availablePoints, publishedRewards(rewards).filter(reward => !claimed.has(reward.minimumLevel ?? 1) && (reward.minimumLevel ?? 1) <= progress.level),
+    availablePoints, highest > progress.level || claimed.has(progress.level) ? [] : publishedRewards(rewards).filter(reward => reward.minimumLevel === progress.level),
   );
   const { targetReward, progressPercent, pointsMissing } = rewardProgress;
   const passProps: DashboardPassProps = {
@@ -53,7 +54,7 @@ export function customerPassDetails(state: LoyaltyState, member?: Member) {
       ? 'Ver mis solicitudes'
       : `${config.doublePointsActive ? '2 puntos' : '1 punto'} por ${config.currencySymbol} ${config.spendPerPoint}`),
   };
-  return { passProps, progress, rewardProgress, availablePoints, reservedPoints, pendingIds, claimed };
+  return { passProps, highest, progress, rewardProgress, availablePoints, reservedPoints, pendingIds, claimed };
 }
 
 export function DashboardPass({

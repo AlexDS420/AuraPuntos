@@ -24,7 +24,8 @@ const questions = [
   ['¿Cómo sé cuánto puedo invertir en premios?', 'La calculadora usa tu venta promedio, los costos variables y el costo de cada premio. Si vendes S/ 40 y tus costos variables son S/ 24, te quedan S/ 16 antes de gastos fijos. Si destinas el 10 % de ese margen a premios, tu presupuesto estimado es S/ 1,60 por venta.'],
   ['¿Tengo que calcular los puntos en cada venta?', 'No. En Ajustes puedes guardar el gasto por punto que sugiere la calculadora. En caja, identifica al cliente e ingresa el monto. AuraPuntos calcula los puntos por ti.'],
   ['¿Puedo elegir los premios de cada nivel?', 'Sí. Activa tres premios para publicar un nivel. Cada cliente elige uno y solo puede canjear una vez en ese nivel. Inicial incluye hasta 5 niveles y los planes Negocio y Multi-sucursal, hasta 10.'],
-  ['¿El cliente pierde su nivel cuando canjea?', 'No. Los puntos que gana con sus compras determinan su nivel. Al canjear un premio, el cliente conserva su nivel y paga con su saldo de puntos.'],
+  ['¿El cliente pierde su nivel cuando canjea?', 'No. Cada punto ganado en una compra también suma 1 XP de experiencia. El canje descuenta puntos del saldo y conserva la experiencia y el rango.'],
+  ['¿Puedo pedir un premio de un nivel anterior?', 'Solo puedes elegir uno de los tres premios de tu nivel actual. Al subir de nivel, las opciones anteriores vencen. Si ya pediste un premio, Caja puede entregártelo aunque hayas subido.'],
   ['¿Qué pasa si llego a 50 clientes?', 'Puedes seguir atendiendo a tus clientes actuales. Para registrar más, elige Negocio si usas una caja o Multi-sucursal si necesitas varias.'],
   ['¿Puedo usar la misma tarjeta en varios locales?', 'Con Multi-sucursal, cada cliente usa su propio saldo en todos tus locales. Puedes asignar un PIN a cada cajero y revisar las ventas por sucursal.'],
   ['¿Qué pasa si mi cliente se registra en otro negocio?', 'Puede usar el mismo teléfono y correo. Cada negocio tiene su propia tarjeta para ese cliente, con saldo, premios e historial independientes.'],
@@ -48,7 +49,7 @@ export function Rewards() {
           const image = REWARD_EXAMPLES[i];
           return <article key={i}>
             <div><img width="1200" height="896" loading="lazy" src={image.image} alt={image.alt}/></div>
-            <span><b>Nivel {i === 3 ? 4 : 3}</b> {i === 3 ? 75 : 30} puntos</span>
+            <span><b>Nivel {i === 3 ? 4 : 3}</b> {i === 3 ? 100 : 60} puntos</span>
             <h3>{image.name}</h3>
             <p className="ap-description">{image.detail}</p>
           </article>;

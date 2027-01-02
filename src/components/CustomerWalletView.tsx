@@ -1,5 +1,6 @@
 import { BottomSheet } from './BottomSheet';
-import { maxLevel, publishedRewards } from '../utils/rewardLevels';
+import { LevelUp } from './LevelUp';
+import { maxLevel, publishedRewards, rankName } from '../utils/rewardLevels';
 import { AgencySignature } from './AgencySignature';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -161,15 +162,15 @@ export function CustomerWalletView({
   );
   const isCardPanel = mode === 'card' && Boolean(member);
 
-  const { passProps, progress, rewardProgress, availablePoints, reservedPoints, pendingIds, claimed } =
+  const { passProps, highest, progress, rewardProgress, availablePoints, reservedPoints, pendingIds, claimed } =
     customerPassDetails(state, member);
   const { targetReward, pointsMissing } = rewardProgress;
   const levels = [...new Set([...activeRewards.map(r => r.minimumLevel ?? 1), ...claimed])]
-    .filter(level => level <= progress.limit).sort((a, b) => a - b);
-  const selection = choice && activeRewards.find(r => r.id === choice.id &&
+    .filter(level => level <= progress.limit).sort((a, b) => (a === progress.level ? -1 : b === progress.level ? 1 : a - b));
+  const selection = highest === progress.level && choice && activeRewards.find(r => r.id === choice.id &&
     r.pointsCost === choice.pointsCost && r.minimumLevel === choice.minimumLevel &&
     r.name === choice.name && !claimed.has(r.minimumLevel ?? 1) &&
-    progress.level >= (r.minimumLevel ?? 1) && availablePoints >= r.pointsCost);
+    progress.level === (r.minimumLevel ?? 1) && availablePoints >= r.pointsCost);
 
   const openAuth = (targetMode: 'login' | 'register') => {
     setAuthInitialMode(targetMode);
@@ -265,7 +266,7 @@ export function CustomerWalletView({
         : () => openAuth('register')}
       caption={member
         ? <>
-            Nivel {progress.level} · {reservedPoints > 0
+            Nivel {progress.level} · {rankName(progress.level)} · {reservedPoints > 0
               ? `${member.points} en total · ${reservedPoints} en espera de caja`
               : `${member.visits} ${member.visits === 1 ? 'visita' : 'visitas'}`}
             {state.config.doublePointsActive && ' · Puntos dobles'}
@@ -400,7 +401,7 @@ export function CustomerWalletView({
                   Premios disponibles
                 </h2>
                 <p className="text-[13.5px] text-[var(--muted)]">
-                  En cada nivel puedes elegir uno de tres premios y canjearlo una sola vez en caja.
+                  Elige uno de tres premios mientras estés en ese nivel. Al subir, vence la elección anterior.
                 </p>
               </div>
               <p className="shrink-0 text-[12.5px] font-medium text-[var(--muted)] tabular-nums">
@@ -574,6 +575,9 @@ export function CustomerWalletView({
 
   return (
     <div className="wallet">
+      <LevelUp key={JSON.stringify([businessId, member.id])} businessId={businessId} memberId={member.id}
+        level={progress.level} transactions={state.transactions} paused={profileSheetOpen || Boolean(choice)}
+        onView={() => scrollToSection('premios')} />
       {renderHeader(
         <>
           {onOpenNotifications && (
@@ -689,8 +693,9 @@ export function CustomerWalletView({
                   : rewardProgress.targetReward
                   ? `Te ${pointsMissing === 1 ? 'falta 1 punto' : `faltan ${pointsMissing} puntos`} para ${rewardProgress.targetReward.name}.`
                   : reservedPoints ? 'Tus solicitudes están en espera de caja.'
-                  : levels.length && levels.every(level => claimed.has(level)) ? 'Ya elegiste tus premios en todos los niveles publicados.'
-                  : activeRewards.length ? 'Sigue sumando puntos en tus compras para desbloquear premios.'
+                  : claimed.has(progress.level) ? 'Ya elegiste tu premio de este nivel.'
+                  : highest > progress.level ? 'La elección de este nivel ya venció.'
+                  : activeRewards.length ? 'No hay premios publicados para tu nivel actual.'
                   : 'El negocio todavía no ha publicado premios.'}
               </p>
             </div>
@@ -701,8 +706,8 @@ export function CustomerWalletView({
 
           <div className="surface-content space-y-2 rounded-[22px] p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-1 text-[var(--ink)]">
-              <strong className="text-lg">Nivel {progress.level} de {progress.limit}</strong>
-              <span className="text-sm tabular-nums">{progress.earned} pts por compras</span>
+              <strong className="text-lg">{rankName(progress.level)} · Nivel {progress.level} de {progress.limit}</strong>
+              <span className="text-sm tabular-nums">{progress.earned} XP</span>
             </div>
             <div role="progressbar" aria-label="Progreso de nivel" aria-valuemin={0} aria-valuemax={100}
               aria-valuenow={Math.round(progress.fraction * 100)}
@@ -711,13 +716,13 @@ export function CustomerWalletView({
                 style={{ transform: `scaleX(${progress.fraction})` }} />
             </div>
             <p className="text-sm text-[var(--muted)]">
-              {progress.next ? `Suma ${progress.next - progress.earned} pts por compras para llegar al nivel ${progress.level + 1}.` : 'Alcanzaste el nivel máximo de este programa.'}
-              {' '}Canjear premios no baja tu nivel.
+              {progress.next ? `Suma ${progress.next - progress.earned} XP para llegar a ${rankName(progress.level + 1)}.` : 'Alcanzaste el nivel máximo de este programa.'}
+              {' '}Cada punto ganado por compras suma 1 XP. Al canjear conservas tu experiencia.
             </p>
           </div>
 
           <p className="text-sm text-[var(--muted)]">
-            Elige uno de los tres premios de cada nivel. Solo puedes canjear una vez por nivel.
+            Elige un solo premio de tu nivel actual. Al subir, vence la opción de elegir en los niveles anteriores.
           </p>
           {levels.map(level => {
             const taken = claimed.has(level);
@@ -726,7 +731,7 @@ export function CustomerWalletView({
               (r.minimumLevel ?? state.rewards.find(item => item.id === r.rewardId)?.minimumLevel) === level);
             return (
               <section key={level} className="space-y-3" aria-label={`Nivel ${level}`}>
-                <h3 className="text-lg font-semibold">Nivel {level}</h3>
+                <h3 className="text-lg font-semibold">Nivel {level} · {rankName(level)}</h3>
                 {taken ? (
                   <div role="status" className="surface-content flex items-center gap-3 rounded-[22px] p-4">
                     <CheckCircle2 className="size-6 shrink-0 text-[var(--brand)]" aria-hidden="true" />
@@ -738,6 +743,8 @@ export function CustomerWalletView({
                       </p>
                     </div>
                   </div>
+                ) : level < highest ? (
+                  <p className="text-sm text-[var(--muted)]">Elección vencida al subir de nivel.</p>
                 ) : (
                   <div className="wallet-rewards grid grid-cols-1 gap-3 md:grid-cols-3">
                     {activeRewards.filter(r => (r.minimumLevel ?? 1) === level).map(reward => (

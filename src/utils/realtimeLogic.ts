@@ -441,7 +441,7 @@ export function executeRealtimeAction(
         memberId: action.memberId,
         memberName: updatedMember?.name ?? prevMember?.name,
         title: '¡Puntos recibidos!',
-        message: `Ganaste +${res.pointsEarned} pts en ${state.config.name}. Saldo actual: ${updatedMember?.points ?? 0} pts.`,
+        message: `Ganaste ${res.pointsEarned} puntos y ${res.pointsEarned} XP en ${state.config.name}. Saldo actual: ${updatedMember?.points ?? 0} pts.`,
         pointsDelta: res.pointsEarned,
         statusLabel: 'Compra',
         createdAt: nowIso,

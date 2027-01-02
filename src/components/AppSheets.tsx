@@ -1,4 +1,4 @@
-import { LEVEL_TARGETS, maxLevel, REWARDS_PER_LEVEL, rewardLevelError } from '../utils/rewardLevels';
+import { levelWindow, rankName, LEVEL_TARGETS, maxLevel, REWARDS_PER_LEVEL, rewardLevelError } from '../utils/rewardLevels';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
@@ -54,7 +54,7 @@ function suggestedPoints(rewards: Reward[], level: number) {
     if (other < level) lower = Math.max(lower, reward.pointsCost + level - other);
     if (other > level) upper = Math.min(upper, reward.pointsCost - other + level);
   }
-  return String(Math.min(Math.max(lower, LEVEL_TARGETS[level - 1] || 10), Math.max(1, upper)));
+  return String(Math.min(Math.max(lower, [30, 45, 60, 100, 125, 150, 200, 250, 300, 350][level - 1] ?? lower), Math.max(1, upper)));
 }
 
 interface AppSheetsProps {
@@ -1062,7 +1062,7 @@ export function AppSheets({
 
             <div>
               <label htmlFor="sheet-rew-level" className="block text-xs font-medium text-[#3a3a3c]">
-                Nivel mínimo
+                Nivel de canje
               </label>
               <select
                 id="sheet-rew-level"
@@ -1082,7 +1082,7 @@ export function AppSheets({
                 {minimumLevel > limit && <option disabled value={minimumLevel}>Fuera del plan</option>}
                 {LEVEL_TARGETS.slice(0, limit).map((target, index) => (
                   <option key={target} value={index + 1} disabled={full(index + 1)}>
-                    Nivel {index + 1}{full(index + 1) ? ' · Completo' : ''}
+                    Nivel {index + 1} · {rankName(index + 1)}{full(index + 1) ? ' · Completo' : ''}
                   </option>
                 ))}
               </select>
@@ -1090,8 +1090,11 @@ export function AppSheets({
           </div>
           <p id="sheet-rew-help" aria-live="polite" className="text-sm text-[var(--muted)]">
             {levelError && <span className="mb-1 block font-medium text-red-700">{levelError}</span>}
-            {minimumLevel === 1 ? 'Disponible desde el registro.' : `Se desbloquea al acumular ${LEVEL_TARGETS[minimumLevel - 1]} puntos por compras.`}
-            {' '}El canje requiere además {previewPts} {previewPts === 1 ? 'punto' : 'puntos'} de saldo.
+            Solo en {rankName(minimumLevel)} ({levelWindow(minimumLevel, state.config.plan)}).
+            {' '}El canje requiere {previewPts} {previewPts === 1 ? 'punto' : 'puntos'} de saldo.
+            {minimumLevel < limit && previewPts >= LEVEL_TARGETS[minimumLevel] && (
+              <span className="block font-semibold">Con este costo, el cliente necesitaría puntos extra para canjear antes de subir de nivel.</span>
+            )}
           </p>
 
           <div>

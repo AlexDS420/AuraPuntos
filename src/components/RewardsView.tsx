@@ -1,4 +1,4 @@
-import { LEVEL_TARGETS, maxLevel, REWARDS_PER_LEVEL, publishedRewards } from '../utils/rewardLevels';
+import { rankName, levelWindow, maxLevel, REWARDS_PER_LEVEL, publishedRewards } from '../utils/rewardLevels';
 import React, { useState } from 'react';
 import { Calculator, Gift, Pencil, Plus, Trash2 } from 'lucide-react';
 import { LoyaltyState } from '../types/loyalty';
@@ -59,7 +59,7 @@ export function RewardsView({
       </div>
       <div className="surface-content space-y-3 rounded-[22px] p-4">
         <p className="text-sm leading-relaxed">
-          Cada nivel se publica con tres premios activos. Cada cliente puede elegir uno solo, una única vez por nivel. Si pausas o eliminas un premio, el nivel se oculta hasta que vuelvas a tener los tres activos.
+          Cada nivel se publica con tres premios activos. Cada cliente elige uno mientras esté en ese nivel. Al subir, las opciones sin solicitar vencen. Cada punto ganado por compras suma 1 XP. Si pausas o eliminas un premio, el nivel se oculta hasta que vuelvas a tener los tres activos.
         </p>
         {atRewardLimit ? (
           <p className="text-sm font-semibold">Todos los espacios están ocupados. Puedes editar o reactivar premios.</p>
@@ -94,7 +94,7 @@ export function RewardsView({
         const missing = REWARDS_PER_LEVEL - options.filter(r => r.active).length;
         return <section key={level} className="space-y-3" aria-label={`Nivel ${level}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">Nivel {level}</h2>
+            <h2 className="text-lg font-semibold">Nivel {level} · {rankName(level)}</h2>
             <span role="status" className="text-sm text-[var(--muted)]">
               {missing ? `Sin publicar · ${missing === 1 ? 'Falta 1 premio activo' : 'Faltan ' + missing + ' premios activos'}` : 'Publicado · 3 opciones'}
             </span>
@@ -124,7 +124,7 @@ export function RewardsView({
                     <div className="flex min-h-32 flex-col items-start justify-end gap-2 p-4">
                       <Gift className="h-7 w-7 stroke-[1.5]" aria-hidden="true" />
                       <span className="text-xs font-medium text-[var(--muted)]">
-                        {level === 1 ? 'Desde el registro' : `Desde ${LEVEL_TARGETS[level - 1]} puntos por compras`}
+                        {levelWindow(level, state.config.plan)}
                       </span>
                     </div>
                   )}

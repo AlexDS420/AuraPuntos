@@ -21,12 +21,13 @@ export function RewardCard({
 }: RewardCardProps) {
   const [failedImage, setFailedImage] = useState<string>();
   const missing = Math.max(0, reward.pointsCost - memberPoints);
-  const locked = memberLevel < (reward.minimumLevel ?? 1);
+  const locked = memberLevel !== (reward.minimumLevel ?? 1);
   const canRequest = !locked && !hasPending && !missing && !requestingReward;
   const progress = hasPending ? reward.pointsCost : Math.min(memberPoints, reward.pointsCost);
   const label = requestingReward === reward.id
     ? 'Solicitando…'
     : hasPending ? 'En espera de caja'
+    : memberLevel > (reward.minimumLevel ?? 1) ? 'Elección vencida'
     : locked ? `Requiere nivel ${reward.minimumLevel}`
     : missing ? missing === 1 ? 'Falta 1 punto' : `Faltan ${missing} puntos`
     : 'Solicitar premio';
