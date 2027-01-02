@@ -475,6 +475,45 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   const sale = { type: 'awardPoints', memberId: otherWallet.memberId, registerId: otherRegister, amount: 50 };
   await action(other.businessId, secondAfterRestart.token, { ...sale, amount: 7.99 }, 400);
   assert.equal((await action(other.businessId, secondAfterRestart.token, sale)).payload.pointsEarned, 12);
+
+  await t.test('Solo el dueño configura puntos y XP por bloque y Caja recupera la regla tras reiniciar', async () => {
+    const businessId = other.businessId;
+    const rates = { spendPerPoint: 10.5, pointsPerBlock: 3, xpPerBlock: 7, doublePointsActive: true };
+    const update = { type: 'updateConfig', partial: rates };
+    await action(businessId, undefined, update, 401);
+    await action(businessId, currentWallet.token, update, 401);
+    await action(businessId, afterRestart.token, update, 403);
+    await action(businessId, secondAfterRestart.token, update);
+    for (const field of ['pointsPerBlock', 'xpPerBlock']) {
+      for (const value of [0, 1.5, '3', 10001, null]) {
+        await action(businessId, secondAfterRestart.token, {
+          type: 'updateConfig', partial: { spendPerPoint: 99, [field]: value },
+        }, 400);
+      }
+    }
+    await app.stop();
+    app = await startApp(fixture.url);
+    const wallet = (await lookup(businessId, currentWallet.token)).state;
+    for (const [field, value] of Object.entries(rates)) assert.equal(wallet.config[field], value);
+    assert.equal(wallet.config.profitability, undefined);
+    assert.deepEqual((await readTenant()).state.config, expired.state.config);
+
+    // Two complete blocks. The promotion doubles only the three points per block.
+    const receipt = await action(businessId, secondAfterRestart.token, { ...sale, amount: 31.49 });
+    assert.equal(receipt.payload.pointsEarned, 12);
+    const { rows: [{ state }] } = await fixture.db.query(
+      'select state from public.aurapuntos_tenants where business_id = $1', [businessId],
+    );
+    for (const [field, value] of Object.entries(rates)) assert.equal(state.config[field], value);
+    const customer = (await lookup(businessId, currentWallet.token)).state;
+    for (const view of [state, customer]) {
+      const tx = view.transactions.find(entry => entry.amountSpent === 31.49);
+      assert.equal(tx.memberId, otherWallet.memberId);
+      assert.equal(tx.pointsDelta, 12);
+      assert.equal(tx.xpDelta, 14);
+      assert.equal(view.members[0].points, wallet.members[0].points + 12);
+    }
+  });
 });
 
 test('Dos instancias solo aceptan una elección y una entrega por cliente y nivel', async t => {

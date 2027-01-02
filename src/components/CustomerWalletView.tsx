@@ -1,3 +1,4 @@
+import { purchaseRule } from './purchaseRule';
 import { BottomSheet } from './BottomSheet';
 import { LevelUp } from './LevelUp';
 import { maxLevel, publishedRewards, rankName } from '../utils/rewardLevels';
@@ -371,7 +372,7 @@ export function CustomerWalletView({
                 </div>
               </div>
               <p className="wallet-earn">
-                Gana {state.config.doublePointsActive ? '2 puntos' : '1 punto'} por cada {state.config.currencySymbol} {state.config.spendPerPoint} de compra.
+                Gana {purchaseRule(state.config)} de compra.
               </p>
               <div className="wallet-start">
                 <button type="button" onClick={() => openAuth('register')} className="ap-auth-next">
@@ -717,7 +718,7 @@ export function CustomerWalletView({
             </div>
             <p className="text-sm text-[var(--muted)]">
               {progress.next ? `Suma ${progress.next - progress.earned} XP para llegar a ${rankName(progress.level + 1)}.` : 'Alcanzaste el nivel máximo de este programa.'}
-              {' '}Cada punto ganado por compras suma 1 XP. Al canjear conservas tu experiencia.
+              {' '}Gana {purchaseRule(state.config)} de compra. Al canjear conservas tu experiencia.
             </p>
           </div>
 

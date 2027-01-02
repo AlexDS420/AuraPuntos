@@ -184,3 +184,77 @@ test('voiding the purchase or lowering the plan never reopens an expired level',
   const paid = buy({ ...initial, config: { ...initial.config, plan: 'negocio' }, rewards: trio(5) }, 500);
   assert.match(executeRealtimeAction({ ...paid, config: initial.config }, request).error!, /venció/);
 });
+
+test('Caja aplica bloques completos y respeta la XP independiente al duplicar puntos', () => {
+  const initial = { ...state, config: { ...state.config, spendPerPoint: 1.1, doublePointsActive: true } };
+  const buy = (s: LoyaltyState, amount: number) =>
+    executeRealtimeAction(s, { type: 'awardPoints', memberId: member.id, amount });
+  const legacy = buy(initial, 3.3).nextState;
+  assert.equal(legacy.transactions[0].xpDelta, 6);
+  const custom = executeRealtimeAction(legacy, { type: 'updateConfig',
+    partial: { pointsPerBlock: 2, xpPerBlock: 15, spendPerPoint: 1.1 } }).nextState;
+  assert.equal(buy(custom, 1.09).ok, false);
+  const result = buy(custom, 4.39);
+  assert.equal(result.ok, true);
+  assert.equal(result.payload?.pointsEarned, 12);
+  assert.equal(result.payload?.xpEarned, 45);
+  assert.match(result.notifications[0].message, /12 puntos y 45 XP/);
+  const { transactions, members } = result.nextState;
+  assert.equal(members[0].points, member.points + 18);
+  assert.equal(purchasePoints(transactions).get(member.id), 51);
+  assert.deepEqual(transactions[0].levelUps, [2]);
+  const reversed = executeRealtimeAction(result.nextState, { type: 'reverseTransaction', transactionId: transactions[0].id });
+  assert.equal(purchasePoints(reversed.nextState.transactions).get(member.id), 6);
+  assert.equal(reversed.nextState.members[0].points, member.points + 6);
+});
+
+test('Rechaza reglas no enteras y fuera del rango admitido sin alterar el negocio', () => {
+  for (const key of ['pointsPerBlock', 'xpPerBlock']) {
+    for (const value of [0, -1, 1.2, NaN, Infinity, 10001, null, '3']) {
+      const result = executeRealtimeAction(state, { type: 'updateConfig', partial: { [key]: value } });
+      assert.equal(result.ok, false);
+      assert.equal(result.nextState, state);
+    }
+  }
+});
+
+for (const plan of ['negocio', 'multisucursal'] as const) {
+  test(plan + ': regla personalizada, diez rangos y un único premio por nivel', () => {
+    const ranks = ['Chispa', 'Bronce', 'Plata', 'Oro', 'Platino', 'Zafiro', 'Rubí', 'Esmeralda', 'Diamante', 'Leyenda'];
+    const thresholds = [0, 50, 125, 225, 350, 500, 700, 950, 1250, 1600];
+    const rewards = thresholds.flatMap((_, i) => trio(i + 1).map(r => ({
+      ...r, id: r.id + '-' + i, pointsCost: i + 1, name: r.name + '-' + i,
+    })));
+    let current: LoyaltyState = {
+      ...state, rewards, members: [{ ...member, points: 0 }],
+      config: { ...state.config, plan, spendPerPoint: 2.5, pointsPerBlock: 3, xpPerBlock: 5, doublePointsActive: false },
+    };
+    let balance = 0;
+    let xp = 0;
+    for (const [i, threshold] of thresholds.entries()) {
+      const level = i + 1;
+      const blocks = i === 0 ? 1 : (threshold - xp) / 5;
+      const receipt = executeRealtimeAction(current, { type: 'awardPoints', memberId: member.id, amount: blocks * 2.5 });
+      assert.ok(receipt.ok);
+      current = receipt.nextState;
+      balance += blocks * 3;
+      xp += blocks * 5;
+      assert.deepEqual(current.transactions[0].levelUps, i === 0 ? [] : [level]);
+      assert.equal(levelProgress(xp, plan).level, level);
+      assert.equal(rankName(level), ranks[i]);
+      const claim = executeRealtimeAction(current, { ...request, rewardId: rewards[i * 3].id });
+      assert.ok(claim.ok, claim.error);
+      const delivered = executeRealtimeAction(claim.nextState, {
+        type: 'resolveRedemption', requestId: claim.nextState.redemptions[0].id, decision: 'approved',
+      });
+      assert.ok(delivered.ok, delivered.error);
+      current = delivered.nextState;
+      balance -= level;
+      assert.equal(current.members[0].points, balance);
+      assert.equal(purchasePoints(current.transactions).get(member.id), xp);
+      assert.equal(executeRealtimeAction(current, { ...request, rewardId: rewards[i * 3 + 1].id }).ok, false);
+    }
+    assert.equal(xp, 1600);
+    assert.equal(current.redemptions.length, 10);
+  });
+}

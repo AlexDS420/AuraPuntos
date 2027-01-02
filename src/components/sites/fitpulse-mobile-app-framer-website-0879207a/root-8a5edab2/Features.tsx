@@ -63,7 +63,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
           <article className="ap-f-rewards">
             <div>
               <h3>¿Cuánto cuesta premiar?</h3>
-              <p>Define tres opciones por nivel y cuánto de tu margen quieres invertir. La calculadora usa tus costos para sugerir el gasto por punto. Guarda la regla y Caja la aplica.</p>
+              <p>Define tres opciones por nivel y cuánto de tu margen quieres invertir. La calculadora usa tus costos para sugerir el monto de compra que otorga los puntos y la XP que definas. Guarda la regla y Caja la aplica.</p>
               <button type="button" className="ap-button" onClick={onRegister}>Crear cuenta gratis</button>
             </div>
             <div className="ap-f-art ap-f-catalog" aria-hidden="true">

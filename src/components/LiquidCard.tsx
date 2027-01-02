@@ -1,3 +1,4 @@
+import { purchaseRule } from './purchaseRule';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -236,7 +237,7 @@ export function LiquidCard({
     ? `Faltan ${progress.pointsMissing} ${
         progress.pointsMissing === 1 ? 'punto' : 'puntos'
       } para ${progress.targetReward.name}`
-    : `${config.currencySymbol} ${config.spendPerPoint} = 1 punto en cada compra`;
+    : purchaseRule(config);
 
   return (
     <div

@@ -59,7 +59,7 @@ export function RewardsView({
       </div>
       <div className="surface-content space-y-3 rounded-[22px] p-4">
         <p className="text-sm leading-relaxed">
-          Cada nivel se publica con tres premios activos. Cada cliente elige uno mientras esté en ese nivel. Al subir, las opciones sin solicitar vencen. Cada punto ganado por compras suma 1 XP. Si pausas o eliminas un premio, el nivel se oculta hasta que vuelvas a tener los tres activos.
+          Cada nivel se publica con tres premios activos. Cada cliente elige uno mientras esté en ese nivel. Al subir, las opciones sin solicitar vencen. En Ajustes puedes definir los puntos y la experiencia por compra. Si pausas o eliminas un premio, el nivel se oculta hasta que vuelvas a tener los tres activos.
         </p>
         {atRewardLimit ? (
           <p className="text-sm font-semibold">Todos los espacios están ocupados. Puedes editar o reactivar premios.</p>
@@ -105,6 +105,7 @@ export function RewardsView({
               rew.pointsCost,
               state.config.spendPerPoint,
               state.config.rewardReservePercent,
+              state.config.pointsPerBlock,
             );
             const confirming = confirmDeleteId === rew.id;
             return (

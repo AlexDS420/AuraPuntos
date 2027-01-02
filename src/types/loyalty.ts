@@ -110,7 +110,10 @@ export interface BusinessConfig {
   customBusinessType?: string;
   currencySymbol: string;
   currencyCode: string;
+  /** Amount per full block, retained under the original storage key. */
   spendPerPoint: number;
+  pointsPerBlock?: number;
+  xpPerBlock?: number;
   welcomePoints: number;
   doublePointsActive: boolean;
   theme: CardThemeId;

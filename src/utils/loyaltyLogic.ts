@@ -109,15 +109,26 @@ export function calculatePointsForPurchase(
   return Number.isSafeInteger(points) ? points : 0;
 }
 
+export function calculatePurchaseRewards(amount: number, config: BusinessConfig) {
+  const blocks = calculatePointsForPurchase(amount, config.spendPerPoint, false);
+  const points = blocks * (config.pointsPerBlock ?? 1) * (config.doublePointsActive ? 2 : 1);
+  // Existing businesses earned XP equal to points, including during promotions.
+  const legacy = config.pointsPerBlock === undefined && config.xpPerBlock === undefined;
+  const xp = legacy ? points : blocks * (config.xpPerBlock ?? 1);
+  return Number.isSafeInteger(points) && Number.isSafeInteger(xp)
+    ? { points, xp } : { points: 0, xp: 0 };
+}
+
 export function calculateRewardBudget(
   pointsCost: number,
   spendPerPoint: number,
   reservePercent: number,
+  pointsPerBlock = 1,
 ): { customerSpend: number; reservedBudget: number } {
   const safePoints = Math.max(0, pointsCost);
   const safeRate = Math.max(1, spendPerPoint);
   const safeReserve = Math.min(100, Math.max(0, reservePercent));
-  const customerSpend = safePoints * Math.round(safeRate * 100) / 100;
+  const customerSpend = Math.ceil(safePoints / pointsPerBlock) * Math.round(safeRate * 100) / 100;
   const reservedBudget = Math.round(customerSpend * safeReserve) / 100;
   return { customerSpend, reservedBudget };
 }
@@ -681,28 +692,27 @@ export function awardPurchasePoints(
   if (!amount) {
     return { nextState: state, pointsEarned: 0, error: 'Ingresa un monto positivo con hasta dos decimales.' };
   }
-  const pointsEarned = calculatePointsForPurchase(
-    amount,
-    state.config.spendPerPoint,
-    state.config.doublePointsActive,
-  );
+  const { points: pointsEarned, xp } = calculatePurchaseRewards(amount, state.config);
   if (pointsEarned <= 0) {
     return {
       nextState: state,
       pointsEarned: 0,
-      error: `El monto debe ser al menos ${formatCurrency(state.config.spendPerPoint, state.config.currencySymbol)} para sumar 1 punto.`,
+      error: `El monto debe ser al menos ${formatCurrency(state.config.spendPerPoint, state.config.currencySymbol)} para sumar puntos.`,
     };
   }
 
   const previousXP = purchasePoints(state.transactions).get(member.id) ?? 0;
+  if (![previousXP + xp, member.points + pointsEarned, member.totalEarned + pointsEarned].every(Number.isSafeInteger)) {
+    return { nextState: state, pointsEarned: 0, error: 'La compra supera el límite de puntos o experiencia.' };
+  }
   const before = levelProgress(previousXP, state.config.plan).level;
-  const after = levelProgress(previousXP + pointsEarned, state.config.plan).level;
+  const after = levelProgress(previousXP + xp, state.config.plan).level;
   const transaction: Transaction = {
     id: `tx-${crypto.randomUUID()}`,
     memberId: member.id,
     memberName: member.name,
     type: 'earn',
-    xpDelta: pointsEarned,
+    xpDelta: xp,
     reachedLevel: after,
     levelUps: Array.from({ length: after - before }, (_, i) => before + i + 1),
     amountSpent: amount,
@@ -1114,6 +1124,7 @@ export function updateRewardInState(
     nextPointsCost,
     state.config.spendPerPoint,
     state.config.rewardReservePercent,
+    state.config.pointsPerBlock,
   );
 
   const hasImageKey = Object.prototype.hasOwnProperty.call(updates, 'imageUrl');

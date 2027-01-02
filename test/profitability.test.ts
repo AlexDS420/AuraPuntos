@@ -50,3 +50,15 @@ test('El cambio de catálogo pide revisión y bajar de plan conserva los costos 
   assert.equal(saved.nextState.config.profitability?.costs[6], 20);
   assert.equal(needsRateReview({ ...saved.nextState, config: { ...saved.nextState.config, plan: 'negocio' } }), true);
 });
+
+test('Rentabilidad cubre los puntos por bloque con 2× y conserva la experiencia configurada', () => {
+  const result = executeRealtimeAction(state, { type: 'updateConfig',
+    partial: { pointsPerBlock: 3, xpPerBlock: 7, profitability: input } });
+  assert.ok(result.ok);
+  const { config } = result.nextState;
+  assert.equal(config.spendPerPoint, 20);
+  assert.equal(config.pointsPerBlock, 3);
+  assert.equal(config.xpPerBlock, 7);
+  assert.equal(needsRateReview(result.nextState), false);
+  assert.equal(needsRateReview({ ...state, config: { ...config, pointsPerBlock: 4 } }), true);
+});

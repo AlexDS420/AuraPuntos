@@ -20,7 +20,7 @@ import { LoyaltyState, Reward, TransactionType, ViewId } from '../types/loyalty'
 import { getPlanDetails } from '../utils/plans';
 import { compressImageFileToDataUrl } from '../utils/imageUpload';
 import {
-  calculatePointsForPurchase,
+  calculatePurchaseRewards,
   parsePurchaseAmount,
   calculateRewardBudget,
   formatCurrency,
@@ -678,11 +678,7 @@ export function AppSheets({
     const member = state.members.find((m) => m.id === sheet.memberId);
     if (!member) return null;
     const numericAmount = parsePurchaseAmount(amount);
-    const earned = calculatePointsForPurchase(
-      numericAmount,
-      state.config.spendPerPoint,
-      state.config.doublePointsActive,
-    );
+    const { points: earned, xp } = calculatePurchaseRewards(numericAmount, state.config);
 
     return (
       <BottomSheet
@@ -780,6 +776,7 @@ export function AppSheets({
               <p className="text-2xl font-bold text-[#111113] tabular-nums">
                 +{earned} pts
               </p>
+              <p className="text-sm tabular-nums">+{xp} XP</p>
             </div>
             <div className="text-right">
               <p className="text-xs text-[#6e6e73]">Nuevo saldo</p>
@@ -830,6 +827,7 @@ export function AppSheets({
       previewPts,
       state.config.spendPerPoint,
       state.config.rewardReservePercent,
+      state.config.pointsPerBlock,
     );
 
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {

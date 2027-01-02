@@ -1,3 +1,4 @@
+import { purchaseRule } from './purchaseRule';
 import { needsRateReview } from '../utils/profitability';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -15,7 +16,7 @@ import {
 import { getBusinessTypePreset } from '../data/seed';
 import { LoyaltyState } from '../types/loyalty';
 import {
-  calculatePointsForPurchase,
+  calculatePurchaseRewards,
   parsePurchaseAmount,
   computeDashboardMetrics,
   formatCurrency,
@@ -281,11 +282,7 @@ export function CashierView({
   const selectedMember = filteredMembers.find((m) => m.id === selectedMemberId);
 
   const numericAmount = parsePurchaseAmount(amountInput);
-  const calculatedPoints = calculatePointsForPurchase(
-    numericAmount,
-    state.config.spendPerPoint,
-    state.config.doublePointsActive,
-  );
+  const { points: calculatedPoints, xp } = calculatePurchaseRewards(numericAmount, state.config);
 
   const handleAwardSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,7 +316,7 @@ export function CashierView({
           <p className="text-[12px] font-medium text-[#6e6e73] tabular-nums">
             {activeBranch ? `${activeBranch.name} · ` : ''}
             {activeRegister.name} ·{' '}
-            {formatCurrency(state.config.spendPerPoint, state.config.currencySymbol)} = 1 pt ·{' '}
+            {purchaseRule(state.config)} ·{' '}
             {businessLabel}
           </p>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-[#111113] sm:text-[32px]">
@@ -543,6 +540,7 @@ export function CashierView({
                     +{calculatedPoints}{' '}
                     <span className="text-[14px] font-semibold text-[#6e6e73]">pts</span>
                   </p>
+                  <p className="text-sm tabular-nums">+{xp} XP</p>
                 </div>
                 <div className="text-right">
                   <p className="text-[11px] font-medium text-[#6e6e73]">Nuevo saldo</p>

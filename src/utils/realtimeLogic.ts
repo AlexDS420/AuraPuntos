@@ -270,8 +270,13 @@ export function executeRealtimeAction(
   switch (action.type) {
     case 'updateConfig': {
       const partial = { ...action.partial };
+      for (const value of [partial.pointsPerBlock, partial.xpPerBlock]) {
+        if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 10000)) {
+          return { ok: false, error: 'Usa puntos y XP enteros entre 1 y 10 000.', nextState: state, notifications: [] };
+        }
+      }
       if (Object.hasOwn(partial, 'profitability')) {
-        const result = recommendRate(state, partial.profitability!);
+        const result = recommendRate({ ...state, config: { ...state.config, pointsPerBlock: partial.pointsPerBlock ?? state.config.pointsPerBlock } }, partial.profitability!);
         if ('error' in result) return { ok: false, error: result.error, nextState: state, notifications: [] };
         partial.profitability = result.profitability;
         partial.spendPerPoint = result.spendPerPoint;
@@ -435,19 +440,21 @@ export function executeRealtimeAction(
         return { ok: false, error: res.error, nextState: state, notifications: [] };
       }
       const updatedMember = res.nextState.members.find((m) => m.id === action.memberId);
+      const xpEarned = res.nextState.transactions[0].xpDelta;
       const notif = makeNotification({
         eventType: 'points:awarded',
         audience: 'customer',
         memberId: action.memberId,
         memberName: updatedMember?.name ?? prevMember?.name,
         title: '¡Puntos recibidos!',
-        message: `Ganaste ${res.pointsEarned} puntos y ${res.pointsEarned} XP en ${state.config.name}. Saldo actual: ${updatedMember?.points ?? 0} pts.`,
+        message: `Ganaste ${res.pointsEarned} puntos y ${xpEarned} XP en ${state.config.name}. Saldo actual: ${updatedMember?.points ?? 0} pts.`,
         pointsDelta: res.pointsEarned,
         statusLabel: 'Compra',
         createdAt: nowIso,
       });
       return attach(res.nextState, [notif], {
         pointsEarned: res.pointsEarned,
+        xpEarned,
         memberName: updatedMember?.name ?? prevMember?.name,
         newPoints: updatedMember?.points ?? 0,
       });

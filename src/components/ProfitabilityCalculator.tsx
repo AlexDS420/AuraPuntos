@@ -1,7 +1,8 @@
+import { purchaseRule } from './purchaseRule';
 import { useState } from 'react';
 import { Calculator } from 'lucide-react';
 import type { BusinessConfig, LoyaltyState } from '../types/loyalty';
-import { calculatePointsForPurchase, formatCurrency } from '../utils/loyaltyLogic';
+import { calculatePurchaseRewards, formatCurrency } from '../utils/loyaltyLogic';
 import { activePrizes, needsRateReview, recommendRate } from '../utils/profitability';
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
 }
 
 export function ProfitabilityCalculator({ state, onSave }: Props) {
-  const { profitability: saved, currencySymbol, spendPerPoint } = state.config;
+  const { profitability: saved, currencySymbol } = state.config;
   const rewards = activePrizes(state);
   const money = (value: number) => formatCurrency(value, currencySymbol);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -32,6 +33,11 @@ export function ProfitabilityCalculator({ state, onSave }: Props) {
     marginPercent: amount('marginPercent'),
     costs: Object.fromEntries(rewards.map(r => [r.id, amount(r.id)])),
   });
+  const example = (doublePointsActive: boolean) => {
+    if ('error' in result) return '';
+    const { points, xp } = calculatePurchaseRewards(ticket, { ...state.config, spendPerPoint: result.spendPerPoint, doublePointsActive });
+    return `${points} pts y ${xp} XP`;
+  };
   const field = (key: string, label: string, placeholder: string) => (
     <label key={key} className="block min-w-0 text-xs font-medium text-[#3a3a3c]">
       <span className="block break-words">{label}</span>
@@ -76,7 +82,7 @@ export function ProfitabilityCalculator({ state, onSave }: Props) {
         <p className="mt-1">Define cuánto de tu margen destinar a premios. En Caja solo tendrás que ingresar la compra.</p>
       </div>
       <p className="surface-inset rounded-2xl p-3 font-medium text-[#111113]">
-        Regla actual · {money(spendPerPoint)} por punto
+        Regla actual · {purchaseRule({ ...state.config, doublePointsActive: false })} sin campaña
         {needsRateReview(state) && <span className="mt-1 block">La configuración cambió. Revisa los costos y vuelve a aplicar la regla.</span>}
       </p>
       <fieldset disabled={saving} className="grid min-w-0 grid-cols-2 gap-3">
@@ -97,9 +103,9 @@ export function ProfitabilityCalculator({ state, onSave }: Props) {
         {'error' in result ? <p>{result.error}</p> : (
           <>
             <p className="font-medium">Regla recomendada</p>
-            <p className="text-xl font-bold tracking-tight text-[#111113]">{money(result.spendPerPoint)} por punto</p>
+            <p className="text-xl font-bold tracking-tight text-[#111113]">{purchaseRule({ ...state.config, spendPerPoint: result.spendPerPoint, doublePointsActive: false })}</p>
             <p>De {money(result.margin)} de margen por venta, reservas hasta {money(result.budget)}. Quedan {money(result.margin - result.budget)} antes de gastos fijos.</p>
-            <p>Con {money(ticket)} sumas {calculatePointsForPurchase(ticket, result.spendPerPoint, false)} pts o {calculatePointsForPurchase(ticket, result.spendPerPoint, true)} pts con 2×.</p>
+            <p>Con {money(ticket)} sumas {example(false)} o {example(true)} con 2×.</p>
             <p className="break-words">La referencia es {result.limitingReward}, el premio de mayor costo por punto. Si la compra es menor que {money(result.spendPerPoint)}, no suma puntos.</p>
           </>
         )}

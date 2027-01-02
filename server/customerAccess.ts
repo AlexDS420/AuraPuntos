@@ -6,6 +6,7 @@ export type TenantViewer = { role: 'owner' } | { role: 'customer'; memberId: str
 function publicBusinessConfig(config: BusinessConfig): BusinessConfig {
   return {
     businessId: config.businessId,
+    plan: config.plan,
     name: config.name,
     shortDescription: config.shortDescription,
     logoUrl: config.logoUrl,
@@ -16,6 +17,8 @@ function publicBusinessConfig(config: BusinessConfig): BusinessConfig {
     currencySymbol: config.currencySymbol,
     currencyCode: config.currencyCode,
     spendPerPoint: config.spendPerPoint,
+    pointsPerBlock: config.pointsPerBlock,
+    xpPerBlock: config.xpPerBlock,
     welcomePoints: config.welcomePoints,
     doublePointsActive: config.doublePointsActive,
     theme: config.theme,

@@ -1,3 +1,5 @@
+import { PurchaseRuleEditor } from './PurchaseRuleEditor';
+import { purchaseRule } from './purchaseRule';
 import { ProfitabilityCalculator } from './ProfitabilityCalculator';
 import React, { useRef, useState } from 'react';
 import {
@@ -422,20 +424,7 @@ export function SettingsView({
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor="cfg-rate" className="block text-xs font-medium text-[#3a3a3c]">
-                    Gasto para 1 punto ({state.config.currencySymbol} · {state.config.currencyCode})
-                  </label>
-                  <input
-                    id="cfg-rate"
-                    type="number"
-                    inputMode="decimal"
-                    min={1}
-                    step="0.01"
-                    {...editSetting('spendPerPoint', (value) => Math.max(1, Number(value) || 5))}
-                    className="ios-input mt-1.5 min-h-[44px] w-full rounded-[14px] px-3.5 text-[14px] tabular-nums"
-                  />
-                </div>
+                <PurchaseRuleEditor key={state.config.businessId} config={state.config} onSave={onUpdateConfig} />
 
                 <div>
                   <label htmlFor="cfg-welcome" className="block text-xs font-medium text-[#3a3a3c]">
@@ -765,7 +754,7 @@ export function SettingsView({
                 state={state}
                 onSave={async partial => {
                   const result = await onUpdateConfig(partial);
-                  if (result.ok) setDrafts(current => ({ ...current, spendPerPoint: undefined, rewardReservePercent: undefined }));
+                  if (result.ok) setDrafts(current => ({ ...current, rewardReservePercent: undefined }));
                   return result;
                 }}
               />
@@ -812,7 +801,7 @@ export function SettingsView({
                 )}
               </p>
               <p className="mt-2 text-xs font-semibold text-[#111113] tabular-nums">
-                {formatCurrency(state.config.spendPerPoint, state.config.currencySymbol)} = 1 punto · +
+                {purchaseRule(state.config)} · +
                 {state.config.welcomePoints} pts al registrarte
               </p>
             </div>

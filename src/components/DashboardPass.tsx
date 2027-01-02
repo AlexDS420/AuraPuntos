@@ -1,3 +1,4 @@
+import { purchaseRule } from './purchaseRule';
 import { highestReached, levelProgress, purchasePoints, claimedLevels, publishedRewards } from '../utils/rewardLevels';
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronRight, Gift, Sparkle, type LucideIcon } from 'lucide-react';
@@ -52,7 +53,7 @@ export function customerPassDetails(state: LoyaltyState, member?: Member) {
       : reservedPoints ? 'Canje en caja' : 'Por cada compra',
     ticketValue: targetReward?.name ?? (reservedPoints
       ? 'Ver mis solicitudes'
-      : `${config.doublePointsActive ? '2 puntos' : '1 punto'} por ${config.currencySymbol} ${config.spendPerPoint}`),
+      : purchaseRule(config)),
   };
   return { passProps, highest, progress, rewardProgress, availablePoints, reservedPoints, pendingIds, claimed };
 }

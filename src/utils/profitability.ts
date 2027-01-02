@@ -47,7 +47,7 @@ export function recommendRate(state: LoyaltyState, input: Profitability): Recomm
     if (!validMoney(cost) || cost <= 0 || !Number.isSafeInteger(reward.pointsCost) || reward.pointsCost < 1) {
       return { error: 'Ingresa un costo positivo y hasta dos decimales para ' + reward.name + '.' };
     }
-    const numerator = 2n * BigInt(Math.round(cost * 100)) * ticketCents * 100n;
+    const numerator = 2n * BigInt(state.config.pointsPerBlock ?? 1) * BigInt(Math.round(cost * 100)) * ticketCents * 100n;
     const denominator = BigInt(reward.pointsCost) * marginCents * BigInt(marginPercent);
     const required = (numerator + denominator - 1n) / denominator;
     if (required > rateCents) {
