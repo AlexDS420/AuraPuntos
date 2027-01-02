@@ -181,6 +181,8 @@ export interface Transaction {
 export type RedemptionStatus = 'pending' | 'approved' | 'rejected';
 
 export interface RedemptionRequest {
+  /** Level at request time, independent of later catalog edits. */
+  minimumLevel?: number;
   id: string;
   memberId: string;
   memberName: string;

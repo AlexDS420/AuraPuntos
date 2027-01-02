@@ -1,4 +1,4 @@
-import { LEVEL_TARGETS, maxLevel } from '../utils/rewardLevels';
+import { LEVEL_TARGETS, maxLevel, REWARDS_PER_LEVEL, publishedRewards } from '../utils/rewardLevels';
 import React, { useState } from 'react';
 import { Calculator, Gift, Pencil, Plus, Trash2 } from 'lucide-react';
 import { LoyaltyState } from '../types/loyalty';
@@ -26,9 +26,10 @@ export function RewardsView({
 }: RewardsViewProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const rewardLimit = maxLevel(state.config.plan);
-  const occupied = new Set(state.rewards.map((reward) => reward.minimumLevel ?? 1));
-  const available = Array.from({ length: rewardLimit }, (_, index) => index + 1)
-    .filter((level) => !occupied.has(level));
+  const levels = Array.from({ length: rewardLimit }, (_, index) => index + 1);
+  const prizes = (level: number) => state.rewards.filter(r => (r.minimumLevel ?? 1) === level);
+  const available = levels.filter(level => prizes(level).length < REWARDS_PER_LEVEL);
+  const published = publishedRewards(state.rewards).filter(r => (r.minimumLevel ?? 1) <= rewardLimit);
   const atRewardLimit = available.length === 0;
 
   return (
@@ -37,7 +38,7 @@ export function RewardsView({
       <div className="flex flex-wrap items-end justify-between gap-3 px-0.5">
         <div>
           <p className="text-[12px] font-medium text-[#6e6e73] tabular-nums">
-            {rewardLimit - available.length} de {rewardLimit} niveles con premio
+            {published.length / REWARDS_PER_LEVEL} de {rewardLimit} niveles publicados
           </p>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-[#111113] sm:text-[32px]">
             Premios
@@ -49,7 +50,7 @@ export function RewardsView({
           type="button"
           onClick={() => onOpenNewRewardSheet(available[0])}
           disabled={atRewardLimit}
-          title={atRewardLimit ? `Este plan permite hasta ${rewardLimit} premios.` : undefined}
+          title={atRewardLimit ? `Este plan permite hasta ${rewardLimit * REWARDS_PER_LEVEL} premios.` : undefined}
           className="glass-tinted inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -58,11 +59,10 @@ export function RewardsView({
       </div>
       <div className="surface-content space-y-3 rounded-[22px] p-4">
         <p className="text-sm leading-relaxed">
-          Asigna un premio por nivel y aumenta los puntos de canje en cada paso.
-          Tus clientes suben de nivel con sus compras y lo conservan al canjear.
+          Cada nivel se publica con tres premios activos. Cada cliente puede elegir uno solo, una única vez por nivel. Si pausas o eliminas un premio, el nivel se oculta hasta que vuelvas a tener los tres activos.
         </p>
         {atRewardLimit ? (
-          <p className="text-sm font-semibold">Todos los niveles tienen premio. Edita uno para reemplazarlo.</p>
+          <p className="text-sm font-semibold">Todos los espacios están ocupados. Puedes editar o reactivar premios.</p>
         ) : (
           <div role="group" aria-label="Niveles disponibles" className="flex flex-wrap gap-2">
             {available.map((level) => (
@@ -74,7 +74,7 @@ export function RewardsView({
                 className="btn-secondary inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-semibold"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Nivel {level}
+                Nivel {level} · {prizes(level).length}/{REWARDS_PER_LEVEL}
               </button>
             ))}
           </div>
@@ -88,17 +88,24 @@ export function RewardsView({
         </button>
       </div>
 
-      {/* Reward Cards Grid — Solid Content Layer */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {[...state.rewards]
-          .sort((a, b) => (a.minimumLevel ?? 1) - (b.minimumLevel ?? 1))
-          .map((rew, idx) => {
+      {levels.map(level => {
+        const options = prizes(level);
+        if (!options.length) return null;
+        const missing = REWARDS_PER_LEVEL - options.filter(r => r.active).length;
+        return <section key={level} className="space-y-3" aria-label={`Nivel ${level}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Nivel {level}</h2>
+            <span role="status" className="text-sm text-[var(--muted)]">
+              {missing ? `Sin publicar · ${missing === 1 ? 'Falta 1 premio activo' : 'Faltan ' + missing + ' premios activos'}` : 'Publicado · 3 opciones'}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {options.map((rew, idx) => {
             const budget = calculateRewardBudget(
               rew.pointsCost,
               state.config.spendPerPoint,
               state.config.rewardReservePercent,
             );
-            const level = rew.minimumLevel ?? 1;
             const confirming = confirmDeleteId === rew.id;
             return (
               <ScrollReveal key={rew.id} delayMs={Math.min(idx * 55, 220)} className="h-full min-w-0">
@@ -130,9 +137,9 @@ export function RewardsView({
                   <p className="text-[11px] font-medium text-[#6e6e73]">
                     Nivel {level} {level > rewardLimit && '· Fuera del plan'} {!rew.active ? '· Pausado' : ''}
                   </p>
-                  <h2 className="mt-0.5 text-[15px] font-semibold text-[#111113]">
+                  <h3 className="mt-0.5 text-[15px] font-semibold text-[#111113]">
                     {rew.name}
-                  </h2>
+                  </h3>
                   <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[#6e6e73]">
                     {rew.description}
                   </p>
@@ -206,7 +213,9 @@ export function RewardsView({
               </ScrollReveal>
             );
           })}
-      </div>
+          </div>
+        </section>;
+      })}
     </div>
   );
 }

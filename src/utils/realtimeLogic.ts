@@ -1,5 +1,5 @@
 import { recommendRate } from './profitability.ts';
-import { rewardLevelError } from './rewardLevels.ts';
+import { rewardLevelError, withRedemptionLevels } from './rewardLevels.ts';
 import type {
   AppNotification,
   BusinessConfig,
@@ -15,6 +15,7 @@ import {
   getStarterRewardsForBusinessType,
 } from '../data/seed.ts';
 import {
+  mergeSuggestedRewards,
   addBranchInState,
   addRegisterInState,
   addStaffMemberInState,
@@ -248,6 +249,7 @@ export function executeRealtimeAction(
   action: RealtimeAction,
   nowIso = new Date().toISOString(),
 ): ActionExecutionResult {
+  state = withRedemptionLevels(state);
   const attach = (
     nextState: LoyaltyState,
     notifications: AppNotification[],
@@ -542,7 +544,7 @@ export function executeRealtimeAction(
     case 'addReward': {
       const error = rewardLevelError(state, action.reward);
       if (error) return { ok: false, error, nextState: state, notifications: [] };
-      const created: Reward = { ...action.reward, id: `rew-user-${Date.now()}` };
+      const created: Reward = { ...action.reward, minimumLevel: action.reward.minimumLevel ?? 1, id: `rew-user-${crypto.randomUUID()}` };
       return attach({ ...state, rewards: [...state.rewards, created] }, []);
     }
 
@@ -718,18 +720,11 @@ export function executeRealtimeAction(
       return attach(
         {
           ...state,
-          rewards: [
-            ...getStarterRewardsForBusinessType(
-              action.businessType,
-              state.config.spendPerPoint,
-              state.config.rewardReservePercent,
-            ),
-            ...state.rewards.filter(
-              (r) =>
-                !['rew-cappuccino', 'rew-coldbrew', 'rew-cake', 'rew-brunch'].includes(r.id) &&
-                !r.id.startsWith('rew-preset-'),
-            ),
-          ],
+          rewards: mergeSuggestedRewards(state.rewards, getStarterRewardsForBusinessType(
+            action.businessType,
+            state.config.spendPerPoint,
+            state.config.rewardReservePercent,
+          )),
         },
         [],
       );

@@ -455,7 +455,8 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   assert.equal(audit.history.length, changes.length + 2);
 
   // A server-calculated rate persists in the private tenant JSON and drives sales.
-  const costs = Object.fromEntries(other.state.rewards.map((r,i) => [r.id, [4,6,8,10][i]]));
+  // Apply the same investment cost to every option in its level.
+  const costs = Object.fromEntries(other.state.rewards.map(r => [r.id, [4, 6, 8, 10][r.minimumLevel - 1]]));
   const profitability = { ticket: 50, variableCost: 30, marginPercent: 10, costs };
   const rule = { type: 'updateConfig', partial: { profitability, spendPerPoint: 1, doublePointsActive: true } };
   const currentWallet = await post('/api/customer/login', { businessId: other.businessId, phone: profile.phone, password });
@@ -474,6 +475,71 @@ test('PostgreSQL conserva negocios aislados y controla los cambios de plan, caja
   const sale = { type: 'awardPoints', memberId: otherWallet.memberId, registerId: otherRegister, amount: 50 };
   await action(other.businessId, secondAfterRestart.token, { ...sale, amount: 7.99 }, 400);
   assert.equal((await action(other.businessId, secondAfterRestart.token, sale)).payload.pointsEarned, 12);
+});
+
+test('Dos instancias solo aceptan una elección y una entrega por cliente y nivel', async t => {
+  const fixture = await startLocalSupabase();
+  t.after(() => fixture.stop());
+  const first = await startApp(fixture.url);
+  t.after(() => first.stop());
+  const second = await startApp(fixture.url);
+  t.after(() => second.stop());
+
+  async function post(server, path, data, token) {
+    const response = await fetch(server.base + '/api/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: JSON.stringify(data),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+  const { status, body: owner } = await post(first, 'owner/register', {
+    businessName: 'Café Niveles', ownerName: 'Dueña QA', businessType: 'Café',
+    email: 'niveles@example.test', password, confirmPassword: password,
+  });
+  assert.equal(status, 201);
+  const { businessId } = owner;
+  const act = (server, token, action, eventId = randomUUID()) =>
+    post(server, 'action', { businessId, action, eventId }, token);
+  const registration = await act(first, undefined, {
+    type: 'registerMember', input: { name: 'Cliente QA', phone: '999111222', passwordHash: hashPassword(password) },
+  });
+  assert.equal(registration.status, 200);
+  const { memberId, token } = registration.body.payload;
+  const otherLogin = await post(second, 'customer/login', { businessId, phone: '999111222', password });
+  assert.equal(otherLogin.status, 200);
+  assert.notEqual(otherLogin.body.token, token);
+  const options = registration.body.state.rewards.filter(r => r.minimumLevel === 1 && r.active);
+  assert.equal(options.length, 3);
+  // Leave enough points for all three to ensure the balance cannot mask a second claim.
+  const credit = await act(first, owner.token, {
+    type: 'adjustPoints', memberId, delta: options.reduce((sum, r) => sum + r.pointsCost, 0), reason: 'Saldo QA',
+  });
+  assert.equal(credit.status, 200);
+  const balance = credit.body.state.members[0].points;
+  function winner(results) {
+    assert.equal(results.filter(r => r.status === 200).length, 1);
+    // Stale version at commit, or business rule if the second instance read after commit.
+    assert.ok(results.some(r => [400, 409].includes(r.status)));
+    return results.find(r => r.status === 200).body;
+  }
+  const choose = (server, reward) => act(server, server === first ? token : otherLogin.body.token, { type: 'requestReward', memberId, rewardId: reward.id });
+  const choice = winner(await Promise.all([choose(first, options[0]), choose(second, options[1])]));
+  assert.equal((await choose(first, options[2])).status, 400);
+  const approve = { type: 'resolveRedemption', requestId: choice.payload.requestId, decision: 'approved' };
+  winner(await Promise.all([act(first, owner.token, approve), act(second, owner.token, approve)]));
+  for (const option of options) assert.equal((await choose(second, option)).status, 400);
+
+  const { rows: [{ state }] } = await fixture.db.query(
+    'select state from public.aurapuntos_tenants where business_id = $1', [businessId],
+  );
+  assert.equal(state.redemptions.length, 1);
+  const [claim] = state.redemptions;
+  assert.equal(claim.id, choice.payload.requestId);
+  assert.equal(claim.minimumLevel, 1);
+  assert.equal(claim.status, 'approved');
+  assert.equal(state.members[0].points, balance - claim.pointsCost);
+  assert.deepEqual(state.transactions.filter(tx => tx.type === 'redeem').map(tx => tx.pointsDelta), [-claim.pointsCost]);
 });
 
 test('sin Supabase local se oculta Google y el registro por celular es idempotente', async (t) => {

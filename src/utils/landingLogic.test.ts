@@ -90,11 +90,11 @@ test('a valid email does not mask a malformed WhatsApp number', () => {
   assert.equal(validateLandingInquiryInput({ ...inquiry, email: '', phone: '' }).field, 'email');
 });
 
-test('Cada plan anuncia un premio por nivel y el mismo límite que aplica el negocio', () => {
+test('Cada plan anuncia tres opciones por nivel y el mismo límite que aplica el negocio', () => {
   for (const plan of LANDING_PLANS) {
     const limit = getPlanDetails(plan.id).limits.rewards;
     assert.equal(limit, maxLevel(plan.id));
-    assert.ok(plan.features.includes(`Hasta ${limit} premios, uno por nivel`));
+    assert.ok(plan.features.includes(`Hasta ${limit} niveles con 3 premios a elegir en cada uno`));
     assert.ok(plan.features.some(feature => feature.includes('Calculadora de rentabilidad')));
   }
 });

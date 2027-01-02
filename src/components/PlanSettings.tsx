@@ -1,3 +1,4 @@
+import { REWARDS_PER_LEVEL } from '../utils/rewardLevels';
 import { useEffect, useState } from 'react';
 import { Check, Download } from 'lucide-react';
 import type { BusinessPlanId } from '../utils/plans';
@@ -113,7 +114,7 @@ export function PlanSettings({ state, token }: {state: LoyaltyState; token: stri
       )}
       <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {([
-          ['Tarjetas', state.members.length, details.limits.members], ['Premios', state.rewards.length, details.limits.rewards],
+          ['Tarjetas', state.members.length, details.limits.members], ['Premios', state.rewards.filter(r => (r.minimumLevel ?? 1) <= details.limits.rewards).length, details.limits.rewards * REWARDS_PER_LEVEL],
           ['Sucursales', state.branches.length, details.limits.branches], ['Cajas', state.registers.length, details.limits.registers],
         ] as const).map(([label, count, limit]) => <div key={label} className="rounded-xl bg-zinc-100 px-3 py-2"><dt className="text-sm text-zinc-600">{label}</dt><dd className="font-semibold tabular-nums">{count}{typeof limit === 'number' ? ` de ${limit}` : ' · Sin límite'}</dd></div>)}
       </dl>

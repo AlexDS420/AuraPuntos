@@ -59,7 +59,7 @@ export function Intro({ onChoose }: { onChoose: (id: string) => void }) {
           <div>
             <strong>5</strong>
             <small>Niveles de premios</small>
-            <p>Recibe 4 sugerencias de tu rubro y añade un quinto premio.</p>
+            <p>Ofrece 3 opciones por nivel. Cada cliente puede canjear una sola vez en cada nivel.</p>
           </div>
         </div>
         <div className="ap-fact-qr">

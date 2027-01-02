@@ -159,7 +159,7 @@ function BusinessPicker({ businessType, compact, onChangeBusinessType, customBus
     <>
       <div className="ap-reg-intro">
         <h2>¿Qué tipo de negocio tienes?</h2>
-        <p>Elige tu giro para configurar tus primeros cuatro premios.</p>
+        <p>Empieza con cuatro niveles y tres premios por nivel. Podrás editar las opciones según tu negocio.</p>
       </div>
       <div
         ref={revealSelection}

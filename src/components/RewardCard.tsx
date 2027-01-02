@@ -32,8 +32,8 @@ export function RewardCard({
     : 'Solicitar premio';
 
   return (
-    <article className="surface-content group flex h-full flex-col overflow-hidden rounded-[22px]">
-      <div className="relative grid aspect-[4/3] w-full place-items-center overflow-hidden bg-[var(--control)]">
+    <article className="surface-content group flex h-full flex-row items-start overflow-hidden md:flex-col md:items-stretch rounded-[22px]">
+      <div className="relative mt-4 ml-3 grid size-14 shrink-0 rounded-2xl md:m-0 md:aspect-[4/3] md:h-auto md:w-full md:rounded-none place-items-center overflow-hidden bg-[var(--control)]">
         {reward.imageUrl && reward.imageUrl !== failedImage ? (
           <img
             src={reward.imageUrl}
@@ -52,14 +52,14 @@ export function RewardCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex min-w-0 flex-1 flex-col p-4">
         <div className="flex items-center justify-between gap-2 text-[12px] font-medium text-[var(--muted)]">
           <span className="truncate">Nivel {reward.minimumLevel ?? 1}</span>
           <span className="shrink-0 font-mono font-semibold text-[var(--ink)] tabular-nums">
             {reward.pointsCost} pts
           </span>
         </div>
-        <h3 className="mt-1 text-base leading-snug text-[var(--ink)]">{reward.name}</h3>
+        <h4 className="mt-1 text-base leading-snug text-[var(--ink)]">{reward.name}</h4>
         <p className="mt-1 mb-4 text-[13px] leading-relaxed text-[var(--muted)]">
           {reward.description}
         </p>
@@ -74,8 +74,8 @@ export function RewardCard({
             aria-label={`Progreso para ${reward.name}`}
           >
             <div
-              className="h-full rounded-full bg-[var(--brand)] motion-safe:transition-[width] motion-safe:duration-300"
-              style={{ width: `${100 * progress / reward.pointsCost}%` }}
+              className="h-full rounded-full bg-[var(--brand)] origin-left motion-safe:transition-transform motion-safe:duration-300"
+              style={{ transform: `scaleX(${progress / reward.pointsCost})` }}
             />
           </div>
           <button

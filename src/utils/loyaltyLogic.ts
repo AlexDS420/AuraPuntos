@@ -1,4 +1,4 @@
-import { levelProgress, purchasePoints, rewardLevelError } from './rewardLevels.ts';
+import { REWARDS_PER_LEVEL, claimedLevels, publishedRewards, levelProgress, purchasePoints, rewardLevelError } from './rewardLevels.ts';
 import type {
   AppEntryMode,
   Branch,
@@ -866,6 +866,12 @@ export function createRedemptionRequest(
   if (level < (reward.minimumLevel ?? 1)) {
     return { nextState: state, error: `Alcanza el nivel ${reward.minimumLevel} para solicitar este premio.` };
   }
+  if (!publishedRewards(state.rewards).includes(reward)) {
+    return { nextState: state, error: 'Este nivel necesita tres premios activos para poder elegir.' };
+  }
+  if (claimedLevels(state, memberId).has(reward.minimumLevel!)) {
+    return { nextState: state, error: 'Ya elegiste un premio de este nivel. Revisa tus canjes.' };
+  }
   const eligibility = canRedeemReward(
     member.points,
     reward,
@@ -880,6 +886,7 @@ export function createRedemptionRequest(
     id: `red-${crypto.randomUUID()}`,
     memberId: member.id,
     memberName: member.name,
+    minimumLevel: reward.minimumLevel,
     rewardId: reward.id,
     rewardName: reward.name,
     pointsCost: reward.pointsCost,
@@ -922,6 +929,11 @@ export function resolveRedemptionRequest(
     return { nextState: state, error: 'No se pudo validar la decisión o el costo del canje.' };
   }
 
+  const approved = state.redemptions.filter(r => r.status === 'approved');
+  const requestedLevel = target.minimumLevel ?? state.rewards.find(r => r.id === target.rewardId)?.minimumLevel;
+  if (requestedLevel && claimedLevels({ ...state, redemptions: approved }, target.memberId).has(requestedLevel)) {
+    return { nextState: state, error: 'El cliente ya recibió un premio de este nivel. Rechaza la solicitud duplicada.' };
+  }
   const member = state.members.find((m) => m.id === target.memberId);
   if (!member || member.points < target.pointsCost) {
     return {
@@ -1012,6 +1024,16 @@ export function isPresetRewardId(rewardId: string): boolean {
   return INITIAL_STARTER_REWARD_IDS.has(rewardId) || rewardId.startsWith('rew-preset-');
 }
 
+export function mergeSuggestedRewards(current: Reward[], suggestions: Reward[]) {
+  const custom = current.filter(r => !isPresetRewardId(r.id));
+  const catalog = [...custom];
+  for (const item of suggestions) {
+    const siblings = catalog.filter(r => (r.minimumLevel ?? 1) === item.minimumLevel);
+    if (siblings.length < REWARDS_PER_LEVEL && !siblings.some(r => r.name === item.name)) catalog.push(item);
+  }
+  return catalog;
+}
+
 export function switchBusinessTypeInState(
   state: LoyaltyState,
   nextType: BusinessType,
@@ -1024,7 +1046,6 @@ export function switchBusinessTypeInState(
       (preset) => preset.defaultBusinessName.toLowerCase() === currentName.toLowerCase(),
     );
 
-  const customRewards = state.rewards.filter((reward) => !isPresetRewardId(reward.id));
   const starterRewards = getStarterRewardsForBusinessType(
     nextType,
     nextPreset.spendPerPoint,
@@ -1039,7 +1060,7 @@ export function switchBusinessTypeInState(
       name: isDefaultPresetName ? nextPreset.defaultBusinessName : state.config.name,
       spendPerPoint: nextPreset.spendPerPoint,
     },
-    rewards: [...starterRewards, ...customRewards],
+    rewards: mergeSuggestedRewards(state.rewards, starterRewards),
   };
 }
 
@@ -1105,8 +1126,9 @@ export function updateRewardInState(
     nextState: {
       ...state,
       rewards: state.rewards.map((r) => (r.id === rewardId ? updatedReward : r)),
+      // A confirmed level choice keeps its original terms until the register resolves it.
       redemptions: state.redemptions.map((req) =>
-        req.rewardId === rewardId && req.status === 'pending'
+        req.rewardId === rewardId && req.status === 'pending' && req.minimumLevel == null
           ? {
               ...req,
               rewardName: updatedReward.name,
@@ -1805,7 +1827,11 @@ export function findBusinessMembership(params: {
     tenant.state.config.customBusinessType?.trim()
       ? tenant.state.config.customBusinessType.trim()
       : tenant.state.config.type;
-  const progress = getNextRewardProgress(matched.points, tenant.state.rewards);
+  const claimed = claimedLevels(tenant.state, matched.id);
+  const { level } = levelProgress(purchasePoints(tenant.state.transactions).get(matched.id) ?? 0, tenant.state.config.plan);
+  const available = matched.points - reservedPointsFor(tenant.state.redemptions, matched.id);
+  const progress = getNextRewardProgress(available, publishedRewards(tenant.state.rewards)
+    .filter(r => r.minimumLevel! <= level && !claimed.has(r.minimumLevel!)));
 
   return [{
     businessId: tenant.businessId,

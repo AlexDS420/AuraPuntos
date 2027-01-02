@@ -1,4 +1,4 @@
-import { purchasePoints, levelProgress } from '../utils/rewardLevels';
+import { purchasePoints, levelProgress, publishedRewards, claimedLevels } from '../utils/rewardLevels';
 import React, { useState } from 'react';
 import {
   ArrowLeft,
@@ -85,7 +85,12 @@ export function MembersView({
 
   const earned = React.useMemo(() => purchasePoints(state.transactions), [state.transactions]);
   const memberLevel = (id: string) => levelProgress(earned.get(id) ?? 0, state.config.plan).level;
-  const eligible = (id: string) => state.rewards.filter(r => (r.minimumLevel ?? 1) <= memberLevel(id));
+  const published = publishedRewards(state.rewards);
+  const eligible = (id: string) => {
+    const claimed = claimedLevels(state, id);
+    const level = memberLevel(id);
+    return published.filter(r => (r.minimumLevel ?? 1) <= level && !claimed.has(r.minimumLevel ?? 1));
+  };
   const filtered = state.members.filter((m) => {
     const q = search.trim().toLowerCase();
     const matchesSearch =

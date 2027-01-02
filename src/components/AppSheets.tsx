@@ -1,4 +1,4 @@
-import { LEVEL_TARGETS, maxLevel, rewardLevelError } from '../utils/rewardLevels';
+import { LEVEL_TARGETS, maxLevel, REWARDS_PER_LEVEL, rewardLevelError } from '../utils/rewardLevels';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
@@ -44,6 +44,8 @@ const TX_TYPE_LABELS: Record<TransactionType, string> = {
 };
 
 function suggestedPoints(rewards: Reward[], level: number) {
+  const peer = rewards.find(r => (r.minimumLevel ?? 1) === level);
+  if (peer) return String(peer.pointsCost);
   // Keep a gap between neighbouring rewards so lower levels can be filled later.
   let lower = level;
   let upper = Number.MAX_SAFE_INTEGER;
@@ -818,9 +820,12 @@ export function AppSheets({
     if (isEditing && !editingReward) return null;
 
     const limit = maxLevel(state.config.plan);
-    const occupied = new Set(state.rewards.filter((r) => r.id !== editingReward?.id).map((r) => r.minimumLevel ?? 1));
+    const full = (level: number) => state.rewards.filter(
+      r => r.id !== editingReward?.id && (r.minimumLevel ?? 1) === level,
+    ).length >= REWARDS_PER_LEVEL;
     const previewPts = Number(pointsCost) || 0;
-    const levelError = rewardLevelError(state, { minimumLevel, pointsCost: previewPts }, editingReward?.id);
+    const levelError = rewardLevelError(state, { name, minimumLevel, pointsCost: previewPts }, editingReward?.id);
+    const nameError = levelError && !rewardLevelError(state, { minimumLevel, pointsCost: previewPts }, editingReward?.id);
     const budget = calculateRewardBudget(
       previewPts,
       state.config.spendPerPoint,
@@ -853,7 +858,7 @@ export function AppSheets({
       <BottomSheet
         open
         title={isEditing ? 'Editar premio' : 'Nuevo premio'}
-        subtitle={`Un premio por nivel · Hasta ${limit} premios`}
+        subtitle={`Tres premios por nivel · Hasta ${limit} niveles`}
         dirty={dirty}
         onClose={onClose}
       >
@@ -867,7 +872,7 @@ export function AppSheets({
               return;
             }
             if (levelError) {
-              e.currentTarget.querySelector<HTMLInputElement>('#sheet-rew-pts')?.focus();
+              e.currentTarget.querySelector<HTMLInputElement>(nameError ? '#sheet-rew-name' : '#sheet-rew-pts')?.focus();
               return;
             }
             const cleanImage = rewardImageUrl.trim() || undefined;
@@ -1015,6 +1020,8 @@ export function AppSheets({
             </label>
             <input
               id="sheet-rew-name"
+              aria-invalid={!!nameError}
+              aria-describedby={nameError ? "sheet-rew-help" : undefined}
               required
               minLength={2}
               type="text"
@@ -1074,8 +1081,8 @@ export function AppSheets({
               >
                 {minimumLevel > limit && <option disabled value={minimumLevel}>Fuera del plan</option>}
                 {LEVEL_TARGETS.slice(0, limit).map((target, index) => (
-                  <option key={target} value={index + 1} disabled={occupied.has(index + 1)}>
-                    Nivel {index + 1}{occupied.has(index + 1) ? ' · Ocupado' : ''}
+                  <option key={target} value={index + 1} disabled={full(index + 1)}>
+                    Nivel {index + 1}{full(index + 1) ? ' · Completo' : ''}
                   </option>
                 ))}
               </select>

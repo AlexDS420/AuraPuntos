@@ -451,16 +451,45 @@ export function getBusinessTypePreset(businessType: BusinessType): BusinessTypeP
   );
 }
 
+type Alternatives = [string, string, string, string, string, string, string, string];
+
+// Each pair complements the business's existing suggestion at the same point cost.
+const alternatives: Record<BusinessType, Alternatives> = {
+  Café: ['Latte clásico', 'Té chai', 'Frappé de café', 'Moca helado', 'Latte con croissant', 'Té con cheesecake', 'Brunch individual', 'Merienda para dos'],
+  Panadería: ['Pan de chocolate', 'Roll de canela', 'Baguette integral', 'Pan de semillas', 'Seis panes de leche', 'Trenza de chocolate', 'Caja de bollería', 'Torta de la casa'],
+  Hamburguesería: ['Aros de cebolla', 'Limonada', 'Papas con queso', 'Nuggets', 'Sándwich de pollo', 'Burger vegetal', 'Doble con papas', 'Dúo de pollo'],
+  Heladería: ['Cono de waffle', 'Fruta extra', 'Sorbete doble', 'Malteada pequeña', 'Banana split', 'Waffle con helado', 'Caja de paletas', 'Dos copas especiales'],
+  Restaurante: ['Té helado', 'Jugo natural', 'Ensalada pequeña', 'Copa de helado', 'Sopa del día', 'Porción de tequeños', 'Menú ejecutivo', 'Pasta de la casa'],
+  Tienda: ['Fruta del día', 'Barra de cereal', 'Bolsa reutilizable', 'Pack de galletas', 'Set de viaje', 'Pack de bebidas', 'Kit de desayuno', 'Selección gourmet'],
+  Barbería: ['Perfilado de cejas', 'Retoque de nuca', 'Peinado clásico', 'Mascarilla facial', 'Afeitado tradicional', 'Masaje capilar completo', 'Corte con hidratación', 'Kit de barba'],
+  Estética: ['Diseño de cejas', 'Masaje de manos', 'Esmaltado', 'Limpieza facial exprés', 'Pedicure', 'Tratamiento capilar', 'Ritual facial', 'Manicure y pedicure'],
+  Pizzería: ['Gaseosa personal', 'Bastones de pan', 'Ensalada caprese', 'Papas al horno', 'Calzone personal', 'Pizza personal de pepperoni', 'Pizza familiar vegetal', 'Dos pizzas personales'],
+  Sushi: ['Sopa miso', 'Té verde', 'Tempura de verduras', 'Karaage', 'Bowl teriyaki', 'Rollo vegetariano', 'Dúo de bowls', 'Selección de nigiris'],
+  Taquería: ['Horchata', 'Totopos', 'Quesadilla', 'Elote', 'Burrito', 'Nachos con queso', 'Tacos para dos', 'Dúo de burritos'],
+  'Ropa y moda': ['Bolsa de tela', 'Tarjeta personalizada', 'Accesorio textil', 'Par de medias', 'Gorra', 'Pañuelo', 'Cinturón', 'Polo de colección'],
+  Floristería: ['Lazo de satén', 'Envoltura especial', 'Rosa individual', 'Maceta pequeña', 'Planta aromática', 'Florero de vidrio', 'Centro de mesa', 'Arreglo de temporada'],
+  Mascotas: ['Bolsas para paseo', 'Pañuelo', 'Pelota', 'Plato portátil', 'Cepillado', 'Kit de paseo', 'Cama pequeña', 'Kit de cuidado'],
+  Gimnasio: ['Agua mineral', 'Barra energética', 'Shaker', 'Toalla deportiva', 'Clase grupal', 'Evaluación física', 'Plan de entrenamiento', 'Kit deportivo'],
+  Librería: ['Separador ilustrado', 'Postal', 'Bolígrafo', 'Set de marcadores', 'Cuaderno de tapa dura', 'Bolsa literaria', 'Agenda', 'Set de escritura'],
+  Tecnología: ['Limpieza de pantalla', 'Organizador de cable', 'Soporte de mesa', 'Funda básica', 'Adaptador USB', 'Mouse óptico', 'Batería portátil', 'Audífonos'],
+  Cosmética: ['Muestra de perfume', 'Esponja facial', 'Crema de manos', 'Agua micelar mini', 'Rubor', 'Máscara de pestañas', 'Kit de brochas', 'Paleta de sombras'],
+  Spa: ['Aromaterapia', 'Baño de pies', 'Masaje de manos', 'Masaje craneal', 'Reflexología', 'Mascarilla facial', 'Ritual corporal', 'Facial completo'],
+  Repostería: ['Brownie', 'Cupcake', 'Tartaleta', 'Cheesecake', 'Caja de alfajores', 'Selección de brownies', 'Tarta familiar', 'Caja de macarons'],
+  Bar: ['Limonada', 'Papas rústicas', 'Cóctel sin alcohol', 'Copa de vino', 'Tabla de quesos', 'Hamburguesa', 'Tabla para dos', 'Dúo de cócteles'],
+  'Lavado de autos': ['Limpieza de lunas', 'Brillo de tablero', 'Aspirado', 'Limpieza de aros', 'Encerado', 'Lavado de tapetes', 'Limpieza de tapiz', 'Pulido de faros'],
+  Joyería: ['Bolsa de terciopelo', 'Empaque especial', 'Pulido de anillo', 'Grabado sencillo', 'Organizador', 'Dije clásico', 'Pulsera', 'Aretes de colección'],
+  'Otro tipo de negocio': ['Muestra de producto', 'Accesorio pequeño', 'Servicio adicional', 'Producto de temporada', 'Kit de cortesía', 'Servicio especial', 'Selección premium', 'Experiencia para dos'],
+};
+
 export function getStarterRewardsForBusinessType(
   businessType: BusinessType,
   spendPerPoint: number,
   reservePercent: number,
 ): Reward[] {
-  if (businessType === 'Café') {
-    return INITIAL_STATE.rewards.map((reward, index) => ({ ...reward, minimumLevel: index + 1 }));
-  }
   const preset = getBusinessTypePreset(businessType);
-  return preset.rewards.map((item, index) => ({
+  const primary = businessType === 'Café'
+    ? INITIAL_STATE.rewards.map((reward, index) => ({ ...reward, minimumLevel: index + 1 }))
+    : preset.rewards.map((item, index) => ({
     id: `rew-preset-${businessType.toLowerCase().replace(/[^a-z0-9]/g, '')}-${index + 1}`,
     name: item.name,
     description: item.description,
@@ -470,6 +499,13 @@ export function getStarterRewardsForBusinessType(
     estimatedCost: Math.round(item.pointsCost * spendPerPoint * reservePercent) / 100,
     active: true,
   }));
+  return primary.flatMap((reward, level) => [
+    reward,
+    ...alternatives[businessType].slice(level * 2, level * 2 + 2).map((name, index) => ({
+      ...reward, id: `rew-preset-${reward.id}-option-${index + 2}`, name,
+      imageUrl: undefined, description: `Elige ${name.toLowerCase()} como premio del nivel ${level + 1}.`,
+    })),
+  ]);
 }
 
 export const WHATSAPP_TEMPLATES: WhatsAppTemplate[] = [

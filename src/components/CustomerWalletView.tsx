@@ -1,4 +1,5 @@
-import { maxLevel } from '../utils/rewardLevels';
+import { BottomSheet } from './BottomSheet';
+import { maxLevel, publishedRewards } from '../utils/rewardLevels';
 import { AgencySignature } from './AgencySignature';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -132,6 +133,7 @@ export function CustomerWalletView({
   const [activeSection, setActiveSection] = useState<CustomerSectionId>('tarjeta');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
   const [checkingIn, setCheckingIn] = useState(false);
+  const [choice, setChoice] = useState<LoyaltyState['rewards'][number]>();
   const [requestingReward, setRequestingReward] = useState<string>();
   const [scrolled, setScrolled] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(24);
@@ -152,16 +154,22 @@ export function CustomerWalletView({
   const activePromos = state.promotions.filter((p) => p.active);
   const activeRewards = useMemo(
     () =>
-      [...state.rewards]
+      publishedRewards(state.rewards)
         .filter((r) => r.active && (r.minimumLevel ?? 1) <= maxLevel(state.config.plan))
         .sort((a, b) => a.pointsCost - b.pointsCost),
     [state.rewards, state.config.plan],
   );
   const isCardPanel = mode === 'card' && Boolean(member);
 
-  const { passProps, progress, rewardProgress, availablePoints, reservedPoints, pendingIds } =
+  const { passProps, progress, rewardProgress, availablePoints, reservedPoints, pendingIds, claimed } =
     customerPassDetails(state, member);
   const { targetReward, pointsMissing } = rewardProgress;
+  const levels = [...new Set([...activeRewards.map(r => r.minimumLevel ?? 1), ...claimed])]
+    .filter(level => level <= progress.limit).sort((a, b) => a - b);
+  const selection = choice && activeRewards.find(r => r.id === choice.id &&
+    r.pointsCost === choice.pointsCost && r.minimumLevel === choice.minimumLevel &&
+    r.name === choice.name && !claimed.has(r.minimumLevel ?? 1) &&
+    progress.level >= (r.minimumLevel ?? 1) && availablePoints >= r.pointsCost);
 
   const openAuth = (targetMode: 'login' | 'register') => {
     setAuthInitialMode(targetMode);
@@ -392,7 +400,7 @@ export function CustomerWalletView({
                   Premios disponibles
                 </h2>
                 <p className="text-[13.5px] text-[var(--muted)]">
-                  Canjea tus puntos por cualquiera de estos beneficios directo en mostrador.
+                  En cada nivel puedes elegir uno de tres premios y canjearlo una sola vez en caja.
                 </p>
               </div>
               <p className="shrink-0 text-[12.5px] font-medium text-[var(--muted)] tabular-nums">
@@ -681,12 +689,13 @@ export function CustomerWalletView({
                   : rewardProgress.targetReward
                   ? `Te ${pointsMissing === 1 ? 'falta 1 punto' : `faltan ${pointsMissing} puntos`} para ${rewardProgress.targetReward.name}.`
                   : reservedPoints ? 'Tus solicitudes están en espera de caja.'
+                  : levels.length && levels.every(level => claimed.has(level)) ? 'Ya elegiste tus premios en todos los niveles publicados.'
                   : activeRewards.length ? 'Sigue sumando puntos en tus compras para desbloquear premios.'
                   : 'El negocio todavía no ha publicado premios.'}
               </p>
             </div>
             <p className="shrink-0 text-[12.5px] font-medium text-[var(--muted)] tabular-nums">
-              {rewardProgress.unlockedCount} de {activeRewards.length} {activeRewards.length === 1 ? 'desbloqueado' : 'desbloqueados'}
+              {availablePoints} pts de saldo disponible
             </p>
           </div>
 
@@ -707,24 +716,65 @@ export function CustomerWalletView({
             </p>
           </div>
 
-          <div className="wallet-rewards grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {activeRewards.map((reward) => (
-              <RewardCard
-                key={reward.id}
-                reward={reward}
-                memberLevel={progress.level}
-                memberPoints={availablePoints}
-                hasPending={pendingIds.has(reward.id)}
-                requestingReward={requestingReward}
-                onRequest={async (rewardId) => {
-                  if (progress.level < (reward.minimumLevel ?? 1) || requestingReward || pendingIds.has(rewardId) || availablePoints < reward.pointsCost) return;
-                  setRequestingReward(rewardId);
-                  try { await onRequestReward(member.id, rewardId); }
-                  finally { setRequestingReward(undefined); }
-                }}
-              />
-            ))}
-          </div>
+          <p className="text-sm text-[var(--muted)]">
+            Elige uno de los tres premios de cada nivel. Solo puedes canjear una vez por nivel.
+          </p>
+          {levels.map(level => {
+            const taken = claimed.has(level);
+            const request = taken && state.redemptions.find(r =>
+              r.memberId === member.id && r.status !== 'rejected' &&
+              (r.minimumLevel ?? state.rewards.find(item => item.id === r.rewardId)?.minimumLevel) === level);
+            return (
+              <section key={level} className="space-y-3" aria-label={`Nivel ${level}`}>
+                <h3 className="text-lg font-semibold">Nivel {level}</h3>
+                {taken ? (
+                  <div role="status" className="surface-content flex items-center gap-3 rounded-[22px] p-4">
+                    <CheckCircle2 className="size-6 shrink-0 text-[var(--brand)]" aria-hidden="true" />
+                    <div>
+                      <strong>{request ? request.rewardName : 'Premio elegido'}</strong>
+                      <p className="text-sm text-[var(--muted)]">
+                        {request && request.status === 'pending' ? 'En espera de caja' : 'Premio canjeado'}
+                        {request && ` · ${request.pointsCost} pts`}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="wallet-rewards grid grid-cols-1 gap-3 md:grid-cols-3">
+                    {activeRewards.filter(r => (r.minimumLevel ?? 1) === level).map(reward => (
+                      <RewardCard
+                        key={reward.id}
+                        reward={reward}
+                        memberLevel={progress.level}
+                        memberPoints={availablePoints}
+                        hasPending={pendingIds.has(reward.id)}
+                        requestingReward={requestingReward}
+                        onRequest={() => setChoice(reward)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+          {choice && <BottomSheet open title="Confirmar premio" onClose={() => setChoice(undefined)}>
+            {selection ? (
+              <div className="space-y-4">
+                <strong className="block text-lg">{selection.name} · {selection.pointsCost} pts</strong>
+                <p>Al confirmar, reservas este premio y ya no podrás elegir otro del nivel {selection.minimumLevel}. Te quedarán {availablePoints - selection.pointsCost} puntos disponibles.</p>
+                <button type="button" className="ap-auth-next w-full" disabled={!!requestingReward}
+                  onClick={async () => {
+                    if (requestingReward) return;
+                    setRequestingReward(selection.id);
+                    try { await onRequestReward(member.id, selection.id); }
+                    finally { setChoice(undefined); setRequestingReward(undefined); }
+                  }}>
+                  {requestingReward ? 'Solicitando…' : 'Confirmar elección'}
+                </button>
+              </div>
+            ) : !requestingReward && <p role="alert">La disponibilidad cambió. Revisa tu saldo y las opciones del nivel.</p>}
+            <button type="button" className="ap-auth-back mt-3 w-full" disabled={!!requestingReward}
+              onClick={() => setChoice(undefined)}>Volver a premios</button>
+          </BottomSheet>}
         </section>
 
         {/* Member History Ledger with Interactive Filter Tabs */}

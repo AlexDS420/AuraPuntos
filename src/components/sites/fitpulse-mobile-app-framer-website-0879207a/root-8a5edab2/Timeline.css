@@ -20,7 +20,7 @@
   height: 100svh;
   padding-top: 96px;
   display: grid;
-  grid-template-columns: 59.333% 1fr;
+  grid-template-columns: 43% 1fr;
   align-items: center;
 }
 
@@ -89,19 +89,25 @@
 }
 .aura-landing .ap-visit-steps li {
   grid-area: 1 / 1;
-  transition: opacity .3s ease, transform .4s ease;
+  padding: clamp(24px, 3vw, 44px);
+  border-radius: 36px;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  transition: opacity .3s ease, transform .4s ease, visibility .3s;
 }
 .aura-landing .ap-visit-steps [data-active="false"] {
   opacity: 0;
+  visibility: hidden;
   transform: translateY(24px);
   pointer-events: none;
   user-select: none;
 }
-.aura-landing .ap-visit-steps time {
+.aura-landing .ap-level-label {
   display: block;
-  font: 500 40px/48px var(--heading);
+  color: var(--brand);
+  font: 410 40px/48px var(--heading);
   letter-spacing: -.005em;
-  margin-bottom: 32px;
+  margin-bottom: 12px;
 }
 .aura-landing .ap-visit-steps h3 {
   font: 500 24px/32px var(--heading);
@@ -109,24 +115,79 @@
 }
 .aura-landing .ap-visit-steps p { font-size: 16px; line-height: 24px; }
 
+.aura-landing .ap-visit-steps progress {
+  width: 100%;
+  margin-top: 20px;
+  accent-color: var(--action);
+}
+.aura-landing :is(.ap-level-picker, .ap-level-receipt) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+.aura-landing .ap-level-picker button {
+  position: relative;
+  background: var(--panel);
+  box-shadow: var(--glass-shadow);
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 4px;
+  transition: opacity .22s, background-color .22s;
+}
+.aura-landing .ap-level-picker img {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+.aura-landing .ap-level-picker span {
+  display: block;
+  padding: 8px 0;
+  font-size: clamp(12px, 1.2vw, 16px);
+  font-weight: 500;
+}
+.aura-landing .ap-level-picker button:is([aria-pressed="true"], :enabled:hover) {
+  background: var(--action);
+  color: var(--on-action);
+}
+.aura-landing .ap-level-picker button:disabled { opacity: .58; cursor: default; }
+.aura-landing .ap-level-picker svg {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border-radius: 50%;
+  background: var(--action);
+  padding: 3px;
+}
+.aura-landing .ap-level-picker p { grid-column: 1 / -1; color: var(--brand); text-align: center; }
+.aura-landing .ap-level-receipt {
+  grid-template-columns: 1fr auto;
+  border-top: 1px dashed var(--muted);
+  padding-top: 16px;
+}
+.aura-landing .ap-level-receipt b { text-align: right; }
+
 @media (max-width: 809px) {
   .aura-landing .ap-timeline { padding-block: 80px 64px; }
   .aura-landing .ap-timeline .ap-intro { margin-bottom: 48px; }
   .aura-landing .ap-visit-stage {
     grid-template-columns: 1fr;
     align-content: center;
-    gap: 32px;
+    gap: 16px;
     padding-top: 72px;
   }
   .aura-landing .ap-visit-graphic {
     justify-self: center;
     aspect-ratio: 264 / 384;
-    width: min(264px, 100%, 31.28svh);
+    width: min(264px, 100%, 24svh);
   }
   .aura-landing .ap-visit-controls { width: 24.24%; }
-  .aura-landing .ap-visit-curve { left: 52.65%; width: 44.7%; }
+  .aura-landing .ap-visit-curve { left: 52.65%; width: 44.7%; mask-image: linear-gradient(transparent 20%, black 40% 60%, transparent 80%); }
   .aura-landing .ap-visit-steps { position: relative; }
-  .aura-landing .ap-visit-steps time { font-size: 24px; line-height: 32px; }
+  .aura-landing .ap-visit-steps li { padding: 18px; border-radius: 24px; }
+  .aura-landing .ap-level-picker { margin-top: 12px; gap: 6px; }
+  .aura-landing .ap-level-picker img { max-height: 88px; object-fit: cover; }
+  .aura-landing .ap-level-label { font-size: 24px; line-height: 32px; }
   .aura-landing .ap-visit-steps h3 { font-size: 20px; line-height: 28px; }
   .aura-landing .ap-visit-steps p { font-size: 14px; line-height: 20px; }
 }
@@ -144,14 +205,14 @@
   .aura-landing .ap-visit-steps { max-width: 588px; margin-inline: auto; gap: 32px; }
   .aura-landing .ap-visit-steps li[data-active] {
     grid-area: auto;
+    visibility: visible;
     transform: none;
     opacity: 1;
     pointer-events: auto;
     user-select: auto;
-    border-left: 3px solid white;
-    padding-left: 20px;
+    border-left: 3px solid var(--brand);
   }
-  .aura-landing .ap-visit-steps time { font-size: 20px; line-height: 28px; margin-bottom: 8px; }
+  .aura-landing .ap-level-label { font-size: 20px; line-height: 28px; margin-bottom: 8px; }
 }
 
 .aura-landing[data-theme="dark"] .ap-timeline { --sky-track: #0a385b 18%, #07577d 45%, #0a3156 82%; }

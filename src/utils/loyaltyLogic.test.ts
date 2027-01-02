@@ -183,7 +183,7 @@ test('redemption request reserves points and approval deducts balance', () => {
   const check = canRedeemReward(35, reward, INITIAL_STATE.redemptions, 'mem-mateo');
   assert.equal(check.allowed, true);
 
-  const created = createRedemptionRequest(INITIAL_STATE, 'mem-mateo', reward.id);
+  const created = createRedemptionRequest({ ...INITIAL_STATE, rewards: getStarterRewardsForBusinessType('Café', 5, 5) }, 'mem-mateo', reward.id);
   assert.equal(created.error, undefined);
   assert.ok(created.request);
 
@@ -225,7 +225,7 @@ test('computeDashboardMetrics and generateCsvContent return accurate totals', ()
   assert.ok(csv.includes('Ana Martínez'));
 });
 
-test('all 24 business types provide presets and 4 valid starter rewards', () => {
+test('all 24 business types provide presets and 12 valid starter rewards', () => {
   const types = Object.keys(BUSINESS_TYPE_PRESETS) as BusinessType[];
   assert.equal(types.length, 24);
   for (const bt of types) {
@@ -235,7 +235,7 @@ test('all 24 business types provide presets and 4 valid starter rewards', () => 
     assert.ok(preset.defaultPurchaseNote.length > 0);
     assert.ok(preset.registerPrompt.length > 0);
     const rewards = getStarterRewardsForBusinessType(bt, preset.spendPerPoint, 5);
-    assert.equal(rewards.length, 4);
+    assert.equal(rewards.length, 12);
     assert.ok(rewards.every((r) => r.name.length > 0 && r.pointsCost > 0 && r.active));
   }
 });
@@ -262,7 +262,7 @@ test('switchBusinessTypeInState adapts default name, rate, and starter rewards w
   assert.equal(barber.config.name, 'Navaja & Co.');
   assert.equal(barber.config.spendPerPoint, 5);
   assert.equal(barber.members.length, INITIAL_STATE.members.length);
-  assert.equal(barber.rewards.length, 5);
+  assert.equal(barber.rewards.length, 12);
   assert.ok(barber.rewards.some((r) => r.name === 'Perfilado de barba'));
   assert.ok(barber.rewards.some((r) => r.id === 'rew-user-custom'));
 
@@ -541,7 +541,7 @@ test('createIndependentBusinessState builds isolated tenant state and scoped URL
   assert.equal(created.transactions.length, 0);
   assert.equal(created.redemptions.length, 0);
   assert.equal(created.promotions.length, 0);
-  assert.equal(created.rewards.length, 4);
+  assert.equal(created.rewards.length, 12);
   assert.equal(created.staffMembers.length, 1);
   assert.equal(created.staffMembers[0].name, 'Lucía Fernández');
 

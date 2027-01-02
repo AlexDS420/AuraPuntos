@@ -37,7 +37,7 @@ const catalog = Array.from({ length: 10 }, (_, i) => ({
   ...INITIAL_STATE.rewards[0], id: `qa-${i}`, minimumLevel: i + 1, pointsCost: (i + 1) * 10,
 }));
 
-test('each plan allows exactly one reward per level, including inactive rewards', () => {
+test('each plan allows exactly three rewards per level, including inactive rewards', () => {
   for (const plan of ['inicial', 'negocio', 'multisucursal'] as const) {
     const limit = plan === 'inicial' ? 5 : 10;
     const state: LoyaltyState = { ...INITIAL_STATE, config: { ...INITIAL_STATE.config, plan }, rewards: [] };
@@ -50,12 +50,21 @@ test('each plan allows exactly one reward per level, including inactive rewards'
     }
     const extra = { ...catalog[0], id: 'extra', minimumLevel: limit + 1, pointsCost: 110 };
     assert.ok(checkPlanAction(state, { type: 'addReward', reward: extra }));
-    assert.match(checkPlanResult(state, { ...state, rewards: [...state.rewards, extra] })!.error, /hasta/);
+    assert.match(checkPlanResult(state, { ...state, rewards: [...state.rewards, extra] })!.error, /nivel/);
     state.rewards[0] = { ...state.rewards[0], active: false };
-    const duplicate = { ...catalog[0], id: 'extra', pointsCost: 11 };
+    const duplicate = { ...catalog[0], id: 'extra', name: 'Alternativa', pointsCost: 11 };
+    for (const item of catalog.slice(0, limit)) {
+      for (const n of [2,3]) {
+        const alt = { ...item, name: 'Opción ' + n, id: item.id + '-' + n };
+        const next = { ...state, rewards: [...state.rewards, alt] };
+        assert.equal(checkPlanResult(state, next), undefined);
+        state.rewards = next.rewards;
+      }
+    }
+    assert.equal(state.rewards.length, limit * 3);
     assert.equal(executeRealtimeAction(state, { type: 'addReward', reward: duplicate }).ok, false);
     assert.equal(executeRealtimeAction(state, { type: 'updateReward', rewardId: catalog[1].id, updates: { minimumLevel: 1 } }).ok, false);
-    assert.ok(checkPlanResult(state, { ...state, rewards: [state.rewards[0], duplicate] }));
+    assert.ok(checkPlanResult(state, { ...state, rewards: [...state.rewards, duplicate] }));
     assert.equal(executeRealtimeAction(state, { type: 'updateReward', rewardId: catalog[0].id, updates: { pointsCost: 11 } }).ok, true);
   }
 });
@@ -81,7 +90,7 @@ test('legacy duplicate and absent levels migrate by cost without changing ids, p
   assert.equal(normalizeRewardLevels(migrated), migrated);
   assert.deepEqual(old.map(r => r.minimumLevel), [undefined, 1, 1]);
   const repeated = catalog.slice(0, 2).map(item => ({ ...item, minimumLevel: 5 }));
-  assert.deepEqual(normalizeRewardLevels(repeated).map(r => r.minimumLevel), [4, 5]);
+  assert.deepEqual(normalizeRewardLevels(repeated).map(r => r.minimumLevel), [5, 5]);
   const sparse = [catalog[0], catalog[9]];
   assert.equal(normalizeRewardLevels(sparse), sparse);
 });

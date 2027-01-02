@@ -1,4 +1,4 @@
-import { levelProgress, purchasePoints } from '../utils/rewardLevels';
+import { levelProgress, purchasePoints, claimedLevels, publishedRewards } from '../utils/rewardLevels';
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronRight, Gift, Sparkle, type LucideIcon } from 'lucide-react';
 import type { BusinessConfig, LoyaltyState, Member } from '../types/loyalty';
@@ -22,7 +22,9 @@ interface DashboardPassProps {
 }
 
 // The settings preview must use the same balance, card finish and next reward as the wallet.
-export function customerPassDetails({ config, rewards, redemptions, transactions }: LoyaltyState, member?: Member) {
+export function customerPassDetails(state: LoyaltyState, member?: Member) {
+  const { config, rewards, redemptions, transactions } = state;
+  const claimed = member ? claimedLevels(state, member.id) : new Set<number>();
   const pending = member
     ? redemptions.filter(r => r.memberId === member.id && r.status === 'pending')
     : [];
@@ -31,7 +33,7 @@ export function customerPassDetails({ config, rewards, redemptions, transactions
   const availablePoints = member ? Math.max(0, member.points - reservedPoints) : config.welcomePoints;
   const progress = levelProgress(member ? purchasePoints(transactions).get(member.id) ?? 0 : 0, config.plan);
   const rewardProgress = getNextRewardProgress(
-    availablePoints, rewards.filter(reward => !pendingIds.has(reward.id) && (reward.minimumLevel ?? 1) <= progress.level),
+    availablePoints, publishedRewards(rewards).filter(reward => !claimed.has(reward.minimumLevel ?? 1) && (reward.minimumLevel ?? 1) <= progress.level),
   );
   const { targetReward, progressPercent, pointsMissing } = rewardProgress;
   const passProps: DashboardPassProps = {
@@ -51,7 +53,7 @@ export function customerPassDetails({ config, rewards, redemptions, transactions
       ? 'Ver mis solicitudes'
       : `${config.doublePointsActive ? '2 puntos' : '1 punto'} por ${config.currencySymbol} ${config.spendPerPoint}`),
   };
-  return { passProps, progress, rewardProgress, availablePoints, reservedPoints, pendingIds };
+  return { passProps, progress, rewardProgress, availablePoints, reservedPoints, pendingIds, claimed };
 }
 
 export function DashboardPass({

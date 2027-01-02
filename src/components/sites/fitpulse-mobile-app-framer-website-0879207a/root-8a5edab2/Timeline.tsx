@@ -1,44 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock3, Coffee, Gift, ReceiptText, ScanQrCode, UserRoundPlus } from 'lucide-react';
+import { Check, Coffee, Gift, ReceiptText, Star, Trophy, WalletCards } from 'lucide-react';
+import { REWARD_EXAMPLES } from './catalog';
 import './Timeline.css';
 
+const choices = ['Capuchino', 'Cold brew', 'Torta'];
 const steps = [
-  {
-    icon: ScanQrCode,
-    time: '9:00',
-    title: 'Un QR en el mostrador',
-    detail: 'Camila llega a Café Origen. Escanea el código con su celular y abre el programa de puntos en el navegador.',
-  },
-  {
-    icon: UserRoundPlus,
-    time: '9:01',
-    title: 'Una tarjeta a su nombre',
-    detail: 'Camila ya se registró en su primera visita. Hoy abre su tarjeta y consulta su saldo de 27 puntos.',
-  },
-  {
-    icon: ReceiptText,
-    time: '9:03',
-    title: 'Tres puntos por su desayuno',
-    detail: 'En Café Origen, cada S/ 5 suma un punto. El cajero registra la compra de S/ 15 y Camila recibe 3 puntos más.',
-  },
-  {
-    icon: Gift,
-    time: '9:04',
-    title: 'Ya llegó a los 30 puntos',
-    detail: 'Su tarjeta muestra el nuevo saldo. Camila elige el capuchino de la casa y solicita el canje desde su celular.',
-  },
-  {
-    icon: Coffee,
-    time: '9:08',
-    title: 'Un capuchino de cortesía',
-    detail: 'El equipo confirma el canje y entrega el café. Camila puede consultar el movimiento en su historial.',
-  },
+  { icon: WalletCards, label: 'Nivel 2', title: 'A tres puntos de subir',
+    detail: 'Fabiola lleva 42 puntos por sus compras en Café Origen. Al llegar a 45, desbloquea el nivel 3.' },
+  { icon: ReceiptText, label: '+3 puntos', title: 'Un desayuno de S/ 15',
+    detail: 'El café da un punto por cada S/ 5. Al registrar el desayuno en caja, Fabiola llega a 45 puntos.' },
+  { icon: Gift, label: 'Nivel 3', title: '¿Qué premio elegirías?',
+    detail: 'En este ejemplo, las tres opciones cuestan 30 puntos cada una. Elige una para Fabiola.' },
+  { icon: Coffee, label: 'Canje', title: 'Una sola elección',
+    detail: 'Al pedir su premio, Fabiola ya no puede elegir otro del mismo nivel. El equipo confirma la entrega en caja.' },
+  { icon: Trophy, label: 'Rumbo al nivel 4', title: 'El progreso se conserva',
+    detail: 'A Fabiola le quedan 15 puntos de saldo. Sus 45 puntos por compras siguen contando para llegar al nivel 4 y descubrir tres opciones nuevas a los 75 puntos.' },
 ];
 
 export function Timeline() {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
+
+  const [choice, setChoice] = useState<number>();
 
   useEffect(() => {
     const container = track.current;
@@ -86,9 +70,9 @@ export function Timeline() {
     <section className="ap-section ap-timeline" id="landing-flujo" aria-labelledby="ap-visit-title">
       <div className="ap-wrap">
         <div className="ap-intro">
-          <span className="ap-tag"><Clock3 aria-hidden="true" />Cómo funciona</span>
-          <h2 id="ap-visit-title" className="ap-title">De 27 puntos a un capuchino</h2>
-          <p>A Camila le faltan 3 puntos. Así los consigue con un desayuno de S/ 15 en Café Origen.</p>
+          <span className="ap-tag"><Star aria-hidden="true" />Cómo funciona</span>
+          <h2 id="ap-visit-title" className="ap-title">Tres premios, una elección</h2>
+          <p>Cada nivel ofrece tres premios. Tu cliente puede canjear solo uno por nivel, una única vez.</p>
         </div>
         <div className="ap-visit-track" ref={track}>
           <div className="ap-visit-stage" ref={stage}>
@@ -130,11 +114,32 @@ export function Timeline() {
               </svg>
             </div>
             <ol className="ap-visit-steps">
-              {steps.map(({ time, title, detail }, index) => (
+              {steps.map(({ label, title, detail }, index) => (
                 <li key={title} id={`ap-visit-step-${index}`} data-active={index === current}>
-                  <time dateTime={`0${time}`}>{time} a. m.</time>
+                  <span className="ap-level-label">{label}</span>
                   <h3>{title}</h3>
                   <p>{detail}</p>
+                  {index === 2 && (
+                    <div className="ap-level-picker" role="group" aria-label="Ejemplo de canje del nivel 3">
+                      {choices.map((name, i) => (
+                        <button key={name} type="button" aria-pressed={choice === i}
+                          disabled={choice !== undefined && choice !== i}
+                          onClick={() => setChoice(i)}>
+                          <img src={REWARD_EXAMPLES[i].image} width="1200" height="896" loading="lazy" alt="" />
+                          <span>{name}</span>
+                          {choice === i && <Check aria-hidden="true" />}
+                        </button>
+                      ))}
+                      <p role="status">{choice === undefined ? 'Elige 1 de 3' : `${choices[choice]} · Nivel 3 canjeado`}</p>
+                    </div>
+                  )}
+                  {index === 3 && (
+                    <div className="ap-level-receipt">
+                      <span>{choice === undefined ? "Premio de ejemplo" : choices[choice]}</span><b>−30 puntos</b>
+                      <span>Nuevo saldo</span><b>15 puntos</b>
+                    </div>
+                  )}
+                  {index === 4 && <progress aria-label="Progreso hacia el nivel 4" value={45} max={75} />}
                 </li>
               ))}
             </ol>

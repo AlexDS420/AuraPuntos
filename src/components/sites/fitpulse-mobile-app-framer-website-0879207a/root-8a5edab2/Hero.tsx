@@ -103,7 +103,7 @@ export function Invitation({ onLogin, onRegister }: Actions) {
       <button type="button" onClick={onLogin}>Ya tengo cuenta</button>
     </div>
     <div className="ap-invite-photo"><Handset screen="login" /></div>
-    <p>El plan Inicial incluye una caja y hasta 5 premios, uno por nivel.</p>
+    <p>El plan Inicial incluye una caja y 5 niveles con 3 premios a elegir en cada uno.</p>
     <figure>Escanea con tu celular<img loading="lazy" src="/sites/fitpulse-mobile-app-framer-website-0879207a/root-8a5edab2/open.svg" alt="QR para abrir AuraPuntos" width="112" height="112"/></figure>
   </section>;
 }

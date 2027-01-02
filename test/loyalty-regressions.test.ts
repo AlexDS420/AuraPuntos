@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { INITIAL_STATE } from '../src/data/seed.ts';
+import { INITIAL_STATE, getStarterRewardsForBusinessType } from '../src/data/seed.ts';
 import {
   adjustMemberPoints,
   awardPurchasePoints,
@@ -58,7 +58,7 @@ test('a pending redemption reserves points against adjustments, reversals and re
   const member = INITIAL_STATE.members[0];
   const credited = adjustMemberPoints(INITIAL_STATE, member.id, 5, 'Cortesía');
   const rewardId = 'rew-cappuccino';
-  const pending = createRedemptionRequest(credited.nextState, member.id, rewardId);
+  const pending = createRedemptionRequest({ ...credited.nextState, redemptions: [], rewards: getStarterRewardsForBusinessType('Café', 5, 5) }, member.id, rewardId);
   assert.ok(pending.request);
   const state = pending.nextState;
   assert.equal(adjustMemberPoints(state, member.id, -3, 'Corrección').nextState, state);

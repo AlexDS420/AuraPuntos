@@ -37,7 +37,7 @@ export const LANDING_PLANS: LandingPlan[] = [
     features: [
       '1 sucursal y 1 caja protegida con clave',
       'Una tarjeta digital con QR por cliente',
-      'Hasta 5 premios, uno por nivel',
+      'Hasta 5 niveles con 3 premios a elegir en cada uno',
       'Calculadora de rentabilidad para definir puntos por compra',
       'Tarjeta con los colores de tu negocio',
     ],
@@ -52,7 +52,7 @@ export const LANDING_PLANS: LandingPlan[] = [
     ctaLabel: 'Consultar plan Negocio',
     featured: true,
     features: [
-      'Hasta 10 premios, uno por nivel',
+      'Hasta 10 niveles con 3 premios a elegir en cada uno',
       'Calculadora de rentabilidad para definir puntos por compra',
       'Clientes ilimitados',
       '1 sucursal y 1 caja protegida con clave',
@@ -70,7 +70,7 @@ export const LANDING_PLANS: LandingPlan[] = [
     annualTotalPen: 1690,
     ctaLabel: 'Consultar Multi-sucursal',
     features: [
-      'Hasta 10 premios, uno por nivel',
+      'Hasta 10 niveles con 3 premios a elegir en cada uno',
       'Calculadora de rentabilidad para definir puntos por compra',
       'Clientes ilimitados, cada uno con su propio saldo en todos tus locales',
       'Promociones con cupo ilimitado y reserva QR',

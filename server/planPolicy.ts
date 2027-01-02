@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { normalizeRewardLevels, rewardLevelError } from '../src/utils/rewardLevels.ts';
+import { publishedRewards, REWARDS_PER_LEVEL, withRedemptionLevels, normalizeRewardLevels, rewardLevelError } from '../src/utils/rewardLevels.ts';
 import type { AppNotification, LoyaltyState, Transaction } from '../src/types/loyalty.ts';
 import type { RealtimeAction } from '../src/utils/realtimeLogic.ts';
 import { getPlanDetails, type BusinessPlanId } from '../src/utils/plans.ts';
@@ -79,19 +79,19 @@ export function checkPlanResult(current: LoyaltyState, next: LoyaltyState): Plan
   if (locked.some(item => !isDeepStrictEqual(next.rewards.find(r => r.id === item.id), item))) {
     return { error: 'No se pueden cambiar premios de niveles superiores a tu plan.' };
   }
-  if (next.rewards.length > limit + locked.length) {
-    return { error: `Tu plan permite hasta ${limit} premios, uno por nivel.` };
+  if (next.rewards.length > limit * REWARDS_PER_LEVEL + locked.length) {
+    return { error: `Tu plan permite hasta ${limit * REWARDS_PER_LEVEL} premios, tres por nivel.` };
   }
   // Bulk replacements (preset restoration and industry changes) bypass
   // individual add/update actions. Validate the resulting catalog as well.
   if (new Set(next.rewards.map(r => r.id)).size !== next.rewards.length) {
     return { error: 'El catálogo contiene identificadores de premio repetidos.' };
   }
-  const levels = new Set<number>();
+  const levels = new Map<number, number>();
   for (const item of next.rewards) {
     const level = item.minimumLevel ?? 1;
-    if (levels.has(level)) return { error: `Ya hay un premio en el nivel ${level}.` };
-    levels.add(level);
+    levels.set(level, (levels.get(level) ?? 0) + 1);
+    if (levels.get(level)! > REWARDS_PER_LEVEL) return { error: `El nivel ${level} ya tiene tres premios.` };
     const previous = current.rewards.find(r => r.id === item.id);
     if (previous && previous.minimumLevel === item.minimumLevel && previous.pointsCost === item.pointsCost) continue;
     const error = rewardLevelError(next, item, item.id);
@@ -102,7 +102,7 @@ export function checkPlanResult(current: LoyaltyState, next: LoyaltyState): Plan
 
 export function projectPlanState(state: LoyaltyState, viewer?: TenantViewer): LoyaltyState {
   const { plan, limits, features } = getPlanDetails(state.config.plan);
-  const projected = projectTenantState({ ...state, rewards: normalizeRewardLevels(state.rewards) }, viewer);
+  const projected = projectTenantState(withRedemptionLevels({ ...state, rewards: normalizeRewardLevels(state.rewards) }), viewer);
   const registers = limits.registers === null ? projected.registers : projected.registers.slice(0, limits.registers);
   // Keep restricted resources in storage so an upgrade restores them, including existing reservations.
   const promotions = features.promotions ? projected.promotions.map((promo) =>
@@ -117,7 +117,7 @@ export function projectPlanState(state: LoyaltyState, viewer?: TenantViewer): Lo
     },
     members: (limits.members === null ? projected.members : projected.members.slice(0, limits.members))
       .map(({ googleSub: _googleSub, ...member }) => member),
-    rewards: projected.rewards.filter(r => (r.minimumLevel ?? 1) <= limits.rewards),
+    rewards: (viewer?.role === 'owner' ? projected.rewards : publishedRewards(projected.rewards)).filter(r => (r.minimumLevel ?? 1) <= limits.rewards),
     branches: limits.branches === null ? projected.branches : projected.branches.slice(0, limits.branches),
     registers,
     activeRegisterId: limits.registers === 1

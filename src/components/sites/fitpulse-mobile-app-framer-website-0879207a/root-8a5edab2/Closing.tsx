@@ -1,7 +1,6 @@
 import { AgencySignature } from '../../../AgencySignature';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, CircleHelp, Mail, Gift, Plus, LogIn, PanelsTopLeft, Sparkles } from 'lucide-react';
-import { BUSINESS_TYPE_PRESETS } from '../../../../data/seed';
 import { REWARD_EXAMPLES } from './catalog';
 import type { Actions } from './Hero';
 import './Closing.css';
@@ -24,7 +23,7 @@ const questions = [
   ['¿Cuántos puntos recibe el cliente por compra?', 'Tú defines la regla. Si das 1 punto por cada S/ 5, una compra de S/ 27 suma 5 puntos. Con puntos dobles suma 10. Las compras menores de S/ 5 no suman puntos en este ejemplo.'],
   ['¿Cómo sé cuánto puedo invertir en premios?', 'La calculadora usa tu venta promedio, los costos variables y el costo de cada premio. Si vendes S/ 40 y tus costos variables son S/ 24, te quedan S/ 16 antes de gastos fijos. Si destinas el 10 % de ese margen a premios, tu presupuesto estimado es S/ 1,60 por venta.'],
   ['¿Tengo que calcular los puntos en cada venta?', 'No. En Ajustes puedes guardar el gasto por punto que sugiere la calculadora. En caja, identifica al cliente e ingresa el monto. AuraPuntos calcula los puntos por ti.'],
-  ['¿Puedo elegir los premios de cada nivel?', 'Sí. Asigna un premio por nivel y aumenta los puntos necesarios para cada canje. Inicial admite hasta 5 premios. Negocio y Multi-sucursal admiten hasta 10.'],
+  ['¿Puedo elegir los premios de cada nivel?', 'Sí. Activa tres premios para publicar un nivel. Cada cliente elige uno y solo puede canjear una vez en ese nivel. Inicial incluye hasta 5 niveles y los planes Negocio y Multi-sucursal, hasta 10.'],
   ['¿El cliente pierde su nivel cuando canjea?', 'No. Los puntos que gana con sus compras determinan su nivel. Al canjear un premio, el cliente conserva su nivel y paga con su saldo de puntos.'],
   ['¿Qué pasa si llego a 50 clientes?', 'Puedes seguir atendiendo a tus clientes actuales. Para registrar más, elige Negocio si usas una caja o Multi-sucursal si necesitas varias.'],
   ['¿Puedo usar la misma tarjeta en varios locales?', 'Con Multi-sucursal, cada cliente usa su propio saldo en todos tus locales. Puedes asignar un PIN a cada cajero y revisar las ventas por sucursal.'],
@@ -41,18 +40,17 @@ export function Rewards() {
     <div className="ap-wrap">
       <div className="ap-intro">
         <span className="ap-tag"><Gift/>Premios</span>
-        <h2 id="landing-premios-title" className="ap-title">Un premio por nivel</h2>
-        <p>En una cafetería puedes empezar con un capuchino y reservar un desayuno para dos para los niveles más altos.</p>
+        <h2 id="landing-premios-title" className="ap-title">Premios para distintos gustos</h2>
+        <p>Combina tres opciones en cada nivel. En una cafetería puedes ofrecer bebidas y postres, y reservar un brunch para los niveles más altos.</p>
       </div>
       <div className="ap-reward-pair" aria-live="polite">
         {[start, (start + 1) % count].map(i => {
           const image = REWARD_EXAMPLES[i];
-          const reward = BUSINESS_TYPE_PRESETS.Café.rewards[i];
           return <article key={i}>
             <div><img width="1200" height="896" loading="lazy" src={image.image} alt={image.alt}/></div>
-            <span><b>Nivel {i + 1}</b> {reward.pointsCost} puntos</span>
-            <h3>{reward.name}</h3>
-            <p className="ap-description">{reward.description}</p>
+            <span><b>Nivel {i === 3 ? 4 : 3}</b> {i === 3 ? 75 : 30} puntos</span>
+            <h3>{image.name}</h3>
+            <p className="ap-description">{image.detail}</p>
           </article>;
         })}
       </div>

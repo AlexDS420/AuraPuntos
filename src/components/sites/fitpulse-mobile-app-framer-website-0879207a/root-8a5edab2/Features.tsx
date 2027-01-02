@@ -8,9 +8,9 @@ import './Features.css';
 
 const rewards = [
   { title: 'Capuchino', photo: cappuccino, points: 30 },
-  { title: 'Cold brew', photo: coldBrew, points: 45 },
-  { title: 'Porción de torta', photo: cake, points: 60 },
-  { title: 'Brunch para dos', photo: brunch, points: 100 },
+  { title: 'Cold brew', photo: coldBrew, points: 30 },
+  { title: 'Porción de torta', photo: cake, points: 30 },
+  { title: 'Brunch para dos', photo: brunch, points: 75 },
 ];
 
 export function Features({ onRegister }: { onRegister: () => void }) {
@@ -63,7 +63,7 @@ export function Features({ onRegister }: { onRegister: () => void }) {
           <article className="ap-f-rewards">
             <div>
               <h3>¿Cuánto cuesta premiar?</h3>
-              <p>Elige un premio por nivel y cuánto de tu margen quieres invertir. La calculadora usa tus costos para sugerir el gasto por punto. Guarda la regla y Caja la aplica.</p>
+              <p>Define tres opciones por nivel y cuánto de tu margen quieres invertir. La calculadora usa tus costos para sugerir el gasto por punto. Guarda la regla y Caja la aplica.</p>
               <button type="button" className="ap-button" onClick={onRegister}>Crear cuenta gratis</button>
             </div>
             <div className="ap-f-art ap-f-catalog" aria-hidden="true">

@@ -409,11 +409,15 @@ export function SettingsView({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onApplySuggestedRewards(state.config.type)}
+                      onClick={() => {
+                        if (window.confirm('¿Restaurar las sugerencias de los primeros cuatro niveles? Se reemplazarán las opciones sugeridas que editaste. Los premios que creaste se conservarán.')) {
+                          onApplySuggestedRewards(state.config.type);
+                        }
+                      }}
                       className="btn-secondary inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] px-3.5 text-[12px] font-semibold text-[#111113]"
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      Restaurar 4 premios
+                      Restaurar sugerencias
                     </button>
                   </div>
                 </div>
